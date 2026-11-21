@@ -12,7 +12,7 @@
 
 ;; 静态部分：提取成命令常量（纯数据，零副作用，node 可测）
 ;; 每帧由解释器重放——不烘焙位图，成本与逐帧内联完全一样
-(def frame-cmds
+(def bg-cmds
   [(cmd/rect (:left frame) (:top frame)
              (- (:right frame) (:left frame)) (- (:bottom frame) (:top frame))
              {:fill "#101018" :stroke "#4a9" :line-width 2})])
@@ -34,7 +34,7 @@
 (defn- to-draw
   "state → 命令向量（纯数据，可断言）：静态底图常量 + 动态元素"
   [s _assets]
-  (into frame-cmds
+  (into bg-cmds
         [(cmd/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"})]))
 
 (def example
