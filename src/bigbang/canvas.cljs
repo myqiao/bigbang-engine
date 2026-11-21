@@ -1,4 +1,4 @@
-(ns engine.canvas
+(ns bigbang.canvas
   "绘图助手。约定（ARCHITECTURE.md 第 4 章）：
    - set-then-draw：每个助手自带样式、ctx 永远第一参数，画完不清理；
    - ctx.save()/restore() 只留给相机变换 / 离屏合成，不当样式管理器用。")

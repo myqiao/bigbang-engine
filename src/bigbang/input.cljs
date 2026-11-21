@@ -1,4 +1,4 @@
-(ns engine.input
+(ns bigbang.input
   "键鼠平台状态（ARCHITECTURE.md 第 5 章）：
    - keys-down 集合：\"按住方向键持续移动\"语义，供 :on-tick 内查询；
    - 鼠标坐标缓存；

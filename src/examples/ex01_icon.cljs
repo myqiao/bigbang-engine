@@ -2,7 +2,8 @@
   "例 1：弹跳图标。
    32×32 的图标在居中的边框区域内每 tick 走 1px，碰边反弹。
    状态 = 纯 CLJS map：{:x :y :dx :dy}，on-tick 是纯函数（可无 DOM 测试）。"
-  (:require [engine.canvas :as c]))
+  (:require [bigbang.core :as bb]
+            [bigbang.canvas :as c]))
 
 (def frame       ; 640×480 画布里居中的 592×432 边框区域
   {:left 24 :top 24 :right 616 :bottom 456})
@@ -29,8 +30,7 @@
     (c/rect (:left frame) (:top frame)
             (- (:right frame) (:left frame)) (- (:bottom frame) (:top frame))
             {:fill "#101018" :stroke "#4a9" :line-width 2})
-    (c/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"})
-    (c/text "例 1 · 弹跳图标" 8 18 {:fill "#ccc" :font "14px monospace"})))
+    (c/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"})))
 
 (def example
   {:init      (fn [_rng]  ; 从画布中心 (320,240) 出发（图标左上角）
@@ -39,3 +39,7 @@
    :on-tick   on-tick
    :to-draw   to-draw
    :canvas    {:width 640 :height 480}})
+
+;; 独立页面入口：public/ex01.html 的 <div id="app">（shadow-cljs :init-fn 调用）
+(defn main []
+  (bb/start! example (js/document.getElementById "app")))
