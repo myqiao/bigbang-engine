@@ -1,24 +1,97 @@
 (ns bigbang.graphics.canvas
-  "L1 画布接口：ICanvas —— 同一套绘制命令，任意实现执行（绘图子系统）。
-   解释器（bigbang.graphics.command/render!）只依赖本接口，
-   不认识任何具体实现——加一种后端 = 加一个实现（子模块）。
-   现有实现（各自独立，互相零依赖）：
+  "L1 画布接口：ICanvas —— 同一套绘制命令，任意实现执行（绘图子系统 L1）。
+
+   画布对象 = 浏览器 canvas 的封装：持有自己的位图元素、专属 ctx 和尺寸
+   （\"板与笔焊死\"的平台绑定被打包成可持有的值）。多实例独立位图，各画各的。
+
+   用法三步：
+     (def c (canvas/bitmap 640 480))                 ; 1. 创建（bitmap/svg/recorder 三选一）
+     (canvas/mount! c host-el)                       ; 2. 挂载（可选——不挂载 = 离屏缓冲）
+     (canvas/rect! c 0 0 100 100 {:fill \"#f60\"})   ; 3. 画（直接方法，或经解释器）
+
+   三种实现（各自子模块，互相零依赖）：
    - canvas/bitmap    真画布：可挂载、每帧渲染、raw-ctx 逃生口
    - canvas/svg       命令 → <svg>：可挂载实时显示，svg-str 导出
-   - canvas/recorder  记录命令调用（测试断言，零渲染）")
+   - canvas/recorder  记录命令调用（测试断言，零渲染）
+
+   解释器（bigbang.graphics.command/render!）只依赖本接口——换后端 = 换实现。
+   接口方法逐个讲解与示例：docs/graphics-canvas.md")
 
 (defprotocol ICanvas
   "绘图目标接口：同一套绘制命令，任意实现执行。"
-  (mount!     [this parent] "挂载：位图实现挂元素；svg 实现注入实时快照；recorder no-op。换宿主重挂 = 自动移动。")
-  (unmount!   [this] "从宿主撤下（不可见），位图/内容保留在对象里，可再 mount。")
-  (element    [this] "背后的 DOM 元素（仅位图实现返回非 nil）。")
-  (size       [this] "画布尺寸 [w h]。")
-  (save!      [this] "压入绘制状态（作用域命令的边界）。")
-  (restore!   [this] "弹出绘制状态。")
-  (translate! [this dx dy] "平移坐标系。")
-  (clear!     [this] "清空画布。")
-  (rect!      [this x y w h opts] "矩形。opts: {:fill :stroke :line-width}。")
-  (circle!    [this cx cy r opts] "圆。opts: {:fill :stroke :line-width}。")
-  (text!      [this s x y opts] "文本。opts: {:font :fill :align :baseline}。")
-  (image!     [this src x y] "贴图：HTMLImageElement / canvas / 另一个 ICanvas。")
-  (raw-ctx    [this] "逃生口：原始 ctx（仅位图实现返回非 nil）。"))
+
+  (mount!
+    [this parent]
+    "挂载到 parent DOM 元素下（可见）。返回 this（可链式）。
+     - bitmap：appendChild 自己的 canvas 元素；
+     - svg：把当前快照注入 parent，之后每条命令实时刷新宿主；
+     - recorder：no-op。
+     换宿主重挂 = 自动移动（appendChild 语义）。")
+
+  (unmount!
+    [this]
+    "从宿主撤下（不可见）。内容保留在对象里，可再 mount 继续。返回 this。
+     - bitmap：元素从 DOM 移除（位图保留）；
+     - svg：清空宿主注入、解除绑定（buf 保留）；
+     - recorder：no-op。")
+
+  (element
+    [this]
+    "背后的 DOM 元素——仅位图实现返回元素；svg/recorder 返回 nil。
+     用途：手动挂载到任意位置、drawImage 盖章、toDataURL 导出像素。")
+
+  (size
+    [this]
+    "画布逻辑尺寸 [w h]。")
+
+  (save!
+    [this]
+    "压入绘制状态（作用域命令的边界，与 restore! 成对使用）。
+     - bitmap：ctx.save()；
+     - svg：no-op（无状态栈）；
+     - recorder：记录 [:save]。")
+
+  (restore!
+    [this]
+    "弹出绘制状态（回到 save! 时的状态）。
+     - bitmap：ctx.restore()；
+     - svg：闭合 <g>（与 translate! 配对）；
+     - recorder：记录 [:restore]。")
+
+  (translate!
+    [this dx dy]
+    "平移坐标系（影响后续绘制，直到 restore!）。
+     - bitmap：ctx.translate；
+     - svg：开 <g transform>（由 restore! 闭合）；
+     - recorder：记录 [:translate dx dy]。")
+
+  (clear!
+    [this]
+    "清空画布内容（画布还在原地，变空白）。返回 this。
+     - bitmap：clearRect 全幅；
+     - svg：重置缓冲（svg-str 变空壳）；
+     - recorder：记录 [:clear]。")
+
+  (rect!
+    [this x y w h opts]
+    "矩形。opts: {:fill :stroke :line-width}——不给 fill 就不填色
+     （svg 侧对齐该语义：fill=none）。")
+
+  (circle!
+    [this cx cy r opts]
+    "圆（圆心 cx,cy + 半径 r）。opts 同 rect!。")
+
+  (text!
+    [this s x y opts]
+    "文本（x,y 为文本起点）。opts: {:font :fill :align :baseline}。
+     svg 侧以 text-anchor / dominant-baseline 近似对齐语义。")
+
+  (image!
+    [this src x y]
+    "贴图到 (x,y)。src：HTMLImageElement / canvas 元素 / 另一个 ICanvas
+     （盖章：位图实现取其 element，svg 实现取快照/源地址）。")
+
+  (raw-ctx
+    [this]
+    "逃生口：原始 ctx。仅位图实现返回——XOR、逐像素等命令表达不了的效果
+     直接 interop，用完自行恢复状态。svg/recorder 返回 nil。"))

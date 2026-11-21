@@ -210,6 +210,7 @@ L0 平台 ctx
 - **画布对象多实例独立**：挂载决定可见性，各画各的；离屏盖章 = 画布当图源传给 image 命令
 - 演示页：`public/graphics.html`（两块位图画布各画各的 + SVG 产物）
 - 引擎侧旧绘制栈（canvas/target/draw）暂保持原样，迁移等引擎配合方案定稿
+- 接口逐个讲解与使用示例：**docs/graphics-canvas.md**
 
 ## 5. 模块职责
 

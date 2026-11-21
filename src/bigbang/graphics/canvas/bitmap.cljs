@@ -1,8 +1,11 @@
 (ns bigbang.graphics.canvas.bitmap
-  "位图实现：真画布——浏览器 canvas 的封装。
-   可挂载（mount! appendChild 自己的元素）、每帧渲染；
-   raw-ctx 提供原生 ctx 逃生口（XOR/逐像素等特殊效果用）。
-   同一命令语言喂给本实现 = 落像素。"
+  "位图实现：真画布——浏览器 canvas 的封装（ICanvas 的每帧渲染实现）。
+
+   - mount!：appendChild 自己的 canvas 元素（可见）；unmount!：remove（位图保留）；
+   - 所有绘制命令直接落到自己的 ctx——每帧渲染路径，性能最好；
+   - raw-ctx：唯一提供原生 ctx 的实现——XOR、逐像素等特殊效果的逃生口；
+   - 测试：依赖浏览器 DOM，node 跑不了——由演示页 graphics.html 人工验收，
+     解释器/词汇的逻辑测试用 svg/recorder 实现覆盖。"
   (:require [bigbang.graphics.canvas :refer [ICanvas element]]))
 
 (defn- apply-style! [ctx {:keys [fill stroke line-width]}]

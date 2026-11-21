@@ -57,7 +57,8 @@ npx shadow-cljs watch app  # 开发模式：编译 + 热重载 + HTTP 服务
 ```
 bigbang_engine/
 ├─ docs/
-│  └─ ARCHITECTURE.md          # 架构设计文档（11 章，设计的唯一权威来源）
+│  ├─ ARCHITECTURE.md          # 架构设计文档（11 章，设计的唯一权威来源）
+│  └─ graphics-canvas.md       # 绘图画布使用指南（ICanvas 接口逐个讲解 + 示例）
 ├─ package.json                # dev 依赖仅 shadow-cljs
 ├─ shadow-cljs.edn             # 构建配置（多 module / 测试）
 ├─ .gitignore                  # node_modules、构建产物等

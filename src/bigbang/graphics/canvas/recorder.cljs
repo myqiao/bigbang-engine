@@ -1,6 +1,11 @@
 (ns bigbang.graphics.canvas.recorder
-  "记录器实现：把收到的每条绘制调用记成命令向量（测试断言用，零渲染）。
-   同一命令语言喂给本实现 = 得到可 == 比较的调用序列。"
+  "记录器实现：把收到的每条绘制调用记成命令向量（ICanvas 的测试实现）。
+
+   用法：
+     (def c (recorder 100 100))
+     (cmd/render! c cmds)
+     (is (= [[:rect 0 0 1 1 {:fill \"#f60\"}]] (calls c)))  ; 调用序列可 == 断言
+   mount!/unmount! no-op 且不污染记录；raw-ctx 恒为 nil（没有真 ctx）。"
   (:require [bigbang.graphics.canvas :refer [ICanvas]]))
 
 (deftype RecorderCanvas [w h ^:mutable calls]

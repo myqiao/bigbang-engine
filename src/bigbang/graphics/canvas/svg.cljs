@@ -1,9 +1,15 @@
 (ns bigbang.graphics.canvas.svg
-  "SVG 实现：命令 → <svg>。
-   mount! 把当前快照注入宿主元素并实时刷新（画了就看得见）；
-   svg-str 取完整字符串产物（导出/存文件）。
-   同一命令语言喂给本实现 = 产出矢量文本。"
-  (:require [bigbang.graphics.canvas :refer [ICanvas element]]))
+  "SVG 实现：命令 → <svg>（ICanvas 的导出/调试实现）。
+
+   - mount!：把当前快照注入宿主元素，之后每条命令实时刷新宿主（画了就看得见）；
+   - svg-str：完整 <svg> 字符串（含 width/height/viewBox）——导出、存文件、调试；
+   - 无状态栈（save! no-op）、无像素访问（raw-ctx nil）——它不是渲染后端，
+     是\"同一命令语言的矢量投影\"。
+   对齐位图语义的细节：不给 fill 的矩形/圆 → fill=\"none\"（不填色）；
+   文本转义 & < >；align/baseline 映射 text-anchor / dominant-baseline。
+   注意：每条命令都会刷新宿主 innerHTML——别把它放进帧循环高频使用。"
+  (:require [clojure.string :as str]
+            [bigbang.graphics.canvas :refer [ICanvas element]]))
 
 (defn- esc [s]
   (-> (str s)
@@ -77,8 +83,8 @@
     this)
   (image!     [this src x y]
     (let [href (cond
-                 (satisfies? ICanvas src) (-> src element .toDataURL)
-                 (.-src src) (.-src src))]
+                 (satisfies? ICanvas src) (when-let [el (element src)] (.toDataURL el))
+                 :else (.-src src))]
       (when href
         (set! buf (str buf "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>"))
         (refresh this)))

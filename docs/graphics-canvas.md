@@ -1,0 +1,159 @@
+# 绘图画布使用指南（graphics.canvas）
+
+> 画布对象 = 浏览器 canvas 的封装：持有自己的位图元素、专属 ctx 和尺寸。
+> 同一套绘制命令（ICanvas 接口），三种实现各自落地——**换后端 = 换实现**。
+> 本文讲解每个接口方法的用法与各实现的行为差异。
+
+---
+
+## 一、三种实现一览
+
+| 实现 | 构造器 | 产物 | 典型用途 |
+|---|---|---|---|
+| **bitmap**（`canvas/bitmap.cljs`） | `(bitmap w h)` | 位图（可见，需挂载） | 每帧渲染、游戏画面 |
+| **svg**（`canvas/svg.cljs`） | `(svg w h)` | `<svg>`（可挂载实时显示 / `svg-str` 导出） | 导出矢量图、调试快照 |
+| **recorder**（`canvas/recorder.cljs`） | `(recorder w h)` | 调用记录（命令向量） | 测试断言（零渲染） |
+
+三者的绘制命令完全一致——**同一份命令喂给谁，就落到谁身上**。
+
+## 二、快速上手（bitmap 三步）
+
+```clojure
+(require '[bigbang.graphics.canvas :as canvas]
+         '[bigbang.graphics.canvas.bitmap :refer [bitmap]]
+         '[bigbang.graphics.command :as cmd])
+
+;; 1. 创建（未挂载 = 暂时不可见）
+(def c (bitmap 640 480))
+
+;; 2. 挂载到页面（把画布元素塞进某个容器）
+(canvas/mount! c (js/document.getElementById "host"))
+
+;; 3a. 直接用接口方法画
+(canvas/rect! c 0 0 640 480 {:fill "#101018"})
+(canvas/circle! c 320 240 60 {:fill "#f60"})
+
+;; 3b. 或经解释器喂命令数据（推荐——可断言、可换后端）
+(cmd/render! c
+  [(cmd/rect 24 24 592 432 {:stroke "#4a9"})
+   (cmd/text "HELLO" 320 330 {:fill "#ccc" :align "center"})])
+```
+
+## 三、接口逐个讲解
+
+### 生命周期：`mount!` / `unmount!`
+
+```clojure
+(canvas/mount!  c parent-el)   ; 放进宿主（可见）
+(canvas/unmount! c)            ; 撤下（不可见，内容保留）
+(canvas/mount!  c other-el)    ; 再挂到别处——内容还在，直接继续画
+```
+
+| 实现 | mount! | unmount! |
+|---|---|---|
+| bitmap | appendChild 元素 | 元素从 DOM 移除（**位图保留**，重挂画面还在） |
+| svg | 注入当前快照，**之后每条命令实时刷新宿主** | 清空宿主注入、解除绑定（buf 保留） |
+| recorder | no-op | no-op |
+
+要点：
+
+- **换宿主重挂 = 自动移动**（appendChild 的 DOM 语义），不需要先 unmount
+- unmount ≠ 销毁——对象和内容都活着，只是不可见
+- svg 的 mount 是**注入快照 + 实时刷新**：mount 后每条命令宿主立即更新
+
+### 查询：`element` / `size`
+
+```clojure
+(canvas/element c)   ; 位图实现返回 canvas 元素；svg/recorder 返回 nil
+(canvas/size c)      ; [w h] 逻辑尺寸
+```
+
+`element` 的用途：手动挂到任意位置、把画布当图源盖章、`toDataURL` 导出像素。
+
+### 状态作用域：`save!` / `restore!` / `translate!`
+
+```clojure
+(canvas/save! c)
+(canvas/translate! c 100 50)     ; 之后所有绘制偏移 (100,50)
+(canvas/rect! c 0 0 32 32 {:fill "#f60"})   ; 实际画在 (100,50)
+(canvas/restore! c)              ; 回到原坐标系
+```
+
+成对使用（save! ↔ restore!）。svg 实现无状态栈：translate! 开 `<g transform>`、restore! 闭合。
+
+### 内容：`clear!` / `rect!` / `circle!` / `text!` / `image!`
+
+```clojure
+(canvas/clear! c)                                ; 清空（画布原地变空白）
+(canvas/rect!   c x y w h {:fill "#f60"})        ; 填充矩形
+(canvas/rect!   c x y w h {:stroke "#4a9" :line-width 2})  ; 描边矩形
+(canvas/circle! c cx cy r {:fill "#e5484d"})
+(canvas/text!   c "HELLO" x y {:font "24px monospace" :fill "#fff"
+                               :align "center" :baseline "middle"})
+(canvas/image!  c img-el x y)                    ; 贴 HTMLImage
+(canvas/image!  c another-canvas x y)            ; 盖章：把别的画布当图源
+```
+
+opts 约定：**不给 fill 就不填色**（svg 侧对齐该语义：`fill="none"`）；`align` ∈ `"left"|"center"|"right"`，`baseline` ∈ `"top"|"middle"|"hanging"` 等。
+
+### 逃生口：`raw-ctx`
+
+```clojure
+(def ctx (canvas/raw-ctx c))   ; 仅 bitmap 返回；svg/recorder 为 nil
+(set! (.-globalCompositeOperation ctx) "xor")   ; 例 24 XOR
+;; 逐像素：getImageData / putImageData …
+```
+
+命令表达不了的效果从这里下探到原生 API。用完自行恢复状态（save/restore 或手动还原属性）。
+
+## 四、与解释器配合
+
+画布对象实现了 ICanvas，解释器（`bigbang.graphics.command/render!`）就吃这一口：
+
+```clojure
+(cmd/render! c 命令向量)     ; 命令逐条翻译为上面的接口调用
+```
+
+- 同一份命令喂给 bitmap → 像素；喂给 svg → 字符串；喂给 recorder → 记录（断言）
+- 命令词汇表与解释器见 `bigbang.graphics.command`（构造器 + render! 在同一命名空间）
+
+## 五、常见配方
+
+**离屏盖章**（贵而少变的底图）：
+
+```clojure
+(def map-buf (bitmap 640 480))               ; 不挂载 = 离屏
+(cmd/render! map-buf (map-cmds tiles))       ; 底图变化时重画
+(cmd/render! view [(cmd/image map-buf 0 0)   ; 盖到可见画布上
+                   (cmd/image hero (:x s) (:y s))])
+```
+
+**双视图**（一块场景 + 一块小地图，各画各的）：
+
+```clojure
+(def main (bitmap 640 480)) (canvas/mount! main main-host)
+(def mini (bitmap 200 200)) (canvas/mount! mini mini-host)
+```
+
+**导出 SVG**：
+
+```clojure
+(def s (svg 640 480))
+(cmd/render! s 命令向量)
+(.download … (canvas/svg-str s))             ; 或塞进页面展示
+```
+
+**测试断言**（零渲染）：
+
+```clojure
+(let [c (recorder 100 100)]
+  (cmd/render! c [(cmd/rect 0 0 1 1 {:fill "#f60"})])
+  (is (= [[:rect 0 0 1 1 {:fill "#f60"}]] (recorder/calls c))))
+```
+
+## 六、注意事项
+
+1. **svg 别放进帧循环**——每条命令刷新宿主 innerHTML（重解析）；高频渲染用 bitmap
+2. **文本宽度是近似的**——svg 文本自适应宽度，bitmap 无测量接口；需要精确测宽自行用 raw-ctx 的 `measureText`
+3. **单例假设**——引擎一页一个世界一块主画布；多画布都是例题自管理的 Surface 对象
+4. **bitmap 的测试在浏览器**——node 跑不了 DOM；逻辑测试用 svg/recorder 覆盖，bitmap 由演示页人工验收
