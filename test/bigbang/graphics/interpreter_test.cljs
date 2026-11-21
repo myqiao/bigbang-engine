@@ -78,3 +78,12 @@
           dst (canvas/recorder 100 100)]
       (interp/render! dst [(cmd/image src 10 20)])
       (is (= [[:image src 10 20]] (canvas/calls dst))))))
+
+(deftest svg-mount-injects-live-snapshot
+  (testing "svg 可挂载：注入当前快照，之后绘制实时刷新宿主"
+    (let [c (canvas/svg 100 100)
+          host #js {}]
+      (canvas/mount! c host)
+      (is (str/includes? (.-innerHTML host) "<svg"))
+      (interp/render! c [(cmd/rect 1 2 30 40 {:fill "#f60"})])
+      (is (str/includes? (.-innerHTML host) "<rect x=\"1\" y=\"2\"")))))

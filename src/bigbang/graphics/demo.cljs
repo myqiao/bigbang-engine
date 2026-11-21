@@ -30,8 +30,10 @@
     (let [b (canvas/bitmap 320 240)]
       (canvas/mount! b host-b)
       (interp/render! b panel-cmds)))
-  ;; SVG：同一份 panel 命令喂给 SVG 实现 → 字符串产物
-  (when-let [pre (.getElementById js/document "demo-svg")]
+  ;; SVG：同一份 panel 命令喂给 SVG 实现 → 挂载实时显示 + 字符串产物
+  (when-let [host (.getElementById js/document "demo-svg")]
     (let [svg (canvas/svg 320 240)]
+      (canvas/mount! svg host)
       (interp/render! svg panel-cmds)
-      (set! (.-textContent pre) (canvas/svg-str svg)))))
+      (when-let [pre (.getElementById js/document "demo-svg-src")]
+        (set! (.-textContent pre) (canvas/svg-str svg))))))

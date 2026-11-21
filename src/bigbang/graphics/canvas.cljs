@@ -4,7 +4,7 @@
    绑定被打包成可持有的对象；多实例独立位图，各画各的。
    三种实现：
    - bitmap   真画布：可挂载、每帧渲染
-   - svg      命令 → SVG 字符串（导出/调试，不进帧循环）
+   - svg      命令 → <svg>：可挂载实时显示，svg-str 取字符串（导出/调试）
    - recorder 记录命令调用（测试断言，零渲染）
    解释器（bigbang.graphics.interpreter）只依赖 ICanvas 接口，
    不认识任何具体实现——换后端 = 加一个实现。
@@ -12,7 +12,7 @@
 
 (defprotocol ICanvas
   "绘图目标接口：同一套绘制命令，任意实现执行。"
-  (mount!    [this parent] "把画布元素挂载到 parent DOM 元素下（svg/recorder 为 no-op）。")
+  (mount!    [this parent] "挂载：位图实现挂元素；svg 实现注入实时快照；recorder no-op。")
   (element   [this] "背后的 DOM 元素（仅位图实现返回非 nil）。")
   (size      [this] "画布尺寸 [w h]。")
   (save!     [this] "压入绘制状态（作用域命令的边界）。")
@@ -69,7 +69,7 @@
     (set! (.-height el) h)
     (BitmapCanvas. el (.getContext el "2d") w h)))
 
-;; ---- SVG 实现：命令 → SVG 字符串（导出/调试）----
+;; ---- SVG 实现：命令 → <svg>（可挂载实时显示，svg-str 导出）----
 
 (defn- esc [s]
   (-> (str s)
@@ -77,28 +77,49 @@
       (.replace "<" "&lt;")
       (.replace ">" "&gt;")))
 
-(deftype SvgCanvas [w h ^:mutable buf]
+(defn- wrap [w h buf]
+  (str "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " w " " h "\">"
+       buf "</svg>"))
+
+(defn- refresh
+  "已挂载时把当前快照注入宿主元素（实时显示）。"
+  [^SvgCanvas c]
+  (when-let [p (.-parent c)]
+    (set! (.-innerHTML p) (wrap (.-w c) (.-h c) (.-buf c)))))
+
+(deftype SvgCanvas [w h ^:mutable buf ^:mutable parent]
   ICanvas
-  (mount!     [this parent] this)   ; no-op：SVG 的产物是字符串，用 svg-str 取
+  (mount!     [this p]
+    (set! parent p)
+    (refresh this)
+    this)
   (element    [this] nil)
   (size       [this] [w h])
   (save!      [this] this)          ; no-op（svg 无状态栈）
-  (restore!   [this] (set! buf (str buf "</g>")) this)  ; 与 translate! 配对（闭合 <g>）
+  (restore!   [this]
+    (set! buf (str buf "</g>"))     ; 与 translate! 配对（闭合 <g>）
+    (refresh this)
+    this)
   (translate! [this dx dy]
     (set! buf (str buf "<g transform=\"translate(" dx "," dy ")\">"))
     this)
-  (clear!     [this] (set! buf "") this)
+  (clear!     [this]
+    (set! buf "")
+    (refresh this)
+    this)
   (rect!      [this x y w h {:keys [fill stroke]}]
     (set! buf (str buf "<rect x=\"" x "\" y=\"" y "\" width=\"" w "\" height=\"" h "\""
                     " fill=\"" (or fill "none") "\""
                     (when stroke (str " stroke=\"" stroke "\""))
                     "/>"))
+    (refresh this)
     this)
   (circle!    [this cx cy r {:keys [fill stroke]}]
     (set! buf (str buf "<circle cx=\"" cx "\" cy=\"" cy "\" r=\"" r "\""
                     " fill=\"" (or fill "none") "\""
                     (when stroke (str " stroke=\"" stroke "\""))
                     "/>"))
+    (refresh this)
     this)
   (text!      [this s x y {:keys [font fill align baseline]}]
     (set! buf (str buf "<text x=\"" x "\" y=\"" y "\""
@@ -109,26 +130,27 @@
                     (case baseline "middle" " dominant-baseline=\"middle\""
                            "hanging" " dominant-baseline=\"hanging\"" "")
                     ">" (esc s) "</text>"))
+    (refresh this)
     this)
   (image!     [this src x y]
     (let [href (cond
                  (satisfies? ICanvas src) (-> src element .toDataURL)
                  (.-src src) (.-src src))]
       (when href
-        (set! buf (str buf "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>"))))
+        (set! buf (str buf "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>"))
+        (refresh this)))
     this)
   (raw-ctx    [this] nil))
 
 (defn svg
-  "创建 SVG 画布对象（产物为字符串，用 svg-str 取）。"
+  "创建 SVG 画布对象（可 mount 实时显示；svg-str 取字符串产物）。"
   [w h]
-  (SvgCanvas. w h ""))
+  (SvgCanvas. w h "" nil))
 
 (defn svg-str
   "SvgCanvas 的产物：当前内容序列化成完整 <svg> 字符串。"
   [^SvgCanvas c]
-  (str "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 "
-       (.-w c) " " (.-h c) "\">" (.-buf c) "</svg>"))
+  (wrap (.-w c) (.-h c) (.-buf c)))
 
 ;; ---- 记录器实现：测试断言用 ----
 
