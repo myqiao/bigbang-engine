@@ -122,10 +122,20 @@ opts 约定：**不给 fill 就不填色**（svg 侧对齐该语义：`fill="non
 **离屏盖章**（贵而少变的底图）：
 
 ```clojure
-(def map-buf (bitmap 640 480))               ; 不挂载 = 离屏
-(cmd/render! map-buf (map-cmds tiles))       ; 底图变化时重画
-(cmd/render! view [(cmd/image map-buf 0 0)   ; 盖到可见画布上
+;; map-cmds 是例题自己写的纯函数（不是库函数）：
+;; "地图数据 tiles → 底图命令列表"——名字随意，职责就是这一层翻译
+(defn map-cmds [tiles]
+  (into [(cmd/rect 0 0 640 480 {:fill "#2a5"})]        ; 先铺背景
+        (for [t tiles]                                  ; 每个 tile 产一条命令
+          (cmd/rect (:x t) (:y t) 32 32 {:fill "#b5651d"}))))
+
+(def map-buf (bitmap 640 480))                ; 不挂载 = 离屏（看不见的内存画布）
+(cmd/render! map-buf (map-cmds tiles))       ; 烘焙：底图画一次，像素存进 map-buf
+
+;; 每帧：把 map-buf 整块当图源盖到可见画布上，再画主角
+(cmd/render! view [(cmd/image map-buf 0 0)
                    (cmd/image hero (:x s) (:y s))])
+;; tiles 变了才重新烘焙；平时每帧只跑上面最后一个 render!
 ```
 
 **双视图**（一块场景 + 一块小地图，各画各的）：
