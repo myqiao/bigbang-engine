@@ -1,0 +1,16 @@
+;; 见 docs/ARCHITECTURE.md 第 6、7 章：
+;; 单 build :app，dev-http 8080 服务 public/；:test 为 node-test（纯逻辑无 DOM）。
+{:source-paths ["src" "test"]
+
+ :dev-http {8080 "public"}
+
+ :builds
+ {:app {:target     :browser
+        :output-dir "public/js"
+        :asset-path "/js"
+        :modules    {:main {:entries [bigbang.index]
+                            :init-fn bigbang.index/main}}}
+
+  :test {:target    :node-test
+         :output-to "target/node-tests.js"
+         :ns-regexp "-test$"}}}

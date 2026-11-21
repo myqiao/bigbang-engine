@@ -1,0 +1,9 @@
+{
+  "name": "bigbang_engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "big-bang 内核 + 《Delphi 经典游戏程序设计 40 例》ClojureScript 练习",
+  "devDependencies": {
+    "shadow-cljs": "^2.28.0"
+  }
+}
