@@ -5,7 +5,7 @@
 
 (deftype RecorderCanvas [w h ^:mutable calls]
   ICanvas
-  (mount!     [this parent] this)
+  (mount!     [this _] this)
   (element    [_] nil)
   (size       [_] [w h])
   (save!      [this] (set! calls (conj calls [:save])) this)

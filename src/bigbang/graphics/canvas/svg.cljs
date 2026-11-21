@@ -3,8 +3,7 @@
    mount! 把当前快照注入宿主元素并实时刷新（画了就看得见）；
    svg-str 取完整字符串产物（导出/存文件）。
    同一命令语言喂给本实现 = 产出矢量文本。"
-  (:require [clojure.string :as str]
-            [bigbang.graphics.canvas :refer [ICanvas element]]))
+  (:require [bigbang.graphics.canvas :refer [ICanvas element]]))
 
 (defn- esc [s]
   (-> (str s)

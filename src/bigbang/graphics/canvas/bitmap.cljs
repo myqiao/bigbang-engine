@@ -19,11 +19,11 @@
   (restore!   [_] (.restore ctx))
   (translate! [_ dx dy] (.translate ctx dx dy))
   (clear!     [_] (.clearRect ctx 0 0 w h))
-  (rect!      [_ x y w h {:keys [fill stroke line-width] :as opts}]
+  (rect!      [_ x y w h {:keys [fill stroke] :as opts}]
     (apply-style! ctx opts)
     (when fill (.fillRect ctx x y w h))
     (when stroke (.strokeRect ctx x y w h)))
-  (circle!    [_ cx cy r {:keys [fill stroke line-width] :as opts}]
+  (circle!    [_ cx cy r {:keys [fill stroke] :as opts}]
     (apply-style! ctx opts)
     (.beginPath ctx)
     (.arc ctx cx cy r 0 (* 2 js/Math.PI))

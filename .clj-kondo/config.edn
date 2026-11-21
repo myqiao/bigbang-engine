@@ -1,0 +1,5 @@
+{:linters
+ {:clojure-lsp/unused-public-var
+  {:exclude [bigbang.canvas/offscreen
+             bigbang.graphics.canvas/size
+             bigbang.graphics.canvas/raw-ctx]}}}
