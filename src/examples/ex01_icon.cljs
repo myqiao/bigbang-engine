@@ -1,9 +1,9 @@
 (ns examples.ex01-icon
   "例 1：弹跳图标。
    32×32 的图标在居中的边框区域内每 tick 走 1px，碰边反弹。
-   状态 = 纯 CLJS map：{:x :y :dx :dy}，on-tick 是纯函数（可无 DOM 测试）。"
+   状态 = 纯 CLJS map；:to-draw 产出命令向量（纯数据，可断言）。"
   (:require [bigbang.core :as bb]
-            [bigbang.draw :as d]))
+            [bigbang.graphics.command :as cmd]))
 
 (def frame       ; 640×480 画布里居中的 592×432 边框区域
   {:left 24 :top 24 :right 616 :bottom 456})
@@ -25,19 +25,19 @@
     (assoc s :x (+ x dx) :y (+ y dy) :dx dx :dy dy)))
 
 (defn- to-draw
+  "state → 命令向量（纯数据，可断言）"
   [s _assets]
-  (d/rect (:left frame) (:top frame)
-          (- (:right frame) (:left frame)) (- (:bottom frame) (:top frame))
-          {:fill "#101018" :stroke "#4a9" :line-width 2})
-  (d/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"}))
+  [(cmd/rect (:left frame) (:top frame)
+             (- (:right frame) (:left frame)) (- (:bottom frame) (:top frame))
+             {:fill "#101018" :stroke "#4a9" :line-width 2})
+   (cmd/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"})])
 
 (def example
-  {:init      (fn [_rng]  ; 从画布中心 (320,240) 出发（图标左上角）
-                {:x 304 :y 224 :dx 1 :dy 1})
+  {:init      (fn [_rng] {:x 304 :y 224 :dx 1 :dy 1})  ; 从画布中心 (320,240) 出发
+   :surface   [640 480]
    :tick-rate 20
    :on-tick   on-tick
-   :to-draw   to-draw
-   :canvas    {:width 640 :height 480}})
+   :to-draw   to-draw})
 
 ;; 独立页面入口：public/ex01.html 的 <div id="app">（shadow-cljs :init-fn 调用）
 (defn main []

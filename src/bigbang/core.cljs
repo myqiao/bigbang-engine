@@ -1,13 +1,16 @@
 (ns bigbang.core
-  "big-bang 内核（ARCHITECTURE.md 第 2 章）：项目唯一的\"框架\"部分。
-   - accumulator 固定步长循环：逻辑每 tick-rate ms 走一步，渲染每帧都跑；
-     循环数学抽成纯函数 accumulate，node 直测无 DOM；
-   - dt 上限 100ms：死亡螺旋补丁，切后台回来丢弃积压（\"暂停后继续\"）；
-   - 素材 preload：全部加载完才进循环，注入 :to-draw 第 2 参数；
-   - 引擎持有全项目唯一的可变点——内部一个指针存当前状态值；
-     例题 handler 全是纯函数，返回新状态。"
-  (:require [bigbang.canvas :as c]
-            [bigbang.target :as t]
+  "big-bang 内核（新架构）：事件队列 + 画布注入 + 数据式绘制。
+   - 事件队列：键盘/鼠标事件入队（唯一可变桥），每帧开头统一消化——
+     顺序确定，可回放；state 纯参数流，无状态指针；
+   - 画布注入：主画布由页面用绘图库创建挂载（:surface 注入 ISurface），
+     或给 [w h] 由引擎代建+挂载；引擎不管理画布生命周期；
+   - to-draw 纯函数：state/assets → 图形值（命令数据）；
+     引擎调 render! 落到画布——全项目唯一副作用出口；
+   - accumulate 固定步长（纯函数）+ dt 上限（死亡螺旋保护）。
+   契约与设计详见 ARCHITECTURE.md。"
+  (:require [bigbang.graphics.surface :as surface]
+            [bigbang.graphics.surface.bitmap :refer [bitmap]]
+            [bigbang.graphics.command :as cmd]
             [bigbang.input :as input]))
 
 (def dt-cap 100)            ; 积压上限（ms），超过直接丢弃
@@ -18,8 +21,7 @@
   (js/performance.now))
 
 (defn default-rng
-  "随机源，:init 收到的注入参数。多态：无参给浮点，给 n 给 [0,n) 整数。
-   要复现同一局时替换为固定种子的实现即可。"
+  "随机源。多态：无参给浮点，给 n 给 [0,n) 整数。"
   ([] (js/Math.random))
   ([n] (js/Math.floor (* n (js/Math.random)))))
 
@@ -42,7 +44,7 @@
           [s a]))
       [state acc])))
 
-;; ---- 素材 preload（异步隔离在循环之外，ARCHITECTURE.md 第 4 章）----
+;; ---- 素材 preload（异步隔离在循环之外）----
 
 (defn- load-image
   "加载一张图片，返回 Promise<HTMLImageElement>。BMP 浏览器可直接解码。"
@@ -56,7 +58,7 @@
 
 (defn- load-assets
   "例题声明 {:star \"assets/star.bmp\"} → 全部加载完 →
-   返回 Promise<{:star {:img :w :h}}>（正好是 draw/sprite 的参数）。"
+   返回 Promise<{:star {:img :w :h}}>（正好是 image 命令的图源）。"
   [declared]
   (let [pairs (map (fn [[k src]]
                      (.then (load-image src)
@@ -68,53 +70,87 @@
     (.then (js/Promise.all (into-array pairs))
            (fn [arr] (into {} (js->clj arr))))))
 
+;; ---- 契约归一化（配置项可以是值，也可以是描述）----
+
+(defn- coerce-init
+  ":init 双形态：纯数据（常量初始状态）或 fn[rng]→state（随机/计算初值）。"
+  [init rng]
+  (if (fn? init) (init rng) init))
+
+(defn- coerce-surface
+  ":surface 双形态：ISurface 对象（页面创建并挂载，引擎不碰挂载）
+   或 [w h]（引擎代建 Surface 并挂载到 mount）。"
+  [s mount]
+  (if (satisfies? surface/ISurface s)
+    s
+    (let [c (bitmap (first s) (second s))]
+      (surface/mount! c mount)
+      c)))
+
+(defn- drain!
+  "取走队列中的全部待处理事件（帧内同步执行，事件回调不会穿插）。"
+  [queue]
+  (let [events @queue]
+    (reset! queue [])
+    events))
+
 ;; ---- 启动 ----
 
 (defn start!
-  "启动一个例题。ex 为例题 map（契约见 ARCHITECTURE.md 第 2 章）：
-     {:init :tick-rate :on-tick :on-key :on-mouse :to-draw
-      :stop-when :clear-mode :canvas :assets}
-   mount 为挂载点 DOM 元素，canvas 由引擎创建并装入。
-   返回 Promise<stop-fn>：素材加载完、循环就绪后 resolve；
-   stop-fn 拆掉监听、停掉循环（页面切换/测试用）。"
-  [{:keys [init tick-rate on-tick on-key on-mouse to-draw stop-when
-           clear-mode canvas assets]
-    :or   {tick-rate default-tick-rate
-           clear-mode :solid}}
+  "启动一个世界。ex 契约：
+     {:init      初始状态（纯数据）或 fn[rng]→state
+      :surface   [w h]（引擎代建+挂载）或 ISurface 对象（页面创建并挂载）
+      :tick-rate 固定步长 ms（默认 20）
+      :on-tick   fn[state]→state'             时间推进（纯函数）
+      :on-key    fn[state key]→state'         事件经队列，每帧头消化
+      :on-mouse  fn[state pos]→state'         pos = {:x :y :kind}
+      :to-draw   fn[state assets]→图形值      命令向量（纯数据）
+      :stop-when fn[state]→bool
+      :clear-mode :solid | :fade              fade 为残影
+      :assets    {:k \"路径\"}                 素材预加载}
+   mount 为宿主元素（:surface 为 [w h] 时，引擎把画布挂到它下面；
+   注入 ISurface 时由页面自管挂载，mount 不使用）。
+   返回 stop-fn（停止循环、拆除监听）。"
+  [{:keys [init on-tick on-key on-mouse to-draw stop-when
+           tick-rate surface assets clear-mode]
+    :or  {tick-rate default-tick-rate
+          clear-mode :solid}}
    mount]
-  (let [{:keys [width height]} (or canvas {:width 640 :height 480})
-        surface (c/surface! width height)]
+  (let [tick-ms (or tick-rate default-tick-rate)
+        main    (coerce-surface surface mount)]
     (-> (load-assets assets)
-        (.then (fn [loaded]
-                 (let [state    (atom (init default-rng))  ; ← 全项目唯一的可变点
+        (.then (fn [assets]
+                 (let [queue    (atom [])              ; 事件队列（唯一可变桥）
                        running  (atom true)
-                       teardown-input (atom (fn []))
-                       draw!    (fn []
-                                  (binding [t/*surface* surface]  ; 本帧的绘制目标
-                                    (case clear-mode
-                                      :fade (t/fade fade-alpha)
-                                      (t/clear))
-                                    (when to-draw (to-draw @state loaded))))
+                       teardown (input/listen! (surface/element main)
+                                               #(swap! queue conj %))
                        stop!    (fn []
                                   (reset! running false)
-                                  (@teardown-input))]
-                   ;; 事件监听：分发进纯函数，换出新状态
-                   (reset! teardown-input
-                           (input/listen! (c/element surface)
-                                          (when on-key   (fn [k]   (swap! state on-key k)))
-                                          (when on-mouse (fn [pos] (swap! state on-mouse pos)))))
-                   (.appendChild mount (c/element surface))
-                   ;; 主循环：accumulator 固定步长（数学在 accumulate，纯函数）
-                   ((fn frame [t-last acc]
+                                  (teardown))
+                       draw!    (fn [state]
+                                  (case clear-mode
+                                    :fade (surface/fade! main fade-alpha)
+                                    (surface/clear! main))
+                                  (when-let [cmds (to-draw state assets)]
+                                    (cmd/render! main cmds)))
+                       handle-ev (fn [state event]
+                                   (case (first event)
+                                     :key   (if-let [f on-key]   (f state (second event)) state)
+                                     :mouse (if-let [f on-mouse] (f state (second event)) state)
+                                     state))]
+                   ;; 主循环：state 纯参数流（无状态指针）
+                   ((fn frame [state t-last acc]
                       (when @running
-                        (let [t      (now)
-                              dt     (cap-dt (- t t-last))
-                              [s acc] (accumulate @state acc dt tick-rate on-tick)]
-                          (reset! state s)
-                          (draw!)
-                          (if (and stop-when (stop-when @state))
+                        (let [t   (now)
+                              dt  (cap-dt (- t t-last))
+                              ;; ① 消化事件队列（按到达顺序，先于 tick）
+                              state (reduce handle-ev state (drain! queue))
+                              ;; ② 固定步长推进（纯函数 accumulate）
+                              [state acc] (accumulate state acc dt tick-ms on-tick)]
+                          (draw! state)
+                          (if (and stop-when (stop-when state))
                             (stop!)
-                            (js/requestAnimationFrame #(frame t acc))))))
-                    (now) 0)
+                            (js/requestAnimationFrame #(frame state t acc))))))
+                    (coerce-init init default-rng) (now) 0)
                    stop!)))
         (.catch (fn [e] (js/console.error "bigbang 启动失败:" e))))))

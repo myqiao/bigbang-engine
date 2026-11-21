@@ -1,74 +1,36 @@
 (ns bigbang.input
-  "键鼠平台状态（ARCHITECTURE.md 第 5 章）：
-   - keys-down 集合：\"按住方向键持续移动\"语义，供 :on-tick 内查询；
-   - 鼠标坐标缓存；
-   - 事件监听的安装/拆装由 listen! 完成，分发回调回 bigbang。
-   这些是引擎拥有的平台状态，不进例题的不可变 state。")
+  "输入层：把 DOM 事件翻译成数据事件并入队（事件队列架构，ARCHITECTURE.md 引擎演进计划）。
+   引擎在每帧开头统一消化队列、分派给例题回调——事件不直接改状态
+   （顺序确定，可回放；队列是引擎唯一的可变桥）。
+   键盘事件绑 window（keydown 自带按住重复语义）；
+   鼠标事件绑画布元素（坐标换算到画布内部坐标系）。
+   方向键/空格阻止页面滚动。")
 
-(defonce ^:private keys-down* (atom #{}))
-(defonce ^:private mouse* (atom {:x 0 :y 0 :kind :move}))
-
-(defn keys-down
-  "当前按住的键集合（元素为 KeyboardEvent.key 原文）。"
-  [] @keys-down*)
-
-(defn down?
-  "某键当前是否按住。"
-  [k]
-  (contains? @keys-down* k))
-
-(defn mouse
-  "最近一次鼠标事件坐标 {:x :y :kind}，kind ∈ :move/:down/:up。"
-  [] @mouse*)
-
-(defn- canvas-pos
-  "事件坐标换算到 canvas 内部坐标系。"
-  [cnv e]
-  (let [r (.getBoundingClientRect cnv)]
+(defn- canvas-pos [element e]
+  (let [r (.getBoundingClientRect element)]
     {:x (- (.-clientX e) (.-left r))
      :y (- (.-clientY e) (.-top r))}))
 
 (defn listen!
-  "安装监听：window 上的 keydown/keyup，canvas 上的 mousemove/mousedown/mouseup。
-   kbd-fn(k) 在 keydown 时收到按键字符串（引擎分发 :on-key）；
-   mouse-fn(pos) 收到 {:x :y :kind}（引擎分发 :on-mouse）。
-   返回拆装函数。"
-  [cnv kbd-fn mouse-fn]
+  "安装监听并把事件并入队（enqueue 为单参函数，接收事件数据）。
+   事件形态：
+     [:key \"ArrowLeft\"]                          键盘按下（含按住重复）
+     [:mouse {:x 10 :y 20 :kind :move|:down|:up}]  鼠标（画布内坐标）
+   返回拆装函数（拆除全部监听）。"
+  [element enqueue]
   (let [kd (fn [e]
-             ;; 方向键/空格阻止页面滚动
              (when (contains? #{"ArrowLeft" "ArrowRight" "ArrowUp" "ArrowDown" " "} (.-key e))
                (.preventDefault e))
-             (swap! keys-down* conj (.-key e))
-             (when kbd-fn (kbd-fn (.-key e))))
-        ku (fn [e]
-             (swap! keys-down* disj (.-key e)))
-        bl (fn [_e]
-             ;; 窗口失焦（alt-tab 等）时 keyup 永远不会来，
-             ;; 卡住的键全部清空——否则回来后图标自己飘
-             (reset! keys-down* #{}))
-        mm (fn [e]
-             (let [pos (assoc (canvas-pos cnv e) :kind :move)]
-               (reset! mouse* pos)
-               (when mouse-fn (mouse-fn pos))))
-        md (fn [e]
-             (let [pos (assoc (canvas-pos cnv e) :kind :down)]
-               (reset! mouse* pos)
-               (when mouse-fn (mouse-fn pos))))
-        mu (fn [e]
-             (let [pos (assoc (canvas-pos cnv e) :kind :up)]
-               (reset! mouse* pos)
-               (when mouse-fn (mouse-fn pos))))]
+             (enqueue [:key (.-key e)]))
+        mm (fn [e] (enqueue [:mouse (assoc (canvas-pos element e) :kind :move)]))
+        md (fn [e] (enqueue [:mouse (assoc (canvas-pos element e) :kind :down)]))
+        mu (fn [e] (enqueue [:mouse (assoc (canvas-pos element e) :kind :up)]))]
     (js/window.addEventListener "keydown" kd)
-    (js/window.addEventListener "keyup" ku)
-    (js/window.addEventListener "blur" bl)
-    (.addEventListener cnv "mousemove" mm)
-    (.addEventListener cnv "mousedown" md)
-    (.addEventListener cnv "mouseup" mu)
+    (.addEventListener element "mousemove" mm)
+    (.addEventListener element "mousedown" md)
+    (.addEventListener element "mouseup" mu)
     (fn []
       (js/window.removeEventListener "keydown" kd)
-      (js/window.removeEventListener "keyup" ku)
-      (js/window.removeEventListener "blur" bl)
-      (.removeEventListener cnv "mousemove" mm)
-      (.removeEventListener cnv "mousedown" md)
-      (.removeEventListener cnv "mouseup" mu)
-      (reset! keys-down* #{}))))
+      (.removeEventListener element "mousemove" mm)
+      (.removeEventListener element "mousedown" md)
+      (.removeEventListener element "mouseup" mu))))

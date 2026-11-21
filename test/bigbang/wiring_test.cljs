@@ -1,10 +1,11 @@
 (ns bigbang.wiring-test
-  "start! 全链路接线测试：假浏览器桩（假 DOM/假 rAF/假时钟），node 直跑。
-   覆盖引擎与平台的接线层——init 是否执行、tick 次数、to-draw 注入、
-   stop-when 生效、stop 拆装、按键分发。init 丢失这类 bug 当场爆红。"
+  "引擎接线测试（新架构）：事件队列 + 画布注入 + 数据式绘制。
+   假浏览器桩（假 DOM/假 rAF/假时钟）node 直跑——
+   覆盖：init 双形态、事件队列顺序消化、tick 对账、stop-when、
+   stop 拆装、鼠标事件、fade 模式。"
   (:require [cljs.test :refer [deftest is testing async]]
-            [bigbang.core :as bb]
-            [bigbang.input :as input]))
+            [clojure.string :as str]
+            [bigbang.core :as bb]))
 
 ;; ---- 假浏览器桩 ----
 
@@ -16,6 +17,7 @@
         raf-q       (atom '())        ; 排队的 rAF 回调
         win-events  (atom {})         ; window 上注册的事件处理器
         win-removed (atom [])
+        cnv-events  (atom {})         ; canvas 元素上注册的事件处理器
         ctx-calls   (atom [])         ; 假 ctx 收到的绘图指令 [:fillRect x y w h]
         appended    (atom [])         ; mount.appendChild 收到的元素
         ctx         (let [rec (fn [name]
@@ -26,11 +28,12 @@
                            :strokeRect (rec "strokeRect")
                            :fillText   (rec "fillText")
                            :drawImage  (rec "drawImage")})
-        canvas      #js {:width               0
-                         :height              0
-                         :getContext          (fn [_] ctx)
-                         :addEventListener    (fn [_ _] nil)
-                         :removeEventListener (fn [_ _] nil)}
+        canvas      #js {:width                 0
+                         :height                0
+                         :getContext            (fn [_] ctx)
+                         :addEventListener      (fn [ev f] (swap! cnv-events assoc ev f))
+                         :removeEventListener   (fn [_ _] nil)
+                         :getBoundingClientRect (fn [] #js {:left 0 :top 0})}
         mount       #js {:innerHTML  ""
                          :appendChild (fn [c] (swap! appended conj c))}]
     (aset js/globalThis "window" js/globalThis)
@@ -41,7 +44,8 @@
     (aset js/globalThis "document" #js {:createElement (fn [_] canvas)
                                         :getElementById (fn [_] mount)})
     {:fake-time fake-time :raf-q raf-q :win-events win-events
-     :win-removed win-removed :ctx-calls ctx-calls :appended appended :mount mount}))
+     :win-removed win-removed :cnv-events cnv-events
+     :ctx-calls ctx-calls :appended appended :mount mount}))
 
 (defn- drive-frame!
   "触发一帧：时钟前进 ms，执行排队的 rAF 回调。"
@@ -52,15 +56,17 @@
     (cb @fake-time)))
 
 (defn- counter-example
-  "带独立绘制记录的测试例题：每 tick :n+1。"
+  "带绘制记录的测试例题：每 tick :n+1；to-draw 产出命令数据"
   []
   (let [drawn (atom [])]
     {:drawn drawn
      :example {:init      (fn [_rng] {:n 0})
+               :surface   [32 32]
                :tick-rate 20
                :on-tick   (fn [s] (update s :n inc))
-               :to-draw   (fn [s _assets] (swap! drawn conj s))
-               :canvas    {:width 32 :height 32}}}))
+               :to-draw   (fn [s _assets]
+                            (swap! drawn conj s)
+                            [[:rect (:n s) 0 1 1 {:fill "#f60"}]])}}))
 
 (defn- safe-done [done]
   (fn [e]
@@ -75,15 +81,32 @@
           {:keys [example drawn]} (counter-example)]
       (-> (bb/start! example (:mount fb))
           (.then (fn [stop-fn]
-                   (testing "canvas 已装入 mount"
+                   (testing "画布已挂载到 mount（:surface [w h] 引擎代建）"
                      (is (= 1 (count @(:appended fb)))))
-                   (testing "第一帧画的就是 :init 产生的状态（init 丢失当场爆红）"
+                   (testing "第一帧画的就是 :init 产生的状态"
                      (is (= [{:n 0}] @drawn)))
                    (testing "solid 清屏已执行"
                      (is (some #(= "clearRect" (first %)) @(:ctx-calls fb))))
                    (stop-fn)
                    (done)))
           (.catch (safe-done done))))))
+
+(deftest init-accepts-pure-data
+  (testing ":init 纯数据形态：直接作为初始状态"
+    (async done
+      (let [fb (fresh-fake-browser!)
+            drawn (atom [])]
+        (-> (bb/start! {:init      {:n 42}
+                        :tick-rate 20
+                        :on-tick   (fn [s] (update s :n inc))
+                        :to-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])
+                        :surface   [32 32]}
+                       (:mount fb))
+            (.then (fn [stop-fn]
+                     (is (= [{:n 42}] @drawn))
+                     (stop-fn)
+                     (done)))
+            (.catch (safe-done done)))))))
 
 (deftest start!-ticks-at-fixed-rate
   (async done
@@ -95,6 +118,52 @@
                    (dotimes [_ 60]
                      (drive-frame! fb 16))
                    (is (= 48 (:n (last @drawn))))
+                   (stop-fn)
+                   (done)))
+          (.catch (safe-done done))))))
+
+(deftest event-queue-processed-at-frame-head-in-order
+  (async done
+    (let [fb (fresh-fake-browser!)
+          drawn (atom [])
+          example {:init      (fn [_] {:count 0})
+                   :surface   [32 32]
+                   :tick-rate 20
+                   :on-key    (fn [s _k] (update s :count inc))
+                   :to-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])}]
+      (-> (bb/start! example (:mount fb))
+          (.then (fn [stop-fn]
+                   (let [kd (get @(:win-events fb) "keydown")]
+                     (testing "keydown 处理器已注册（window 上）"
+                       (is (fn? kd)))
+                     ;; 两条事件入队
+                     (kd #js {:key "a"})
+                     (kd #js {:key "b"})
+                     (drive-frame! fb 16))
+                   (testing "帧头消化：两条事件按到达顺序应用"
+                     (is (= 2 (:count (last @drawn)))))
+                   (stop-fn)
+                   (done)))
+          (.catch (safe-done done))))))
+
+(deftest mouse-events-reach-handler
+  (async done
+    (let [fb (fresh-fake-browser!)
+          drawn (atom [])
+          example {:init      (fn [_] {})
+                   :surface   [32 32]
+                   :tick-rate 20
+                   :on-mouse  (fn [s pos] (assoc s :last pos))
+                   :to-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])}]
+      (-> (bb/start! example (:mount fb))
+          (.then (fn [stop-fn]
+                   (let [md (get @(:cnv-events fb) "mousedown")]
+                     (testing "鼠标处理器已注册在画布元素上"
+                       (is (fn? md)))
+                     (md #js {:clientX 30 :clientY 40})
+                     (drive-frame! fb 16))
+                   (testing "鼠标位置换算为画布内坐标并注入状态"
+                     (is (= {:x 30 :y 40 :kind :down} (:last (last @drawn)))))
                    (stop-fn)
                    (done)))
           (.catch (safe-done done))))))
@@ -129,44 +198,19 @@
                    (done)))
           (.catch (safe-done done))))))
 
-(deftest on-key-swaps-state
+(deftest fade-clear-mode-uses-alpha-fill
   (async done
     (let [fb (fresh-fake-browser!)
-          drawn (atom [])
-          example {:init      (fn [_rng] {:count 0})
+          example {:init      (fn [_] {})
+                   :surface   [32 32]
                    :tick-rate 20
-                   :on-key    (fn [s _k] (update s :count inc))
-                   :to-draw   (fn [s _a] (swap! drawn conj s))
-                   :canvas    {:width 32 :height 32}}]
+                   :to-draw   (fn [_s _a] [[:rect]])
+                   :clear-mode :fade}]
       (-> (bb/start! example (:mount fb))
           (.then (fn [stop-fn]
-                   (let [kd (get @(:win-events fb) "keydown")]
-                     (testing "keydown 处理器已注册"
-                       (is (fn? kd)))
-                     (testing "按键事件分发进纯函数并换出新状态"
-                       (kd #js {:key "ArrowLeft" :preventDefault (fn [])})
-                       (drive-frame! fb 16)  ; 下一帧把新状态画出来
-                       (is (= {:count 1} (last @drawn)))))
-                   (stop-fn)
-                   (done)))
-          (.catch (safe-done done))))))
-
-(deftest blur-clears-stuck-keys
-  (async done
-    (let [fb (fresh-fake-browser!)
-          {:keys [example]} (counter-example)]
-      (-> (bb/start! example (:mount fb))
-          (.then (fn [stop-fn]
-                   (let [kd   (get @(:win-events fb) "keydown")
-                         blur (get @(:win-events fb) "blur")]
-                     (testing "失焦处理器已注册"
-                       (is (fn? blur)))
-                     (kd #js {:key "ArrowLeft" :preventDefault (fn [])})
-                     (testing "按键进入 keys-down 集合"
-                       (is (= #{"ArrowLeft"} (input/keys-down))))
-                     (testing "窗口失焦：卡住的键全部清空（否则回来后图标自己飘）"
-                       (blur)
-                       (is (empty? (input/keys-down)))))
+                   (testing "fade 模式：不用 clearRect，用半透明 fillRect 覆盖"
+                     (is (some #(= "fillRect" (first %)) @(:ctx-calls fb)))
+                     (is (not-any? #(= "clearRect" (first %)) @(:ctx-calls fb))))
                    (stop-fn)
                    (done)))
           (.catch (safe-done done))))))

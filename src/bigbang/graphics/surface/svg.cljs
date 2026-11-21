@@ -56,6 +56,7 @@
     (set! buf "")
     (refresh this)
     this)
+  (fade!      [this alpha] this)    ; no-op（svg 非帧渲染后端，无残影概念）
   (rect!      [this x y w h {:keys [fill stroke]}]
     (set! buf (str buf "<rect x=\"" x "\" y=\"" y "\" width=\"" w "\" height=\"" h "\""
                    " fill=\"" (or fill "none") "\""

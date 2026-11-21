@@ -31,3 +31,9 @@
     (testing "图标从画布中心出发"
       (is (= 304 (:x s)))
       (is (= 224 (:y s))))))
+
+(deftest to-draw-returns-pure-commands
+  (testing ":to-draw 产出命令向量（纯数据，可结构相等断言）"
+    (is (= [[:rect 24 24 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}]
+            [:rect 100 200 32 32 {:fill "#f60"}]]
+           ((:to-draw ex/example) {:x 100 :y 200} {})))))

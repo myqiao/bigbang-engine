@@ -18,6 +18,7 @@
   (restore!   [this] (set! calls (conj calls [:restore])) this)
   (translate! [this dx dy] (set! calls (conj calls [:translate dx dy])) this)
   (clear!     [this] (set! calls (conj calls [:clear])) this)
+  (fade!      [this alpha] (set! calls (conj calls [:fade alpha])) this)
   (rect!      [this x y w h opts] (set! calls (conj calls [:rect x y w h opts])) this)
   (circle!    [this cx cy r opts] (set! calls (conj calls [:circle cx cy r opts])) this)
   (text!      [this s x y opts] (set! calls (conj calls [:text s x y opts])) this)

@@ -23,6 +23,9 @@
   (restore!   [_] (.restore ctx))
   (translate! [_ dx dy] (.translate ctx dx dy))
   (clear!     [_] (.clearRect ctx 0 0 w h))
+  (fade!      [_ alpha]
+    (set! (.-fillStyle ctx) (str "rgba(0,0,0," alpha ")"))
+    (.fillRect ctx 0 0 w h))
   (rect!      [_ x y w h {:keys [fill stroke] :as opts}]
     (apply-style! ctx opts)
     (when fill (.fillRect ctx x y w h))

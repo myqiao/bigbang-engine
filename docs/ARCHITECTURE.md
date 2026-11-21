@@ -6,75 +6,80 @@
 > 核心思想：写一个约 300 行的 big-bang 内核（复刻 HTDP `2htdp/universe` 模型），
 > 书中 40 个例题每个都是一个提供纯函数 handler 的 namespace。
 > 项目名与 HTDP 的 `big-bang` 呼应。
+>
+> **架构演进**：绘图子系统已独立成库（`bigbang.graphics.*`，命令数据 + 解释器 +
+> ISurface 三实现），引擎已迁移为它的用户（事件队列 + 画布注入 + 数据式绘制）。
+> 本文档为实施后的现状 + 全部架构决策记录。
 
 ---
 
 ## 1. 总体分层
 
 ```
-┌─────────────────────────────────────────────┐
-│  examples/        40 个例题（书的内容）        │  ← 纯函数集合，无副作用
-│     ex07_stars.cljs  =  :init + :on-tick    │
-│                        + :on-key + :to-draw │
-├─────────────────────────────────────────────┤
-│  bigbang/         big-bang 内核（~300 行）    │  ← 项目唯一的"框架"部分（可独立发布）
-│     core.cljs    循环、调度、事件分发          │
-│     canvas.cljs   Surface 构造/挂载            │
-│     target.cljs   目标生命周期（绑定/切换）      │
-│     draw.cljs     绘制助手                     │
-│     graphics/     独立绘图库（命令+解释器+画布） │
-│     input.cljs    键鼠状态                    │
-│     math.cljs     轨迹/碰撞/向量（轨迹篇再加）  │
-├─────────────────────────────────────────────┤
-│  浏览器平台        Canvas 2D / rAF / DOM      │
-└─────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────┐
+│  examples/     40 个例题（书的内容）                │  ← 纯函数集合
+│    :on-tick    纯函数：state → state'             │
+│    :to-draw    纯函数：state/assets → 图形值       │  ← 图形值 = 命令树（纯数据）
+├──────────────────────────────────────────────────┤
+│  bigbang/      引擎（唯一"框架"部分，可独立发布）    │
+│    core.cljs     事件队列 + accumulator 调度 + render!
+│    input.cljs    DOM 事件 → 数据事件入队
+│    graphics/     独立绘图库（命令语言 + ISurface 三实现）
+│    math.cljs     轨迹/碰撞/向量（轨迹篇再加）        │
+├──────────────────────────────────────────────────┤
+│  浏览器平台     Canvas 2D / rAF / DOM              │
+└──────────────────────────────────────────────────┘
 ```
 
-**单向数据流**（架构骨架）：
+**两条数据流**（架构骨架）：
 
 ```
-rAF 时钟 / 键盘 / 鼠标 ──→ 引擎分发 ──→ handler(纯函数)
-                                            │
-        旧状态 ←──────────────────────────── ┘
-          │
-          └──→ 新状态 ──→ :to-draw ──→ canvas 像素
+逻辑流：事件队列/时钟 ──→ on-tick(纯函数) ──→ state'（纯数据，结构性共享）
+绘制流：state ──→ to-draw(纯函数) ──→ 图形值（命令树） ──→ render! 解释器 ──→ Surface ──→ 像素
 ```
 
-引擎持有**唯一**的可变点（内部一个变量存当前状态值的引用）；
-例题代码全部是纯函数。这条纪律换来两个直接收益：
+**state 纯参数流**：状态以值的形式在循环参数中流动，引擎没有状态指针
+（事件队列的 atom 是唯一可变桥——见 §3）。回调全部是纯函数：
+旧状态进、新状态出，谁也不改谁的内部。
+
+这条纪律换来的直接收益：
 
 - 逻辑可用 `cljs.test` 无 DOM 测试；
-- 例 23（行动记录与重现）只需记录 `(tick, input)` 序列即可像素级回放。
+- 例 23（行动记录与重现）只需记录 `(事件, tick)` 序列即可像素级回放。
 
 ---
 
 ## 2. 引擎契约（核心 API）
 
 ```clojure
-;; examples/ex07_stars.cljs —— 一个例题的全部
-(def example
-  {:init      (fn [rng] {:stars [] :counter 0 :phase :playing})
-   :tick-rate 20                          ; 对应书里 TTimer.Interval=20
-   :on-tick   (fn [s] ...)                ; 计数器、星星生成/下坠/闪烁
-   :on-key    (fn [s k] ...)              ; 可选
-   :on-mouse  (fn [s pos] ...)            ; 可选
-   :to-draw   (fn [s assets])             ; 只读状态，画到引擎绑定的主画布
-   :stop-when (fn [s] (empty? (:stars s)))
-   :clear-mode :solid                     ; 默认清屏；:fade 为残影类例题
-   :canvas    {:width 640 :height 480}})
+;; 例题的全部（一个 map）：
+{:init      "red"                              ; 双形态：纯数据 或 fn[rng]→state
+ :surface   [640 480]                          ; 双形态：[w h]（引擎代建+挂载）
+                                               ; 或 ISurface 对象（页面创建并挂载）
+ :tick-rate 20                               ; 固定步长 ms（默认 20）
+ :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
+ :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
+ :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
+ :to-draw   (fn [s assets] [...])            ; 产出图形值（命令向量，纯数据）
+ :stop-when (fn [s] ...)
+ :clear-mode :solid                          ; :fade 为残影类例题
+ :assets    {:hero "assets/hero.bmp"}}       ; 可选：素材预加载
 ```
 
 关键决策：
 
-- **`:to-draw` 用 immediate mode**（画到引擎绑定的当前画布），不把画面描述成数据再渲染。
-  40 个例题规模下最直接，"书上怎么想就怎么写"，符合练习定位。
-- **游戏阶段状态归例题管**。书里 Form/主菜单/结束窗口等 VCL 外壳，
-  用 state map 里的 `:phase :menu/:playing/:over` 表达，引擎对此无感知——
-  引擎只负责时间与事件，不做成"游戏框架"，保持薄。
-- **随机数注入**：`rng` 由引擎传入（默认 `(comp rand-int)`），
-  "调整平衡性"时可固定种子复现同一局（书例 7 明确强调此流程）。
-- **`:clear-mode :fade`**：残影/轨迹类例题（例 22、27-31）不清屏，
-  用半透明覆盖实现拖尾。例外也收进引擎，不散在例题里。
+- **`:init` 双形态**：纯数据（常量初始状态）或 `fn[rng]→state`（随机/计算初值）。
+  引擎归一化一行：`(if (fn? init) (init rng) init)`。HTDP 的 big-bang 本来就传值；
+  函数形态保留 rng 注入能力（例 7 固定种子复现）。
+- **`:surface` 双形态**：`[w h]`（引擎代建 Surface 并挂载到 mount，快速上手）
+  或 ISurface 对象（页面用绘图库创建/挂载——多画布、双视图的进阶用法）。
+  判定一行：`(satisfies? ISurface v)`。
+- **`:to-draw` 是纯函数，产出图形值**（命令向量，纯数据）——不直接画。
+  引擎调解释器 `render!` 落到画布。副作用唯一出口 = `render!`（在引擎手里，
+  例题看不见）。`:to-draw` 返回 nil = 自绘逃生口（预留，XOR/逐像素类）。
+- **游戏阶段状态归例题管**：`:phase :menu/:playing/:over` 之类都在 state map 里，
+  引擎只管时间与事件。
+- **`:clear-mode :fade`**：残影/轨迹类例题不清屏，半透明覆盖实现拖尾。
 
 ### 固定步长循环（含 dt 上限补丁）
 
@@ -83,13 +88,12 @@ rAF 约 60fps，书里 TTimer 是 50Hz。引擎用 accumulator 模式：
 轨迹（抛物线/摆线）与下坠加速度都依赖固定 dt。
 
 ```clojure
-(loop [acc 0 t-last (now)]
-  (let [dt  (min 100 (- (now) t-last))    ; dt 上限 100ms ← 必须有！
-        acc (+ acc dt)]
-    (when (>= acc tick-rate)              ; 一帧内可能补多步
-      (swap-state on-tick))
-    (draw! @state assets)
-    (js/requestAnimationFrame #(recur ...)))))
+(fn frame [state t-last acc]                 ; ← state 纯参数流
+  (let [dt  (cap-dt (- (now) t-last))       ; dt 上限 100ms ← 必须有！
+        state (reduce handle-ev state (drain! queue))  ; ① 消化事件队列
+        [state acc] (accumulate state acc dt tick-rate on-tick)]  ; ② 固定步长
+    (render! 主画布 (to-draw state assets))  ; ③ 渲染
+    (if (stop-when state) (stop!) (rAF #(frame state t acc)))))
 ```
 
 `dt` 上限是死亡螺旋补丁：切到后台标签页再回来时，rAF 暂停了数秒，
@@ -98,7 +102,47 @@ rAF 约 60fps，书里 TTimer 是 50Hz。引擎用 accumulator 模式：
 
 ---
 
-## 3. 状态不可变语义
+## 3. 事件队列（取代 atom 桥）
+
+**问题**：键盘/鼠标事件来自帧外（浏览器事件循环），帧内循环参数够不着它们。
+两个解法：
+
+| 方案 | 做法 | 取舍 |
+|---|---|---|
+| A. atom 桥（旧） | 事件回调直接 swap 状态 | 事件即时生效；状态指针复活 |
+| **B. 事件队列（定稿并已实施）** | 事件变数据入队；每帧头统一消化 | 顺序确定、可回放；**state 彻底纯参数流** |
+
+**机制**：
+
+```clojure
+;; 输入层（input.cljs）：DOM 事件 → 数据事件入队
+[:key "ArrowLeft"]                              ; 键盘按下（含按住重复）
+[:mouse {:x 10 :y 20 :kind :move|:down|:up}]    ; 鼠标（画布内坐标）
+
+;; 引擎每帧头：
+state (reduce handle-ev state (drain! queue))   ; 按到达顺序逐条应用于状态
+
+;; handle-ev：队列事件 → 例题回调
+:key   → (on-key state key)
+:mouse → (on-mouse state pos)
+```
+
+- **队列是引擎唯一的可变桥**——它必须可变（事件来自帧外），但状态不经过它
+- `drain!` 原子取走全部待处理事件（帧内同步执行，事件回调不会穿插）
+- **顺序 = 到达顺序**，且事件先于 tick 消化——同帧内"按键 → 推进"次序固定，
+  例 23 回放天然精确
+- 事件即数据（向量）——回放 = 把录制的事件序列重放进同一循环
+
+**参照**：Racket big-bang（计时器线程发事件入队，单线程事件循环保证原子）、
+Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作用即数据）。
+两者共同的语义保证：world/model 私有于运行时、事件顺序 = 处理顺序、永不交错。
+
+按住键的语义：keydown 自带按键重复（每 repeat 入一条 `[:key]`）——
+与 Delphi OnKeyDown 的重复触发一致。
+
+---
+
+## 4. 状态不可变语义
 
 每次回调返回**新值**，不是重建整个世界——持久化数据结构做结构性共享：
 
@@ -109,7 +153,8 @@ rAF 约 60fps，书里 TTimer 是 50Hz。引擎用 accumulator 模式：
 ```
 
 - 分配成本 ∝ **改动量**，不是状态总量；旧状态只是不再被引用，等 GC。
-- 引擎内部唯一的"mutation"是把状态指针从旧值挪到新值。
+- 新架构下引擎连"状态指针"都没有——state 在帧参数里流，事件与 tick 产出
+  新值直接传给下一帧。**全项目唯一可变点 = 事件队列的 atom**。
 
 **纪律（必须守住）**：state 永远是纯 CLJS 数据（map/vector/number/string）。
 若塞入 JS 对象并用 `aset` 原地改，共享失效——旧状态会跟着变，
@@ -118,88 +163,139 @@ rAF 约 60fps，书里 TTimer 是 50Hz。引擎用 accumulator 模式：
 
 规模边界：几十个实体毫无压力；若某例题膨胀到数千活动对象
 （大规模种群/粒子），热点局部下沉到 `transient`/可变 JS 数组，
-对外 API 保持纯函数——常规分层，架构不动。
+对外 API 保持纯函数——常规分层，架构不动（粒子阶梯见 §5）。
 
 ---
 
-## 4. 画布与 ctx
+## 5. 绘图（命令数据 + 解释器 + Surface）
 
-### 定位与铁律
+### 5.1 图形值：绘图命令数据化
 
-画布（Surface = canvas 元素 + ctx + 尺寸）是引擎拥有的平台资源，**永远不进状态**：
-
-```
-:on-tick / :on-key / :on-mouse   →  见不到画布（逻辑与 DOM 彻底解耦）
-:to-draw (fn [state assets])     →  唯一绘制时机，隐式画到引擎绑定的主画布
-```
-
-引擎内部维护**当前绘制目标** `target/*surface*`（动态变量），每帧绑定为
-本例题的主画布；所有绘图助手隐式画到它——例题代码不接触 ctx：
-
-```clojure
-;; 引擎每帧（binding 在引擎内部完成，例题无感）
-(canvas/clear)                     ; 1. 清屏（或 :fade 半透明覆盖）
-(to-draw @state assets)            ; 2. 例题发绘图指令
-                                   ; 3. 帧结束，浏览器自动合成上屏
-```
-
-### 助手约定：set-then-draw，目标隐式
-
-ctx 状态会残留（fillStyle/font/transform），解法是约定而非 save/restore 泛滥：
-
-- 所有助手**自带样式**，画到当前目标（无目标参数）：
-
-```clojure
-(defn rect [x y w h {:keys [fill stroke line-width]}] ...)
-(defn text [s x y {:keys [font fill align baseline]}] ...)
-```
-
-- 例题里顺序调用就是顺序指令，不需要 doto 串目标：
+`:to-draw` 产出**图形值**——一份命令列表，纯数据：
 
 ```clojure
 :to-draw (fn [s assets]
-           (c/text (str "SCORE: " (:score s)) 8 16 {:fill "#fff"})
-           (c/rect 0 460 640 20 {:fill "#888"}))
+  [(cmd/rect 0 0 640 480 {:fill "#101018"})                    ; 命令：矩形
+   (cmd/rect 24 24 592 432 {:stroke "#4a9" :line-width 2})     ; 命令：边框
+   (cmd/circle (:x s) (:y s) 32 {:fill "#f60"})                ; 命令：圆
+   (cmd/image (:hero assets) (:x s) (:y s))                    ; 命令：贴图
+   (cmd/text "HELLO" 320 330 {:fill "#ccc" :align "center"})]) ; 命令：文本
 ```
 
-- `ctx.save()`/`restore()` 只留给**真正需要作用域的地方**：将来滚动例题的
-  相机 `translate`——不当样式管理器用。
+- **命令构造器不画任何东西**——只返回数据。整帧画面 = 一份可打印、
+  可断言（结构相等）、可序列化的值。
+- **`render!` 是唯一副作用出口**——解释器递归走树，翻译成对 Surface 的调用。
+  换后端 = 换解释器（SVG 版 = 命令树拼 `<svg>` 字符串），例题零改动。
+- **图形值 = 命令树**：扁平列表是树的无嵌套特例；作用域命令
+  （`[:translate dx dy [子命令]]`，将来 `[:clip]`/`[:composite]`）形成嵌套。
+  裸命令、嵌套子树、组合子产物（image 层，按需建）**同语言、可混排**——
+  解释器递归处理，粒度随便。
+- **命令集随例题生长**：未知命令被解释器忽略（前向兼容）。
+  现有：rect/circle/text/image/translate。轨迹篇加 translate 相机用法，
+  特效篇加 composite（XOR）/clip。
+- **清屏不在命令里**——`:clear-mode` 是引擎帧协议（每帧 render! 前执行）。
 
-### 素材（异步加载隔离）
+### 5.2 命令与 ISurface 方法**不必一致**——故意不一致
 
-例题声明 `:assets {:star "assets/star.bmp"}`，引擎 **preload 阶段**全部加载完
-才进循环，把 `{:star {:img ... :w ... :h ...}}` 只读 map 注入 `:to-draw` 第 2 参数。
-素材句柄**不进 state**。书里的 BMP 浏览器可直接解码，不用转格式。
+| | 命令词汇表（command 数据） | ISurface 接口（surface 方法） |
+|---|---|---|
+| 是什么 | 例题"能说的话"（数据格式） | 画布对象"能做的事"（能力面） |
+| 消费者 | 解释器 render! | 解释器 + 引擎 + 页面 |
 
-### 第二个目标：离屏 Surface
+- 方法比命令多：mount!/unmount!（生命周期）、element/size/colors（查询）、
+  raw-ctx（逃生口）——都没有对应命令，它们由引擎和页面直接调用
+- 命令到方法的映射不是一对一：`:translate` 一条命令 = save! + translate! +
+  递归 + restore! 四次调用——解释器是翻译官，不是转发器
+- **红线**：命令数据里永远不出现生命周期与逃生口（没有 `[:mount]`、
+  没有 `[:raw-ctx]`）——命令是"画什么"的纯描述
 
-主画布之外的目标（马赛克、残影、精灵缓存）走显式对象——离屏是显式创建的
-Surface，画入用它，盖回主画布时把它当图源：
+### 5.3 Surface：画布对象（浏览器 canvas 的封装）
 
 ```clojure
-(def off (c/offscreen 640 480))    ; 显式创建（自带 ctx，不挂载）
-
-(c/draw-to! off (fn []             ; 作用域内画到离屏：自动恢复、异常安全
-                 (c/fade 0.1)
-                 (c/circle (:x s) (:y s) 10 {:fill "#f60"})))
-
-(c/sprite off 0 0)                 ; 盖回主画布：离屏当图源，目标隐式=主
+(deftype BitmapSurface [element ctx w h ...])   ; "板与笔焊死"打包成值
 ```
 
-### 双缓冲真相
+- 持有自己的位图元素、专属 ctx 和尺寸；多实例独立位图，各画各的
+- **接口方法**（ICanvas）：绘制原语（rect!/circle!/text!/image!）、
+  生命周期（mount!/unmount!）、状态作用域（save!/restore!/translate!）、
+  查询（element/size/colors）、逃生口（raw-ctx）——详见 docs/graphics-surface.md
+- **三实现**：bitmap（每帧渲染）/ svg（导出/实时显示）/ recorder（测试断言）——
+  同一命令语言喂给谁，就落到谁身上
+- **挂载决定可见性**：mount! = 放进宿主（可见）；unmount! = 撤下（内容保留）；
+  clear! = 清内容（原地变空白）；不挂载 = 离屏缓冲
+- **换宿主重挂 = 自动移动**（appendChild 语义）；撤下的画布位图内容不丢
 
-Delphi 手工 BitBlt 双缓冲解决的是直写显存撕裂——**浏览器 Canvas 2D 本身
-就是双缓冲的**，主缓冲什么都不用做。离屏 canvas 的真正用途是**缓存与合成**；
-XOR（例 24）等需要原生 ctx 状态的操作，特效篇落地时给助手加选项或专用助手。
+### 5.4 离屏盖章与烘焙安放
+
+离屏画布 = 不挂载的 Surface（看不见的内存位图）。
+
+```clojure
+;; map-cmds 是例题自己写的纯函数（不是库函数）：tiles 数据 → 底图命令
+(defn map-cmds [tiles]
+  (into [(cmd/rect 0 0 640 480 {:fill "#2a5"})]
+        (for [t tiles]
+          (cmd/rect (:x t) (:y t) 32 32 {:fill "#b5651d"}))))
+
+(def map-buf (g/bitmap 640 480))               ; 不挂载 = 离屏
+(cmd/render! map-buf (map-cmds tiles))         ; 烘焙：底图画一次，像素存进位图
+
+;; 每帧：把 map-buf 整块当图源盖到可见画布上，再画主角
+(cmd/render! view [(cmd/image map-buf 0 0)
+                   (cmd/image hero (:x s) (:y s))])
+```
+
+**烘焙的安放（副作用位置）**——`:to-draw` 是纯函数，副作用放两处：
+
+| 底图性质 | 烘焙位置 |
+|---|---|
+| 静态（关卡地图，整局不变） | 初始化时烘一次——页面/例题启动代码里（引擎外），纯度无恙 |
+| 动态（方块会被吃掉等） | 默认**不烘焙**——to-draw 每帧直接把 tiles 翻译成命令（几百 tile 零压力，纯函数完美保持） |
+
+性能真被逼到必须烘焙时：`to-draw` 里做**脏检查副作用**（记录上次烘焙的
+tiles，变了才重烘）——数据模式契约的已知微小妥协，注释写明；
+或等引擎做"图形树相等 → 位图缓存"的自动优化。
+
+**离屏画布可以挂载**：挂载与否只是可见性——挂了就是页面上第二块可见画布
+（小地图/预览窗），引擎不管理它（"一主 + N 从"：主画布引擎管，其余例题自管）。
+
+### 5.5 颜色：命令里显式给，不做画布属性（决策记录）
+
+曾讨论过"前景色/背景色作为画布属性保存并可修改"——**否决**（算了）。
+理由：
+
+1. 把状态塞回画布对象——"同样的命令在不同画布上颜色不同"是惊讶不是特性
+   （演示页实验恰好证明了这一点）
+2. 重复使用的颜色在例题里就是常量：`(def FG "#ffd700")`——零库机制
+3. "换主题"用 state 驱动（颜色进 state，命令读 state）——比画布属性更灵活
+   （两块画布还能不同主题）
+4. 半途的实现已回滚；接口保持"板+笔+尺寸"的被动封装
+
+### 5.6 粒子阶梯（规模升级路径）
+
+| 规模 | 做法 |
+|---|---|
+| 几十~几百 | 常规：粒子 = state 向量，to-draw 逐粒子产命令（零特殊处理） |
+| 几千 | 状态侧：类型化数组/可变结构逃逸通道；绘制侧：词汇表加 `[:particles pts r color]` 批处理命令（省 N 条命令向量构造） |
+| 数万 | 瓶颈不在数据层在 draw call——离屏 sprite 盖章（位块拷贝比 fillRect 快 5~10 倍）/ 累积缓冲（拖尾类天然适配） |
+| 十万+ | WebGL（超纲，本书没有此级别例题） |
+
+### 5.7 纯度演进（副作用出口的收缩史）
+
+| 阶段 | :to-draw 签名 | 纯度 | 副作用在哪 |
+|---|---|---|---|
+| 早期设计 | `[state assets ctx]` | 不纯——例题自己摸 ctx | to-draw 内部 |
+| 隐式目标（已废弃） | `[state assets]` | 半纯——调助手，助手摸 ctx | draw 助手 |
+| **当前** | `[state assets] → 图形值` | **纯函数** | 引擎的 render! 调用 |
+
+不纯的地方有且只有一个（render!），且完全离开例题的代码——
+早期原则（"唯一不纯在 to-draw，只处理 ctx"）的终态。
 
 ---
 
-### 独立绘图库（bigbang.graphics.*，已落地）
-
-绘图子系统按 OOP 分层独立成库，与游戏引擎**零依赖**（引擎只是它未来的一个用户，配合方式待定）：
+## 6. 独立绘图库（bigbang.graphics.*，已落地并接入引擎）
 
 ```
-L3 图形值（命令树，纯数据）—— 组合子层按需建
+L3 图形值（命令树，纯数据）—— 组合子层（2htdp/image 风格）按需建
 L2 render! 解释器：递归摊平，翻译为画布命令（唯一副作用出口）
 L1 ISurface 画布接口 + 三实现：bitmap（每帧渲染）/ svg（导出）/ recorder（测试）
 L0 平台 ctx
@@ -208,100 +304,82 @@ L0 平台 ctx
 - **公共面只有一个函数**：`render(命令, 画布)`——命令是数据，画布是目标，解释器是执行者
 - **换后端 = 加一个 ISurface 实现**（SVG/记录器已实现）；词汇表随例题生长（未知命令忽略）
 - **画布对象多实例独立**：挂载决定可见性，各画各的；离屏盖章 = 画布当图源传给 image 命令
-- 演示页：`public/graphics.html`（两块位图画布各画各的 + SVG 产物）
-- 引擎侧旧绘制栈（canvas/target/draw）暂保持原样（迁移计划见下方"引擎演进计划"）
+- **与引擎解耦双向成立**：绘图库不知道引擎（演示页独立运行）；引擎只是它的用户
+- 演示页：`public/graphics.html`（两块位图画布各画各的 + SVG 挂载实时显示 + 字符串产物）
 - 接口逐个讲解与使用示例：**docs/graphics-surface.md**
 
-### 引擎演进计划（已定稿，待实施）
+---
 
-以下两项已定稿，代码暂未实施（ex01 等仍跑现有栈，本节只是记录决策）：
-
-**1. 事件队列**（替代 atom 桥）
-
-- 键盘/鼠标事件不再直接 swap 状态，改为**入队**；
-- 每帧开头统一消化：`handle-events(state, queue)` → tick → draw；
-- 收益：事件顺序确定（例 23 回放严格精确）；改动集中在 input 层 + 帧头，对外契约不变；
-- 参照：Racket big-bang（计时器线程发事件入队）、Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染）。
-
-**2. 画布注入**（引擎不再创建画布）
-
-- 主画布是**唯一可见画布**，由页面/例题用绘图库创建并挂载：
-  `(def c (g/bitmap 640 480))` → `(g/mount! c host)`；
-- 引擎通过 `:canvas` 配置项接收 Surface 对象（兼容旧 `{:width :height}` 形式，内部兜底创建）；
-- 引擎职责收缩为：拿 `element` 绑鼠标监听、每帧 `render!(命令, 主画布)`；
-- 引擎侧旧栈（bigbang.canvas/target/draw）随迁移退役；
-- 遗留决策点：`:to-draw` 书写风格（显式产出命令 vs 隐式目标糖）——迁移实施时定。
-
-## 5. 模块职责
+## 7. 模块职责
 
 | 模块 | 职责 | 对应书里的 Delphi 机制 |
 |---|---|---|
-| `bigbang/core.cljs` | 启动/停止/重启、accumulator 调度（纯函数 `accumulate`）、事件监听分发、preload | TTimer、OnKeyDown、FormCreate/OnClose |
-| `bigbang/canvas.cljs` | L1 画布对象：Surface 构造（element+ctx+尺寸）与挂载访问 | Image 组件、Picture Editor |
-| `bigbang/target.cljs` | L1 目标生命周期：`*surface*` 每帧绑定、`draw-to!` 切换、clear/fade、`current-ctx` 逃生口 | BitBlt 目标管理 |
-| `bigbang/draw.cljs` | 绘制助手 rect/text/sprite（immediate；数据化后为命令构造器 + render!） | Canvas 绘图 |
-| `bigbang/graphics/surface.cljs` | 独立绘图库·L1 接口 ISurface（绘图目标契约） | ——（自建，超书） |
-| `bigbang/graphics/surface/bitmap.cljs` | 位图实现：真画布（挂载 / 每帧渲染 / raw-ctx 逃生口） | ——（自建，超书） |
+| `bigbang/core.cljs` | 事件队列消化、accumulator 调度（纯函数 `accumulate`）、:surface 归一化、素材 preload、生命周期 | TTimer、OnKeyDown、FormCreate/OnClose |
+| `bigbang/input.cljs` | DOM 事件 → 数据事件入队（`[:key k]` / `[:mouse pos]`）、监听装拆 | OnKeyDown/OnMouseDown |
+| `bigbang/graphics/surface.cljs` | ISurface 接口（绘图目标契约） | ——（自建，超书） |
+| `bigbang/graphics/surface/bitmap.cljs` | 位图实现：真画布（挂载 / 每帧渲染 / fade / raw-ctx 逃生口） | Image 组件、BitBlt |
 | `bigbang/graphics/surface/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
 | `bigbang/graphics/surface/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
-| `bigbang/graphics/command.cljs` | 独立绘图库·命令语言：构造器（纯数据词汇表，可断言/可序列化）+ `render!` 解释器（递归走树，唯一副作用出口；换后端 = 加画布实现） | ——（自建，超书） |
-| `bigbang/input.cljs` | 事件分发 + **keys-down 集合**、鼠标坐标（"按住方向键持续移动"语义） | GetKeyState 类语义 |
+| `bigbang/graphics/command.cljs` | 命令语言：构造器（词汇表）+ `render!` 解释器（唯一副作用出口） | ——（自建，超书） |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
 特效对照：
 
-| 书例 | Canvas 实现 |
+| 书例 | 实现 |
 |---|---|
-| 例 24 XOR 攻击 | `globalCompositeOperation = 'xor'` |
-| 例 16/22 马赛克/残影 | offscreen canvas 叠加 / `:clear-mode :fade` |
-| 例 3/4/8 多重滚动 | tile map 数据结构 + `ctx.translate` 相机 |
-| 例 23 行动记录与重现 | `(tick, input)` 序列 + 从 `:init` 重放（不可变天赋） |
+| 例 24 XOR 攻击 | `[:composite "xor" 子命令]`（特效篇加命令）或 raw-ctx |
+| 例 16/22 马赛克/残影 | 离屏位图 / `:clear-mode :fade` |
+| 例 3/4/8 多重滚动 | tile map 数据结构 + `[:translate]` 相机命令 |
+| 例 23 行动记录与重现 | 事件队列顺序确定 + 不可变状态 = 序列重放即像素重现 |
 
 ---
 
-## 6. 目录结构
+## 8. 目录结构
 
 ```
 E:\coding\bigbang_engine\
 ├─ docs/
-│  └─ ARCHITECTURE.md      # 本文档
-├─ package.json            # dev 依赖仅 shadow-cljs
-├─ shadow-cljs.edn         # :app 多 module + :dev-http 8080 public
+│  ├─ ARCHITECTURE.md       # 本文档
+│  ├─ graphics-surface.md   # 绘图画布使用指南（ISurface 接口逐个讲解 + 示例）
+│  └─ architecture-discussion.md  # 架构讨论存档（历史对话）
+├─ package.json             # dev 依赖仅 shadow-cljs
+├─ shadow-cljs.edn          # :app 多 module + :dev-http 8080 public
 ├─ public/
-│  ├─ index.html           # 静态目录页：40 个链接，零 JS
-│  ├─ ex01.html            # 每个例题一个独立页面
+│  ├─ index.html            # 静态目录页：40 个链接，零 JS
+│  ├─ ex01.html             # 每个例题一个独立页面
 │  ├─ ex02.html ...
-│  ├─ graphics.html        # 独立绘图库演示（与引擎无关）
-│  └─ assets/              # 素材（书里的 BMP 直接可用）
+│  ├─ graphics.html         # 独立绘图库演示（与引擎无关）
+│  └─ assets/               # 素材（书里的 BMP 直接可用）
 ├─ src/
-│  ├─ bigbang/             # ← 引擎（库本体，与例题零耦合）
-│  │  ├─ core.cljs         #    循环调度（纯函数 accumulate + start!）
-│  │  ├─ canvas.cljs       #    L1 Surface 构造/挂载
-│  │  ├─ target.cljs       #    L1 目标生命周期（绑定/切换）
-│  │  ├─ draw.cljs         #    immediate 绘制助手（引擎侧，待迁移）
-│  │  ├─ input.cljs
-│  │  ├─ graphics/         #    独立绘图库（与引擎零依赖）
-│  │  │  ├─ command.cljs   #      命令语言：构造器词汇表 + render! 解释器
+│  ├─ bigbang/              # ← 引擎（库本体，与例题零耦合）
+│  │  ├─ core.cljs          #    事件队列 + accumulator 调度 + render!
+│  │  ├─ input.cljs         #    DOM 事件 → 数据事件入队
+│  │  ├─ graphics/          #    独立绘图库（与引擎零依赖）
+│  │  │  ├─ command.cljs    #      命令语言：构造器词汇表 + render! 解释器
 │  │  │  └─ surface/        #      ISurface 接口 + bitmap/svg/recorder 三实现
-│  │  └─ math.cljs         #    （轨迹篇再加）
+│  │  └─ math.cljs          #    （轨迹篇再加）
 │  └─ examples/
-│     ├─ ex01_icon.cljs    #    每个例题一个 ns：(def example {...}) + 3 行 main
+│     ├─ ex01_icon.cljs     #    每个例题一个 ns：(def example {...}) + main
 │     ├─ ex07_stars.cljs
 │     └─ ...
 └─ test/
-   ├─ bigbang/             # 引擎测试：纯函数 + fake-browser 接线测试
-   └─ examples/            # 例题纯逻辑测试（cljs.test）
+   ├─ bigbang/              # 引擎测试：纯函数 + fake-browser 接线测试
+   │  └─ graphics/          # 绘图库独立测试
+   └─ examples/             # 例题纯逻辑测试（cljs.test）
 ```
 
-**页面化装载**：单 build（`:app`）多 module——`:bigbang-engine` 是引擎 chunk
-（cljs.core + 引擎，输出 `bigbang-engine.js`），每个例题一个 module
-（`:depends-on #{:bigbang-engine}`）出独立 JS：
+**页面化装载**：单 build（`:app`）多 module——`:bigbang-engine` 是共享 chunk
+（cljs.core + 引擎 + 绘图库，输出 `bigbang-engine.js`），每个例题一个 module
+（`:depends-on #{:bigbang-engine}`）出独立 JS。
 
 ```clojure
-:modules {:bigbang-engine {:entries []}            ; 引擎 chunk → bigbang-engine.js
+:modules {:bigbang-engine {:entries []}            ; 共享 chunk → bigbang-engine.js
           :ex01           {:entries    [examples.ex01-icon]
                            :depends-on #{:bigbang-engine}
-                           :init-fn    examples.ex01-icon/main}}
+                           :init-fn    examples.ex01-icon/main}
+          :demo           {:entries    [bigbang.graphics.demo]
+                           :depends-on #{:bigbang-engine}
+                           :init-fn    bigbang.graphics.demo/main}}
 ```
 
 `exNN.html` = 静态标题 + `<div id="app">` + 两个 `<script>`
@@ -314,11 +392,11 @@ shadow-cljs.edn 加一行 module。
 
 **发布为库**：`bigbang/*` 对 `examples/*` 零 require（发布边界已隔离）。
 发布渠道：CLJS 源码包（Clojars/Git 依赖，消费者 `(:require [bigbang.core :as bb])`
-→ `(bb/start! example mount)`）；可选 npm 包（`:target :npm-module` 出 JS 版）。
+→ `(bb/start! ex mount)`）；可选 npm 包（`:target :npm-module` 出 JS 版）。
 
 ---
 
-## 7. 工具链与工作流
+## 9. 工具链与工作流
 
 - 开发：`npx shadow-cljs watch app` → 热重载 + browser REPL（8080）。
   改 `:on-tick` 参数保存即生效，浏览器不刷新——替代书上"调整平衡性"
@@ -328,27 +406,28 @@ shadow-cljs.edn 加一行 module。
 
 ---
 
-## 8. 测试策略
+## 10. 测试策略
 
 分层测试，逻辑 bug 必须在 node 编译期当场抓（截图只用于最终视觉验收，
 不用于逻辑调试）：
 
 - **纯逻辑层**：`on-tick`/`on-key`/碰撞/迷宫生成是纯函数 → `cljs.test`
-  直接测，无 DOM。循环数学抽成纯函数 `accumulate`（`[state acc dt tick-ms
-  on-tick]` → `[state' acc']`）——dt 并入、一帧补多步、余数跨帧累计、
-  dt 上限（`cap-dt`）直接可测。
-- **接线层（fake-browser）**：手写约 50 行假环境——假 canvas（ctx 记录调用
-  可断言 fillRect 参数）、假 rAF 队列（测试逐帧驱动）、可控时钟、假事件注册表。
-  测 `start!` 全链路：`:init` 必须执行且第一帧画的就是 init 状态（init 丢失
-  当场爆红）、tick 次数与 tick-rate 一致、`stop-when` 触发即停、`stop-fn`
-  拆装监听、按键分发换状态。
+  直接测，无 DOM。循环数学抽成纯函数 `accumulate`——dt 并入、一帧补多步、
+  余数跨帧累计、dt 上限（`cap-dt`）直接可测。
+- **`:to-draw` 可断言**：产出图形值（纯数据）→ 命令向量结构相等断言，零 DOM。
+- **接线层（fake-browser）**：手写假环境——假 canvas（ctx 记录调用可断言
+  fillRect 参数）、假 rAF 队列（测试逐帧驱动）、可控时钟、假事件注册表。
+  覆盖：init 双形态（数据/函数）、事件队列顺序消化、tick 对账、`stop-when`
+  触发即停、`stop-fn` 拆装、鼠标事件坐标、fade 模式。
+- **绘图库独立测试**：解释器用 recorder（调用序列 == 断言）与 svg
+  （字符串断言）验证，零 DOM。
 - `rng` 注入固定种子 → 可复现测试（例 7 平衡性调参）。
-- 例 23 回放：`(tick, input)` 序列 + 不可变状态快照 = 像素级重现。
-- 绘制逻辑经 fake ctx 记录器断言（引擎把假画布绑定为当前目标）。
+- 例 23 回放：事件队列顺序确定 + 不可变状态 = 序列重放即像素重现。
+- bitmap 实现依赖浏览器 DOM——由演示页人工验收；逻辑测试用 svg/recorder 覆盖。
 
 ---
 
-## 9. 性能预算
+## 11. 性能预算
 
 结论：**瓶颈在 Canvas 2D 绘制调用次数，不在 ClojureScript**。
 书例是 1990 年代 Pentium 能跑顺的负载（640×480、几十精灵、50Hz），
@@ -356,34 +435,59 @@ shadow-cljs.edn 加一行 module。
 
 - 单次 `on-tick`（几十实体 map 变换）：微秒级。
 - 每帧清屏 + 几十次 drawImage/fillRect：现代浏览器每帧可承受数千次调用。
+- 命令数据化的解释开销：每条命令一个向量分配 + case 分发，纳秒级——
+  占帧预算 0.03% 以下，测不出。
 - CLJS map 查找比 JS 字段访问慢几倍，但纳秒对微秒，此规模测不出。
 - 若感觉卡：先用离屏缓存精灵/文字（drawImage 位块拷贝是最快路径），
-  避免每帧反复切换 ctx 状态；再用 Chrome DevTools 性能面板看热点，
-  局部下沉到 interop。
+  再用 Chrome DevTools 性能面板看热点，局部下沉到 interop。
+- 粒子规模阶梯见 §5.6——数万级时 draw call 才是真瓶颈（数据层不是）。
 
 ---
 
-## 10. 明确不做的事
+## 12. 架构决策记录（ADR）
+
+| # | 决策 | 理由 | 状态 |
+|---|---|---|---|
+| 1 | 命令数据化（:to-draw 产图形值，render! 解释） | 画面可断言（结构相等）、可换后端、可序列化；例题侧语法与 immediate 几乎一致（包一层 `[]`） | ✅ 已实施 |
+| 2 | 事件队列（事件入队，帧头消化） | 顺序确定 → 回放精确；state 彻底纯参数流（连状态指针都没有）；参照 Racket big-bang / Elm | ✅ 已实施 |
+| 3 | 画布注入（:surface 接 ISurface 或 [w h]） | 引擎变纯调度器；多画布/双视图自然支持；挂载归创建者 | ✅ 已实施 |
+| 4 | :init 双形态（数据 / fn[rng]） | HTDP big-bang 本来传值；函数形态保留 rng 注入（例 7） | ✅ 已实施 |
+| 5 | :canvas → :surface 字段改名 | 字段名与类型名一致 | ✅ 已实施 |
+| 6 | 画布模块改名 canvas → surface | 引擎侧与库侧术语统一（Surface = 画布对象） | ✅ 已实施 |
+| 7 | 前景/背景色作为画布属性 | **否决**——状态塞回画布对象 = 惊讶不是特性；def 常量/state 驱动零机制替代；演示实验证明了怪异 | ❌ 否决 |
+| 8 | :to-draw 直接调 Surface 方法（immediate） | **否决作为常规**——破坏纯函数契约；保留为逃生口思路（XOR/逐像素走命令扩展或 nil 自绘） | ❌ 否决（逃生口保留） |
+| 9 | 裸命令与组合子"混用" | 同一门命令语言的两种粒度（扁平 = 树的退化形态），解释器递归处理 | ✅ 设计定稿（组合子层未建） |
+| 10 | 命令与 ISurface 方法不必一一对应 | 不同契约：描述 vs 能力；映射在解释器（一条命令可调多次方法）；红线：命令无生命周期/逃生口 | ✅ 设计定稿 |
+| 11 | 离屏烘焙安放 | 静态底图=初始化烘一次；动态=默认每帧直产（书规模够）；脏检查为已知微小妥协 | ✅ 设计定稿 |
+| 12 | 粒子阶梯 | 几百常规 / 几千批处理命令+类型化数组 / 数万盖章累积 / WebGL 超纲 | ✅ 设计定稿 |
+| 13 | 颜色决策纯函数化 | pick-fill（显式 :fill > fg > 回落）曾被提议做画布属性缺省色——随 #7 一并否决 | ❌ 随 #7 否决 |
+
+---
+
+## 13. 明确不做的事
 
 - 不上 reagent/re-frame/pixi.js/WebGL——依赖越少越专注书上真正的内容
   （精灵动画、滚动、碰撞、迷宫生成、生命竞争）。
 - 引擎不做实体系统/ECS、场景图、音频——书没有，YAGNI。
+- 画布对象不做颜色属性、样式栈、场景树——保持"板+笔+尺寸"的被动封装（见 ADR #7）。
+- 命令数据里不出现生命周期与逃生口——mount/raw-ctx 永远在接口层（见 ADR #10）。
 - VCL 窗体/菜单外壳不还原（canvas + 少量 DOM 替代）。
 - 不预先设计：引擎随例题增长——**检验标准是例 7 做完时引擎恰好够用
-  且没有一个多余的抽象**；做完轨迹篇才加 math，做完特效篇才加 offscreen 助手。
+  且没有一个多余的抽象**；做完轨迹篇才加 math，做完特效篇才加 composite/clip 命令。
 
 ---
 
-## 11. Delphi → ClojureScript 概念映射
+## 14. Delphi → ClojureScript 概念映射
 
 | 书里的 Delphi | big-bang 模型 |
 |---|---|
 | TTimer Interval=20 / OnTimer | `:tick-rate 20` + `:on-tick` |
-| Canvas 绘图 / Image 组件 | `:to-draw` → 引擎当前 Surface（隐式目标） |
-| OnKeyDown / OnMouseDown | `:on-key` / `:on-mouse` |
-| FormCreate 初始化 | `:init` |
+| Canvas 绘图 / Image 组件 | `:to-draw` 产图形值 → `render!` → Surface（命令数据化） |
+| OnKeyDown / OnMouseDown | `:on-key` / `:on-mouse`（经事件队列） |
+| FormCreate 初始化 | `:init`（数据或 fn[rng]） |
 | 结束条件（如星星全陨落） | `:stop-when` |
 | record 类型（角色记录型态） | CLJS map（不可变状态） |
-| BitBlt 双缓冲 | 浏览器自带双缓冲；offscreen 用于缓存/合成 |
-| Randomize | `rng` 注入（可固定种子） |
+| BitBlt 双缓冲 | 浏览器自带双缓冲；离屏盖章用于缓存/合成 |
+| 内存位图 / 离屏 DC | 不挂载的 Surface（bitmap 实现）+ drawImage 盖章 |
+| Randomize | `rng` 注入（可固定种子）/ :init 调用点 |
 | Form / 主菜单 | state 里的 `:phase` + hash 路由目录页 |

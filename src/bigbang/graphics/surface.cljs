@@ -72,6 +72,14 @@
      - svg：重置缓冲（svg-str 变空壳）；
      - recorder：记录 [:clear]。")
 
+  (fade!
+    [this alpha]
+    "残影清屏：以不透明度 alpha 的黑色覆盖（不清空，产生拖尾）。
+     :clear-mode :fade 时引擎每帧调用。
+     - bitmap：fillRect rgba(0,0,0,alpha)；
+     - svg：no-op（非帧渲染后端）；
+     - recorder：记录 [:fade alpha]。")
+
   (rect!
     [this x y w h opts]
     "矩形。opts: {:fill :stroke :line-width}——不给 fill 就不填色
