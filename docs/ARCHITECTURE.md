@@ -17,11 +17,11 @@
 │     ex07_stars.cljs  =  :init + :on-tick    │
 │                        + :on-key + :to-draw │
 ├─────────────────────────────────────────────┤
-│  engine/          big-bang 内核（~300 行）    │  ← 项目唯一的"框架"部分
-│     bigbang.cljs  循环、调度、事件分发         │
+│  bigbang/         big-bang 内核（~300 行）    │  ← 项目唯一的"框架"部分（可独立发布）
+│     core.cljs    循环、调度、事件分发          │
 │     canvas.cljs   绘图助手、离屏缓冲、素材     │
 │     input.cljs    键鼠状态                    │
-│     math.cljs     轨迹/碰撞/向量              │
+│     math.cljs     轨迹/碰撞/向量（轨迹篇再加）  │
 ├─────────────────────────────────────────────┤
 │  浏览器平台        Canvas 2D / rAF / DOM      │
 └─────────────────────────────────────────────┘
@@ -189,10 +189,10 @@ Delphi 手工 BitBlt 双缓冲解决的是直写显存撕裂——**浏览器 Ca
 
 | 模块 | 职责 | 对应书里的 Delphi 机制 |
 |---|---|---|
-| `engine/bigbang.cljs` | 启动/停止/重启、accumulator 调度、事件监听分发、preload | TTimer、OnKeyDown、FormCreate/OnClose |
-| `engine/canvas.cljs` | ctx 封装、offscreen、`load-image`、sprite/tile/text 助手、`:clear-mode` | Image 组件、BitBlt、Picture Editor |
-| `engine/input.cljs` | 事件分发 + **keys-down 集合**、鼠标坐标（"按住方向键持续移动"语义） | GetKeyState 类语义 |
-| `engine/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map | 例 17、27-31 直接消费 |
+| `bigbang/core.cljs` | 启动/停止/重启、accumulator 调度（纯函数 `accumulate`）、事件监听分发、preload | TTimer、OnKeyDown、FormCreate/OnClose |
+| `bigbang/canvas.cljs` | ctx 封装、offscreen、`load-image`、sprite/tile/text 助手、`:clear-mode` | Image 组件、BitBlt、Picture Editor |
+| `bigbang/input.cljs` | 事件分发 + **keys-down 集合**、鼠标坐标（"按住方向键持续移动"语义） | GetKeyState 类语义 |
+| `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
 特效对照：
 
@@ -212,28 +212,47 @@ E:\coding\bigbang_engine\
 ├─ docs/
 │  └─ ARCHITECTURE.md      # 本文档
 ├─ package.json            # dev 依赖仅 shadow-cljs
-├─ shadow-cljs.edn         # :app build + :dev-http 8080 public
+├─ shadow-cljs.edn         # :app 多 module + :dev-http 8080 public
 ├─ public/
-│  ├─ index.html           # 目录页：列出 40 个例题入口
+│  ├─ index.html           # 静态目录页：40 个链接，零 JS
+│  ├─ ex01.html            # 每个例题一个独立页面
+│  ├─ ex02.html ...
 │  └─ assets/              # 素材（书里的 BMP 直接可用）
 ├─ src/
-│  ├─ engine/
-│  │  ├─ bigbang.cljs
+│  ├─ bigbang/             # ← 引擎（库本体，与例题零耦合）
+│  │  ├─ core.cljs         #    循环调度（纯函数 accumulate + start!）
 │  │  ├─ canvas.cljs
 │  │  ├─ input.cljs
-│  │  └─ math.cljs
+│  │  └─ math.cljs         #    （轨迹篇再加）
 │  └─ examples/
-│     ├─ ex01_icon.cljs
+│     ├─ ex01_icon.cljs    #    每个例题一个 ns：(def example {...}) + 3 行 main
 │     ├─ ex07_stars.cljs
-│     └─ ...               # 每个例题一个 ns，暴露 (def example {...})
+│     └─ ...
 └─ test/
-   └─ engine/              # 纯逻辑测试（cljs.test）
+   ├─ bigbang/             # 引擎测试：纯函数 + fake-browser 接线测试
+   └─ examples/            # 例题纯逻辑测试（cljs.test）
 ```
 
-例题装载：单 build（`:app`），`index.html` 一页，**hash 路由**
-（`index.html#ex07` 启动对应例题，默认显示目录列表）。
-目录页用原生 DOM。40 个例题都很小，全量打进一个 bundle，不 lazy load。
+**页面化装载**：单 build（`:app`）多 module——`:main` 是共享 chunk
+（cljs.core + 引擎），每个例题一个 module（`:depends-on #{:main}`）出独立 JS：
+
+```clojure
+:modules {:main {:entries []}                      ; 共享 chunk
+          :ex01 {:entries    [examples.ex01-icon]
+                 :depends-on #{:main}
+                 :init-fn    examples.ex01-icon/main}}
+```
+
+`exNN.html` = 静态标题 + `<div id="app">` + 两个 `<script>`（main.js + exNN.js）。
+**每个练习是真正独立的程序**，共享的只有引擎 chunk。目录页是纯静态 HTML 链接。
+
+新例题的三个触点（全是机械动作）：`examples/exNN.cljs`、`public/exNN.html`、
+shadow-cljs.edn 加一行 module。
 例 39/40（编辑器）需要控件时用 canvas 自绘 UI 或少量原生 DOM helper，不引框架。
+
+**发布为库**：`bigbang/*` 对 `examples/*` 零 require（发布边界已隔离）。
+发布渠道：CLJS 源码包（Clojars/Git 依赖，消费者 `(:require [bigbang.core :as bb])`
+→ `(bb/start! example mount)`）；可选 npm 包（`:target :npm-module` 出 JS 版）。
 
 ---
 
@@ -249,10 +268,21 @@ E:\coding\bigbang_engine\
 
 ## 8. 测试策略
 
-- `on-tick`/`on-key`/碰撞/迷宫生成是纯函数 → `cljs.test` 直接测，无 DOM。
+分层测试，逻辑 bug 必须在 node 编译期当场抓（截图只用于最终视觉验收，
+不用于逻辑调试）：
+
+- **纯逻辑层**：`on-tick`/`on-key`/碰撞/迷宫生成是纯函数 → `cljs.test`
+  直接测，无 DOM。循环数学抽成纯函数 `accumulate`（`[state acc dt tick-ms
+  on-tick]` → `[state' acc']`）——dt 并入、一帧补多步、余数跨帧累计、
+  dt 上限（`cap-dt`）直接可测。
+- **接线层（fake-browser）**：手写约 50 行假环境——假 canvas（ctx 记录调用
+  可断言 fillRect 参数）、假 rAF 队列（测试逐帧驱动）、可控时钟、假事件注册表。
+  测 `start!` 全链路：`:init` 必须执行且第一帧画的就是 init 状态（init 丢失
+  当场爆红）、tick 次数与 tick-rate 一致、`stop-when` 触发即停、`stop-fn`
+  拆装监听、按键分发换状态。
 - `rng` 注入固定种子 → 可复现测试（例 7 平衡性调参）。
 - 例 23 回放：`(tick, input)` 序列 + 不可变状态快照 = 像素级重现。
-- 绘制逻辑如需测试：传离屏 ctx 注入即可。
+- 绘制逻辑如需测试：fake ctx 的调用记录即断言依据。
 
 ---
 
