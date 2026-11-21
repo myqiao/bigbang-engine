@@ -9,10 +9,10 @@
  {:app {:target     :browser
         :output-dir "public/js"
         :asset-path "/js"
-        :modules    {:main  {:entries []}   ; 共享 chunk：cljs.core + bigbang.* 引擎
-                     :ex01  {:entries    [examples.ex01-icon]
-                             :depends-on #{:main}
-                             :init-fn    examples.ex01-icon/main}}}
+        :modules    {:bigbang-engine {:entries []}   ; 引擎 chunk：cljs.core + bigbang.* → bigbang-engine.js
+                     :ex01           {:entries    [examples.ex01-icon]
+                                      :depends-on #{:bigbang-engine}
+                                      :init-fn    examples.ex01-icon/main}}}
 
   :test {:target    :node-test
          :output-to "target/node-tests.js"

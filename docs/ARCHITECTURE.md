@@ -233,17 +233,19 @@ E:\coding\bigbang_engine\
    └─ examples/            # 例题纯逻辑测试（cljs.test）
 ```
 
-**页面化装载**：单 build（`:app`）多 module——`:main` 是共享 chunk
-（cljs.core + 引擎），每个例题一个 module（`:depends-on #{:main}`）出独立 JS：
+**页面化装载**：单 build（`:app`）多 module——`:bigbang-engine` 是引擎 chunk
+（cljs.core + 引擎，输出 `bigbang-engine.js`），每个例题一个 module
+（`:depends-on #{:bigbang-engine}`）出独立 JS：
 
 ```clojure
-:modules {:main {:entries []}                      ; 共享 chunk
-          :ex01 {:entries    [examples.ex01-icon]
-                 :depends-on #{:main}
-                 :init-fn    examples.ex01-icon/main}}
+:modules {:bigbang-engine {:entries []}            ; 引擎 chunk → bigbang-engine.js
+          :ex01           {:entries    [examples.ex01-icon]
+                           :depends-on #{:bigbang-engine}
+                           :init-fn    examples.ex01-icon/main}}
 ```
 
-`exNN.html` = 静态标题 + `<div id="app">` + 两个 `<script>`（main.js + exNN.js）。
+`exNN.html` = 静态标题 + `<div id="app">` + 两个 `<script>`
+（bigbang-engine.js + exNN.js）。
 **每个练习是真正独立的程序**，共享的只有引擎 chunk。目录页是纯静态 HTML 链接。
 
 新例题的三个触点（全是机械动作）：`examples/exNN.cljs`、`public/exNN.html`、
