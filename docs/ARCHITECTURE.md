@@ -1,0 +1,297 @@
+# bigbang_engine 架构设计
+
+> 用 ClojureScript 练习《Delphi 经典游戏程序设计 40 例》（自译本：
+> `E:\coding\pdf_trans\books\delphi_games40\out\delphi_games40_zh_full.pdf`，657 页）。
+>
+> 核心思想：写一个约 300 行的 big-bang 内核（复刻 HTDP `2htdp/universe` 模型），
+> 书中 40 个例题每个都是一个提供纯函数 handler 的 namespace。
+> 项目名与 HTDP 的 `big-bang` 呼应。
+
+---
+
+## 1. 总体分层
+
+```
+┌─────────────────────────────────────────────┐
+│  examples/        40 个例题（书的内容）        │  ← 纯函数集合，无副作用
+│     ex07_stars.cljs  =  :init + :on-tick    │
+│                        + :on-key + :to-draw │
+├─────────────────────────────────────────────┤
+│  engine/          big-bang 内核（~300 行）    │  ← 项目唯一的"框架"部分
+│     bigbang.cljs  循环、调度、事件分发         │
+│     canvas.cljs   绘图助手、离屏缓冲、素材     │
+│     input.cljs    键鼠状态                    │
+│     math.cljs     轨迹/碰撞/向量              │
+├─────────────────────────────────────────────┤
+│  浏览器平台        Canvas 2D / rAF / DOM      │
+└─────────────────────────────────────────────┘
+```
+
+**单向数据流**（架构骨架）：
+
+```
+rAF 时钟 / 键盘 / 鼠标 ──→ 引擎分发 ──→ handler(纯函数)
+                                            │
+        旧状态 ←──────────────────────────── ┘
+          │
+          └──→ 新状态 ──→ :to-draw ──→ canvas 像素
+```
+
+引擎持有**唯一**的可变点（内部一个变量存当前状态值的引用）；
+例题代码全部是纯函数。这条纪律换来两个直接收益：
+
+- 逻辑可用 `cljs.test` 无 DOM 测试；
+- 例 23（行动记录与重现）只需记录 `(tick, input)` 序列即可像素级回放。
+
+---
+
+## 2. 引擎契约（核心 API）
+
+```clojure
+;; examples/ex07_stars.cljs —— 一个例题的全部
+(def example
+  {:init      (fn [rng] {:stars [] :counter 0 :phase :playing})
+   :tick-rate 20                          ; 对应书里 TTimer.Interval=20
+   :on-tick   (fn [s] ...)                ; 计数器、星星生成/下坠/闪烁
+   :on-key    (fn [s k] ...)              ; 可选
+   :on-mouse  (fn [s pos] ...)            ; 可选
+   :to-draw   (fn [s assets ctx] ...)     ; 只读状态，向 ctx 发绘图指令
+   :stop-when (fn [s] (empty? (:stars s)))
+   :clear-mode :solid                     ; 默认清屏；:fade 为残影类例题
+   :canvas    {:width 640 :height 480}})
+```
+
+关键决策：
+
+- **`:to-draw` 用 immediate mode**（直接拿 ctx 画），不把画面描述成数据再渲染。
+  40 个例题规模下最直接，"书上怎么想就怎么写"，符合练习定位。
+- **游戏阶段状态归例题管**。书里 Form/主菜单/结束窗口等 VCL 外壳，
+  用 state map 里的 `:phase :menu/:playing/:over` 表达，引擎对此无感知——
+  引擎只负责时间与事件，不做成"游戏框架"，保持薄。
+- **随机数注入**：`rng` 由引擎传入（默认 `(comp rand-int)`），
+  "调整平衡性"时可固定种子复现同一局（书例 7 明确强调此流程）。
+- **`:clear-mode :fade`**：残影/轨迹类例题（例 22、27-31）不清屏，
+  用半透明覆盖实现拖尾。例外也收进引擎，不散在例题里。
+
+### 固定步长循环（含 dt 上限补丁）
+
+rAF 约 60fps，书里 TTimer 是 50Hz。引擎用 accumulator 模式：
+**逻辑每 `tick-rate` ms 固定走一步，渲染每帧都跑**。
+轨迹（抛物线/摆线）与下坠加速度都依赖固定 dt。
+
+```clojure
+(loop [acc 0 t-last (now)]
+  (let [dt  (min 100 (- (now) t-last))    ; dt 上限 100ms ← 必须有！
+        acc (+ acc dt)]
+    (when (>= acc tick-rate)              ; 一帧内可能补多步
+      (swap-state on-tick))
+    (draw! @state assets ctx)
+    (js/requestAnimationFrame #(recur ...)))))
+```
+
+`dt` 上限是死亡螺旋补丁：切到后台标签页再回来时，rAF 暂停了数秒，
+若无上限 accumulator 会试图一次性补完几秒的 tick，页面冻结。
+超过上限直接丢弃积压，语义为"暂停后继续"。
+
+---
+
+## 3. 状态不可变语义
+
+每次回调返回**新值**，不是重建整个世界——持久化数据结构做结构性共享：
+
+```
+旧状态 s :  { :counter 3   :stars [...]   :config {...} }
+                  │新建        │共享            │共享
+新状态 s':  { :counter 4 ────┴────────────────┘
+```
+
+- 分配成本 ∝ **改动量**，不是状态总量；旧状态只是不再被引用，等 GC。
+- 引擎内部唯一的"mutation"是把状态指针从旧值挪到新值。
+
+**纪律（必须守住）**：state 永远是纯 CLJS 数据（map/vector/number/string）。
+若塞入 JS 对象并用 `aset` 原地改，共享失效——旧状态会跟着变，
+回放、测试、快照全部悄悄坏掉。本地可变 scratch 用 `transient`，
+算完 `persistent!` 再塞回去。
+
+规模边界：几十个实体毫无压力；若某例题膨胀到数千活动对象
+（大规模种群/粒子），热点局部下沉到 `transient`/可变 JS 数组，
+对外 API 保持纯函数——常规分层，架构不动。
+
+---
+
+## 4. ctx 处理
+
+### 定位与铁律
+
+`ctx`（`canvas.getContext('2d')`）是引擎拥有的平台资源，**永远不进状态**：
+
+```
+:on-tick / :on-key / :on-mouse   →  见不到 ctx（逻辑与 DOM 彻底解耦）
+:to-draw (fn [state assets ctx]) →  唯一有权摸 ctx 的地方，只读 state，返回 nil
+```
+
+每帧流程（引擎负责前后半程，例题只填中间）：
+
+```clojure
+;; 引擎每帧
+(.clearRect ctx 0 0 w h)          ; 1. 引擎清屏（或 :fade 时半透明覆盖）
+(to-draw @state assets ctx)       ; 2. 例题发指令
+                                  ; 3. 帧结束，浏览器自动合成上屏
+```
+
+### 助手约定：set-then-draw，ctx 第一参数
+
+ctx 状态会残留（fillStyle/font/transform），解法是约定而非 save/restore 泛滥：
+
+- `canvas.cljs` 所有助手**自带样式、ctx 永远第一参数**：
+
+```clojure
+(defn sprite [ctx {:keys [img w h]} x y]
+  (.drawImage ctx img x y w h))
+
+(defn text [ctx s x y {:keys [font fill]}]
+  (set! (.-font ctx) (or font "16px monospace"))
+  (set! (.-fillStyle ctx) (or fill "#fff"))
+  (.fillText ctx s x y))
+```
+
+- `ctx.save()`/`restore()` 只用于**真正需要作用域的地方**：
+  相机变换（滚动例题的 `translate`）、离屏合成——不当样式管理器用。
+- 例题里用 `doto` 消除重复传参：
+
+```clojure
+:to-draw (fn [s assets ctx]
+           (doto ctx
+             (c/text (str "SCORE: " (:score s)) 8 16 {:fill "#fff"})
+             (c/sprite (:ball assets) (:x s) (:y s))
+             (c/rect 0 460 640 20 {:fill "#888"})))
+```
+
+### 素材（异步加载隔离）
+
+例题声明 `:assets {:star "assets/star.bmp"}`，引擎 **preload 阶段**全部加载完
+才进循环，把 `{:star {:img ... :w ... :h ...}}` 只读 map 注入 `:to-draw` 第 2 参数。
+素材句柄**不进 state**。书里的 BMP 浏览器可直接解码，不用转格式。
+
+### 双缓冲真相
+
+Delphi 手工 BitBlt 双缓冲解决的是直写显存撕裂——**浏览器 Canvas 2D 本身
+就是双缓冲的**，主缓冲什么都不用做。离屏 canvas 的真正用途是**缓存与合成**：
+
+```clojure
+(def off (make-offscreen 640 480))            ; 例 16/22：马赛克、残影
+(set! (.-globalCompositeOperation ctx) "xor") ; 例 24：XOR 攻击效果
+```
+
+---
+
+## 5. 模块职责
+
+| 模块 | 职责 | 对应书里的 Delphi 机制 |
+|---|---|---|
+| `engine/bigbang.cljs` | 启动/停止/重启、accumulator 调度、事件监听分发、preload | TTimer、OnKeyDown、FormCreate/OnClose |
+| `engine/canvas.cljs` | ctx 封装、offscreen、`load-image`、sprite/tile/text 助手、`:clear-mode` | Image 组件、BitBlt、Picture Editor |
+| `engine/input.cljs` | 事件分发 + **keys-down 集合**、鼠标坐标（"按住方向键持续移动"语义） | GetKeyState 类语义 |
+| `engine/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map | 例 17、27-31 直接消费 |
+
+特效对照：
+
+| 书例 | Canvas 实现 |
+|---|---|
+| 例 24 XOR 攻击 | `globalCompositeOperation = 'xor'` |
+| 例 16/22 马赛克/残影 | offscreen canvas 叠加 / `:clear-mode :fade` |
+| 例 3/4/8 多重滚动 | tile map 数据结构 + `ctx.translate` 相机 |
+| 例 23 行动记录与重现 | `(tick, input)` 序列 + 从 `:init` 重放（不可变天赋） |
+
+---
+
+## 6. 目录结构
+
+```
+E:\coding\bigbang_engine\
+├─ docs/
+│  └─ ARCHITECTURE.md      # 本文档
+├─ package.json            # dev 依赖仅 shadow-cljs
+├─ shadow-cljs.edn         # :app build + :dev-http 8080 public
+├─ public/
+│  ├─ index.html           # 目录页：列出 40 个例题入口
+│  └─ assets/              # 素材（书里的 BMP 直接可用）
+├─ src/
+│  ├─ engine/
+│  │  ├─ bigbang.cljs
+│  │  ├─ canvas.cljs
+│  │  ├─ input.cljs
+│  │  └─ math.cljs
+│  └─ examples/
+│     ├─ ex01_icon.cljs
+│     ├─ ex07_stars.cljs
+│     └─ ...               # 每个例题一个 ns，暴露 (def example {...})
+└─ test/
+   └─ engine/              # 纯逻辑测试（cljs.test）
+```
+
+例题装载：单 build（`:app`），`index.html` 一页，**hash 路由**
+（`index.html#ex07` 启动对应例题，默认显示目录列表）。
+目录页用原生 DOM。40 个例题都很小，全量打进一个 bundle，不 lazy load。
+例 39/40（编辑器）需要控件时用 canvas 自绘 UI 或少量原生 DOM helper，不引框架。
+
+---
+
+## 7. 工具链与工作流
+
+- 开发：`npx shadow-cljs watch app` → 热重载 + browser REPL（8080）。
+  改 `:on-tick` 参数保存即生效，浏览器不刷新——替代书上"调整平衡性"
+  时 Delphi 的 F9 编译循环。
+- 构建：`shadow-cljs release app`（Closure advanced 优化）出单文件产物。
+- 不需要 deps.edn / leiningen；不需要 reagent/re-frame/pixi.js。
+
+---
+
+## 8. 测试策略
+
+- `on-tick`/`on-key`/碰撞/迷宫生成是纯函数 → `cljs.test` 直接测，无 DOM。
+- `rng` 注入固定种子 → 可复现测试（例 7 平衡性调参）。
+- 例 23 回放：`(tick, input)` 序列 + 不可变状态快照 = 像素级重现。
+- 绘制逻辑如需测试：传离屏 ctx 注入即可。
+
+---
+
+## 9. 性能预算
+
+结论：**瓶颈在 Canvas 2D 绘制调用次数，不在 ClojureScript**。
+书例是 1990 年代 Pentium 能跑顺的负载（640×480、几十精灵、50Hz），
+现代浏览器余量有两个数量级。
+
+- 单次 `on-tick`（几十实体 map 变换）：微秒级。
+- 每帧清屏 + 几十次 drawImage/fillRect：现代浏览器每帧可承受数千次调用。
+- CLJS map 查找比 JS 字段访问慢几倍，但纳秒对微秒，此规模测不出。
+- 若感觉卡：先用离屏缓存精灵/文字（drawImage 位块拷贝是最快路径），
+  避免每帧反复切换 ctx 状态；再用 Chrome DevTools 性能面板看热点，
+  局部下沉到 interop。
+
+---
+
+## 10. 明确不做的事
+
+- 不上 reagent/re-frame/pixi.js/WebGL——依赖越少越专注书上真正的内容
+  （精灵动画、滚动、碰撞、迷宫生成、生命竞争）。
+- 引擎不做实体系统/ECS、场景图、音频——书没有，YAGNI。
+- VCL 窗体/菜单外壳不还原（canvas + 少量 DOM 替代）。
+- 不预先设计：引擎随例题增长——**检验标准是例 7 做完时引擎恰好够用
+  且没有一个多余的抽象**；做完轨迹篇才加 math，做完特效篇才加 offscreen 助手。
+
+---
+
+## 11. Delphi → ClojureScript 概念映射
+
+| 书里的 Delphi | big-bang 模型 |
+|---|---|
+| TTimer Interval=20 / OnTimer | `:tick-rate 20` + `:on-tick` |
+| Canvas 绘图 / Image 组件 | `:to-draw` → canvas ctx |
+| OnKeyDown / OnMouseDown | `:on-key` / `:on-mouse` |
+| FormCreate 初始化 | `:init` |
+| 结束条件（如星星全陨落） | `:stop-when` |
+| record 类型（角色记录型态） | CLJS map（不可变状态） |
+| BitBlt 双缓冲 | 浏览器自带双缓冲；offscreen 用于缓存/合成 |
+| Randomize | `rng` 注入（可固定种子） |
+| Form / 主菜单 | state 里的 `:phase` + hash 路由目录页 |

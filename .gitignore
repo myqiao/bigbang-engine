@@ -1,0 +1,9 @@
+# shadow-cljs / npm 产物
+node_modules/
+target/
+.shadow-cljs/
+public/js/
+
+# 系统垃圾
+Thumbs.db
+.DS_Store
