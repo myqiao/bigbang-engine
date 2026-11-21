@@ -42,6 +42,10 @@
              (when kbd-fn (kbd-fn (.-key e))))
         ku (fn [e]
              (swap! keys-down* disj (.-key e)))
+        bl (fn [_e]
+             ;; 窗口失焦（alt-tab 等）时 keyup 永远不会来，
+             ;; 卡住的键全部清空——否则回来后图标自己飘
+             (reset! keys-down* #{}))
         mm (fn [e]
              (let [pos (assoc (canvas-pos cnv e) :kind :move)]
                (reset! mouse* pos)
@@ -56,12 +60,14 @@
                (when mouse-fn (mouse-fn pos))))]
     (js/window.addEventListener "keydown" kd)
     (js/window.addEventListener "keyup" ku)
+    (js/window.addEventListener "blur" bl)
     (.addEventListener cnv "mousemove" mm)
     (.addEventListener cnv "mousedown" md)
     (.addEventListener cnv "mouseup" mu)
     (fn []
       (js/window.removeEventListener "keydown" kd)
       (js/window.removeEventListener "keyup" ku)
+      (js/window.removeEventListener "blur" bl)
       (.removeEventListener cnv "mousemove" mm)
       (.removeEventListener cnv "mousedown" md)
       (.removeEventListener cnv "mouseup" mu)

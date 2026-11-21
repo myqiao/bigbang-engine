@@ -3,7 +3,8 @@
    覆盖引擎与平台的接线层——init 是否执行、tick 次数、to-draw 注入、
    stop-when 生效、stop 拆装、按键分发。init 丢失这类 bug 当场爆红。"
   (:require [cljs.test :refer [deftest is testing async]]
-            [bigbang.core :as bb]))
+            [bigbang.core :as bb]
+            [bigbang.input :as input]))
 
 ;; ---- 假浏览器桩 ----
 
@@ -146,6 +147,26 @@
                        (kd #js {:key "ArrowLeft" :preventDefault (fn [])})
                        (drive-frame! fb 16)  ; 下一帧把新状态画出来
                        (is (= {:count 1} (last @drawn)))))
+                   (stop-fn)
+                   (done)))
+          (.catch (safe-done done))))))
+
+(deftest blur-clears-stuck-keys
+  (async done
+    (let [fb (fresh-fake-browser!)
+          {:keys [example]} (counter-example)]
+      (-> (bb/start! example (:mount fb))
+          (.then (fn [stop-fn]
+                   (let [kd   (get @(:win-events fb) "keydown")
+                         blur (get @(:win-events fb) "blur")]
+                     (testing "失焦处理器已注册"
+                       (is (fn? blur)))
+                     (kd #js {:key "ArrowLeft" :preventDefault (fn [])})
+                     (testing "按键进入 keys-down 集合"
+                       (is (= #{"ArrowLeft"} (input/keys-down))))
+                     (testing "窗口失焦：卡住的键全部清空（否则回来后图标自己飘）"
+                       (blur)
+                       (is (empty? (input/keys-down)))))
                    (stop-fn)
                    (done)))
           (.catch (safe-done done))))))
