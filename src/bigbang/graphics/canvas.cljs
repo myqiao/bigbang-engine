@@ -9,7 +9,8 @@
 
 (defprotocol ICanvas
   "绘图目标接口：同一套绘制命令，任意实现执行。"
-  (mount!     [this parent] "挂载：位图实现挂元素；svg 实现注入实时快照；recorder no-op。")
+  (mount!     [this parent] "挂载：位图实现挂元素；svg 实现注入实时快照；recorder no-op。换宿主重挂 = 自动移动。")
+  (unmount!   [this] "从宿主撤下（不可见），位图/内容保留在对象里，可再 mount。")
   (element    [this] "背后的 DOM 元素（仅位图实现返回非 nil）。")
   (size       [this] "画布尺寸 [w h]。")
   (save!      [this] "压入绘制状态（作用域命令的边界）。")

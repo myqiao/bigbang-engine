@@ -13,6 +13,7 @@
 (deftype BitmapCanvas [el ctx w h]
   ICanvas
   (mount!     [this parent] (.appendChild parent el) this)
+  (unmount!   [this] (.remove el) this)
   (element    [_] el)
   (size       [_] [w h])
   (save!      [_] (.save ctx))

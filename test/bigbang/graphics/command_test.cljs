@@ -88,3 +88,14 @@
       (is (str/includes? (.-innerHTML host) "<svg"))
       (cmd/render! c [(cmd/rect 1 2 30 40 {:fill "#f60"})])
       (is (str/includes? (.-innerHTML host) "<rect x=\"1\" y=\"2\"")))))
+
+(deftest svg-unmount-detaches-but-keeps-content
+  (testing "unmount：撤下宿主显示，内容保留在对象里，可再挂载"
+    (let [c (svg 100 100)
+          host #js {}]
+      (canvas/mount! c host)
+      (cmd/render! c [(cmd/rect 1 2 30 40 {:fill "#f60"})])
+      (canvas/unmount! c)
+      (is (= "" (.-innerHTML host)))
+      (canvas/mount! c host)
+      (is (str/includes? (.-innerHTML host) "<rect x=\"1\" y=\"2\"")))))

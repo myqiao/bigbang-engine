@@ -27,6 +27,11 @@
     (set! parent p)
     (refresh this)
     this)
+  (unmount!   [this]
+    (when-let [p parent]
+      (set! (.-innerHTML p) ""))   ; 撤下注入的快照（宿主即画布容器）
+    (set! parent nil)
+    this)
 
   (element    [_] nil)
 
