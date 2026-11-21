@@ -3,8 +3,7 @@
    两块位图画布挂载到页面、各画各的；SVG 画布把产物打印成字符串。
    命令是数据——同一份命令喂给不同画布实现，产出不同后端。"
   (:require [bigbang.graphics.canvas :as canvas]
-            [bigbang.graphics.command :as cmd]
-            [bigbang.graphics.interpreter :as interp]))
+            [bigbang.graphics.command :as cmd]))
 
 (def scene-cmds
   "640×480 主场景：边框 + 圆 + 一行字"
@@ -24,16 +23,16 @@
   (when-let [host-a (.getElementById js/document "demo-a")]
     (let [a (canvas/bitmap 640 480)]
       (canvas/mount! a host-a)
-      (interp/render! a scene-cmds)))
+      (cmd/render! a scene-cmds)))
   ;; 画布 B：面板（同一套命令语言，独立实例）
   (when-let [host-b (.getElementById js/document "demo-b")]
     (let [b (canvas/bitmap 320 240)]
       (canvas/mount! b host-b)
-      (interp/render! b panel-cmds)))
+      (cmd/render! b panel-cmds)))
   ;; SVG：同一份 panel 命令喂给 SVG 实现 → 挂载实时显示 + 字符串产物
   (when-let [host (.getElementById js/document "demo-svg")]
     (let [svg (canvas/svg 320 240)]
       (canvas/mount! svg host)
-      (interp/render! svg panel-cmds)
+      (cmd/render! svg panel-cmds)
       (when-let [pre (.getElementById js/document "demo-svg-src")]
         (set! (.-textContent pre) (canvas/svg-str svg))))))

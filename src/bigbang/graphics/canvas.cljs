@@ -6,7 +6,7 @@
    - bitmap   真画布：可挂载、每帧渲染
    - svg      命令 → <svg>：可挂载实时显示，svg-str 取字符串（导出/调试）
    - recorder 记录命令调用（测试断言，零渲染）
-   解释器（bigbang.graphics.interpreter）只依赖 ICanvas 接口，
+   解释器（bigbang.graphics.command/render!）只依赖 ICanvas 接口，
    不认识任何具体实现——换后端 = 加一个实现。
    本模块与游戏引擎零依赖。")
 
