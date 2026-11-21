@@ -74,13 +74,20 @@ bigbang_engine/
 │  │  ├─ canvas.cljs           #    Surface 构造与挂载访问（element/ctx/尺寸）
 │  │  ├─ target.cljs           #    目标生命周期：*surface* 绑定/切换、clear/fade、逃生口
 │  │  ├─ draw.cljs             #    绘制助手（rect/text/sprite；数据化后为命令层）
-│  │  └─ input.cljs            #    keys-down 集合（按住语义）、鼠标坐标、监听装拆
+│  │  ├─ input.cljs            #    keys-down 集合（按住语义）、鼠标坐标、监听装拆
+│  │  └─ graphics/             #    独立绘图库（与引擎零依赖，可独立使用）
+│  │     ├─ canvas.cljs        #      ICanvas 接口 + 位图/SVG/记录器三种实现
+│  │     ├─ command.cljs       #      命令构造器（纯数据词汇表）
+│  │     ├─ interpreter.cljs   #      render! 解释器（唯一副作用出口）
+│  │     └─ demo.cljs          #      独立演示（public/graphics.html）
 │  └─ examples/
 │     └─ ex01_icon.cljs        #    例 1：弹跳图标（每个例题一个 ns）
 └─ test/
    ├─ bigbang/
    │  ├─ core_test.cljs        #    循环数学纯函数测试（accumulate/cap-dt）
-   │  └─ wiring_test.cljs      #    fake-browser 接线测试（假 DOM/假 rAF/假时钟）
+   │  ├─ wiring_test.cljs      #    fake-browser 接线测试（假 DOM/假 rAF/假时钟）
+   │  └─ graphics/
+   │     └─ interpreter_test.cljs  #  绘图库独立测试（记录器/SVG 断言，node 直跑）
    └─ examples/
       └─ ex01_icon_test.cljs   #    例题纯逻辑测试
 ```
