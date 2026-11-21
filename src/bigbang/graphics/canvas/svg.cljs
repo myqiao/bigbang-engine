@@ -28,8 +28,10 @@
     (set! parent p)
     (refresh this)
     this)
-  (element    [this] nil)
-  (size       [this] [w h])
+
+  (element    [_] nil)
+
+  (size       [_] [w h])
   (save!      [this] this)          ; no-op（svg 无状态栈）
   (restore!   [this]
     (set! buf (str buf "</g>"))     ; 与 translate! 配对（闭合 <g>）
@@ -44,27 +46,27 @@
     this)
   (rect!      [this x y w h {:keys [fill stroke]}]
     (set! buf (str buf "<rect x=\"" x "\" y=\"" y "\" width=\"" w "\" height=\"" h "\""
-                    " fill=\"" (or fill "none") "\""
-                    (when stroke (str " stroke=\"" stroke "\""))
-                    "/>"))
+                   " fill=\"" (or fill "none") "\""
+                   (when stroke (str " stroke=\"" stroke "\""))
+                   "/>"))
     (refresh this)
     this)
   (circle!    [this cx cy r {:keys [fill stroke]}]
     (set! buf (str buf "<circle cx=\"" cx "\" cy=\"" cy "\" r=\"" r "\""
-                    " fill=\"" (or fill "none") "\""
-                    (when stroke (str " stroke=\"" stroke "\""))
-                    "/>"))
+                   " fill=\"" (or fill "none") "\""
+                   (when stroke (str " stroke=\"" stroke "\""))
+                   "/>"))
     (refresh this)
     this)
   (text!      [this s x y {:keys [font fill align baseline]}]
     (set! buf (str buf "<text x=\"" x "\" y=\"" y "\""
-                    " fill=\"" (or fill "#000") "\""
-                    (when font (str " style=\"font: " font "\""))
-                    (case align "center" " text-anchor=\"middle\""
-                           "right" " text-anchor=\"end\"" "")
-                    (case baseline "middle" " dominant-baseline=\"middle\""
-                           "hanging" " dominant-baseline=\"hanging\"" "")
-                    ">" (esc s) "</text>"))
+                   " fill=\"" (or fill "#000") "\""
+                   (when font (str " style=\"font: " font "\""))
+                   (case align "center" " text-anchor=\"middle\""
+                         "right" " text-anchor=\"end\"" "")
+                   (case baseline "middle" " dominant-baseline=\"middle\""
+                         "hanging" " dominant-baseline=\"hanging\"" "")
+                   ">" (esc s) "</text>"))
     (refresh this)
     this)
   (image!     [this src x y]
@@ -75,7 +77,7 @@
         (set! buf (str buf "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>"))
         (refresh this)))
     this)
-  (raw-ctx    [this] nil))
+  (raw-ctx    [_] nil))
 
 (defn svg
   "创建 SVG 画布对象（可 mount 实时显示；svg-str 取字符串产物）。"

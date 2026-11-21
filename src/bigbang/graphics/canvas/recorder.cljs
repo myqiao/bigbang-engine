@@ -6,8 +6,8 @@
 (deftype RecorderCanvas [w h ^:mutable calls]
   ICanvas
   (mount!     [this parent] this)
-  (element    [this] nil)
-  (size       [this] [w h])
+  (element    [_] nil)
+  (size       [_] [w h])
   (save!      [this] (set! calls (conj calls [:save])) this)
   (restore!   [this] (set! calls (conj calls [:restore])) this)
   (translate! [this dx dy] (set! calls (conj calls [:translate dx dy])) this)
@@ -16,7 +16,7 @@
   (circle!    [this cx cy r opts] (set! calls (conj calls [:circle cx cy r opts])) this)
   (text!      [this s x y opts] (set! calls (conj calls [:text s x y opts])) this)
   (image!     [this src x y] (set! calls (conj calls [:image src x y])) this)
-  (raw-ctx    [this] nil))
+  (raw-ctx    [_] nil))
 
 (defn recorder
   "创建记录器画布。"
