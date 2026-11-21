@@ -1,17 +1,41 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>绘图库演示（独立于引擎）</title>
   <style>
-    body   { background: #0a0a12; color: #ddd; font-family: monospace; margin: 24px; }
-    h2     { font-size: 16px; margin: 24px 0 8px; }
-    canvas { display: block; background: #000; image-rendering: pixelated; margin-bottom: 12px; }
-    pre    { background: #16161f; padding: 12px; font-size: 12px; white-space: pre-wrap;
-             word-break: break-all; max-width: 640px; }
+    body {
+      background: #0a0a12;
+      color: #ddd;
+      font-family: monospace;
+      margin: 24px;
+    }
+
+    h2 {
+      font-size: 16px;
+      margin: 24px 0 8px;
+    }
+
+    canvas {
+      display: block;
+      background: #000;
+      image-rendering: pixelated;
+      margin-bottom: 12px;
+    }
+
+    pre {
+      background: #16161f;
+      padding: 12px;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-width: 640px;
+    }
   </style>
 </head>
+
 <body>
   <h2>绘图库演示（独立于引擎）</h2>
   <p>同一套命令语言喂给不同画布实现：两块位图画布各画各的 + SVG 画布的字符串产物</p>
@@ -26,4 +50,5 @@
   <script src="/js/bigbang-engine.js"></script>
   <script src="/js/demo.js"></script>
 </body>
+
 </html>

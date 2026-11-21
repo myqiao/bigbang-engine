@@ -48,8 +48,8 @@
     (cmd/render! c [(cmd/rect 1 2 30 40 {:fill "#f60"})
                     (cmd/circle 50 50 10 {:stroke "#fff"})])
     (let [s (svg-str c)]
-      (testing "SVG 头带 viewBox"
-        (is (str/includes? s "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\">")))
+      (testing "SVG 头带显式尺寸 + viewBox（否则内联显示会撑满容器）"
+        (is (str/includes? s "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\" viewBox=\"0 0 100 100\">")))
       (testing "无 fill 时 fill=none（对齐位图语义：不填色）"
         (is (str/includes? s "<rect x=\"1\" y=\"2\" width=\"30\" height=\"40\" fill=\"#f60\"/>"))
         (is (str/includes? s "<circle cx=\"50\" cy=\"50\" r=\"10\" fill=\"none\" stroke=\"#fff\"/>"))))))
