@@ -76,8 +76,11 @@ bigbang_engine/
 │  │  ├─ draw.cljs             #    绘制助手（rect/text/sprite；数据化后为命令层）
 │  │  ├─ input.cljs            #    keys-down 集合（按住语义）、鼠标坐标、监听装拆
 │  │  └─ graphics/             #    独立绘图库（与引擎零依赖，可独立使用）
-│  │     ├─ canvas.cljs        #      ICanvas 接口 + 位图/SVG/记录器三种实现
 │  │     ├─ command.cljs       #      命令语言：构造器（词汇表）+ render! 解释器
+│  │     ├─ canvas.cljs        #      ICanvas 接口（契约）
+│  │     ├─ canvas/bitmap.cljs #      位图实现（真画布，可挂载）
+│  │     ├─ canvas/svg.cljs    #      SVG 实现（挂载实时显示 / 导出）
+│  │     ├─ canvas/recorder.cljs  #   记录器实现（测试断言）
 │  │     └─ demo.cljs          #      独立演示（public/graphics.html）
 │  └─ examples/
 │     └─ ex01_icon.cljs        #    例 1：弹跳图标（每个例题一个 ns）

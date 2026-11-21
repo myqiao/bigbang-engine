@@ -1,0 +1,88 @@
+(ns bigbang.graphics.canvas.svg
+  "SVG 实现：命令 → <svg>。
+   mount! 把当前快照注入宿主元素并实时刷新（画了就看得见）；
+   svg-str 取完整字符串产物（导出/存文件）。
+   同一命令语言喂给本实现 = 产出矢量文本。"
+  (:require [clojure.string :as str]
+            [bigbang.graphics.canvas :refer [ICanvas element]]))
+
+(defn- esc [s]
+  (-> (str s)
+      (.replace "&" "&amp;")
+      (.replace "<" "&lt;")
+      (.replace ">" "&gt;")))
+
+(defn- wrap [w h buf]
+  (str "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " w " " h "\">"
+       buf "</svg>"))
+
+(defn- refresh
+  "已挂载时把当前快照注入宿主元素（实时显示）。"
+  [^SvgCanvas c]
+  (when-let [p (.-parent c)]
+    (set! (.-innerHTML p) (wrap (.-w c) (.-h c) (.-buf c)))))
+
+(deftype SvgCanvas [w h ^:mutable buf ^:mutable parent]
+  ICanvas
+  (mount!     [this p]
+    (set! parent p)
+    (refresh this)
+    this)
+  (element    [this] nil)
+  (size       [this] [w h])
+  (save!      [this] this)          ; no-op（svg 无状态栈）
+  (restore!   [this]
+    (set! buf (str buf "</g>"))     ; 与 translate! 配对（闭合 <g>）
+    (refresh this)
+    this)
+  (translate! [this dx dy]
+    (set! buf (str buf "<g transform=\"translate(" dx "," dy ")\">"))
+    this)
+  (clear!     [this]
+    (set! buf "")
+    (refresh this)
+    this)
+  (rect!      [this x y w h {:keys [fill stroke]}]
+    (set! buf (str buf "<rect x=\"" x "\" y=\"" y "\" width=\"" w "\" height=\"" h "\""
+                    " fill=\"" (or fill "none") "\""
+                    (when stroke (str " stroke=\"" stroke "\""))
+                    "/>"))
+    (refresh this)
+    this)
+  (circle!    [this cx cy r {:keys [fill stroke]}]
+    (set! buf (str buf "<circle cx=\"" cx "\" cy=\"" cy "\" r=\"" r "\""
+                    " fill=\"" (or fill "none") "\""
+                    (when stroke (str " stroke=\"" stroke "\""))
+                    "/>"))
+    (refresh this)
+    this)
+  (text!      [this s x y {:keys [font fill align baseline]}]
+    (set! buf (str buf "<text x=\"" x "\" y=\"" y "\""
+                    " fill=\"" (or fill "#000") "\""
+                    (when font (str " style=\"font: " font "\""))
+                    (case align "center" " text-anchor=\"middle\""
+                           "right" " text-anchor=\"end\"" "")
+                    (case baseline "middle" " dominant-baseline=\"middle\""
+                           "hanging" " dominant-baseline=\"hanging\"" "")
+                    ">" (esc s) "</text>"))
+    (refresh this)
+    this)
+  (image!     [this src x y]
+    (let [href (cond
+                 (satisfies? ICanvas src) (-> src element .toDataURL)
+                 (.-src src) (.-src src))]
+      (when href
+        (set! buf (str buf "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>"))
+        (refresh this)))
+    this)
+  (raw-ctx    [this] nil))
+
+(defn svg
+  "创建 SVG 画布对象（可 mount 实时显示；svg-str 取字符串产物）。"
+  [w h]
+  (SvgCanvas. w h "" nil))
+
+(defn svg-str
+  "当前内容序列化成完整 <svg> 字符串。"
+  [^SvgCanvas c]
+  (wrap (.-w c) (.-h c) (.-buf c)))

@@ -219,7 +219,10 @@ L0 平台 ctx
 | `bigbang/canvas.cljs` | L1 画布对象：Surface 构造（element+ctx+尺寸）与挂载访问 | Image 组件、Picture Editor |
 | `bigbang/target.cljs` | L1 目标生命周期：`*surface*` 每帧绑定、`draw-to!` 切换、clear/fade、`current-ctx` 逃生口 | BitBlt 目标管理 |
 | `bigbang/draw.cljs` | 绘制助手 rect/text/sprite（immediate；数据化后为命令构造器 + render!） | Canvas 绘图 |
-| `bigbang/graphics/canvas.cljs` | 独立绘图库·画布接口 ICanvas + 三实现：位图（每帧渲染）/ SVG（导出）/ 记录器（测试） | ——（自建，超书） |
+| `bigbang/graphics/canvas.cljs` | 独立绘图库·L1 接口 ICanvas（绘图目标契约） | ——（自建，超书） |
+| `bigbang/graphics/canvas/bitmap.cljs` | 位图实现：真画布（挂载 / 每帧渲染 / raw-ctx 逃生口） | ——（自建，超书） |
+| `bigbang/graphics/canvas/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
+| `bigbang/graphics/canvas/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
 | `bigbang/graphics/command.cljs` | 独立绘图库·命令语言：构造器（纯数据词汇表，可断言/可序列化）+ `render!` 解释器（递归走树，唯一副作用出口；换后端 = 加画布实现） | ——（自建，超书） |
 | `bigbang/input.cljs` | 事件分发 + **keys-down 集合**、鼠标坐标（"按住方向键持续移动"语义） | GetKeyState 类语义 |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
@@ -256,7 +259,9 @@ E:\coding\bigbang_engine\
 │  │  ├─ target.cljs       #    L1 目标生命周期（绑定/切换）
 │  │  ├─ draw.cljs         #    immediate 绘制助手（引擎侧，待迁移）
 │  │  ├─ input.cljs
-│  │  ├─ graphics/         #    独立绘图库（命令 + 解释器 + 画布实现）
+│  │  ├─ graphics/         #    独立绘图库（与引擎零依赖）
+│  │  │  ├─ command.cljs   #      命令语言：构造器词汇表 + render! 解释器
+│  │  │  └─ canvas/        #      ICanvas 接口 + bitmap/svg/recorder 三实现
 │  │  └─ math.cljs         #    （轨迹篇再加）
 │  └─ examples/
 │     ├─ ex01_icon.cljs    #    每个例题一个 ns：(def example {...}) + 3 行 main
