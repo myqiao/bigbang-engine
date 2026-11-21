@@ -71,7 +71,7 @@ bigbang_engine/
 ├─ src/
 │  ├─ bigbang/                 # ← 引擎（库本体，对 examples 零引用）
 │  │  ├─ core.cljs             #    start!/stop、accumulator 循环、纯函数 accumulate、素材 preload
-│  │  ├─ canvas.cljs           #    set-then-draw 绘图助手（rect/text/sprite）、清屏/fade、load-image
+│  │  ├─ canvas.cljs           #    Surface + 动态目标绘图助手（隐式目标）、清屏/fade、离屏、load-image
 │  │  └─ input.cljs            #    keys-down 集合（按住语义）、鼠标坐标、监听装拆
 │  └─ examples/
 │     └─ ex01_icon.cljs        #    例 1：弹跳图标（每个例题一个 ns）
@@ -112,7 +112,7 @@ rAF 时钟 / 键盘 / 鼠标 ──→ 引擎分发 ──→ handler(纯函数)
    :on-tick   (fn [s] (update s :x inc))    ; 可选：每步状态推进
    :on-key    (fn [s k] ...)                ; 可选：按键分发
    :on-mouse  (fn [s pos] ...)              ; 可选：{:x :y :kind}
-   :to-draw   (fn [s assets ctx] ...)       ; 只读状态，向 ctx 发绘图指令
+   :to-draw   (fn [s assets] ...)           ; 只读状态，画到引擎绑定的主画布
    :stop-when (fn [s] ...)                  ; 可选：返回 true 即停
    :clear-mode :solid                       ; :fade 为残影类例题（半透明覆盖）
    :canvas    {:width 640 :height 480}
@@ -125,7 +125,7 @@ rAF 时钟 / 键盘 / 鼠标 ──→ 引擎分发 ──→ handler(纯函数)
 关键纪律：
 
 - **状态永远是纯 CLJS 数据**（map/vector/number），不可变更新 + 结构性共享
-- **逻辑层见不到 ctx**：`:to-draw` 是唯一摸 canvas 的地方（immediate mode）
+- **逻辑层见不到画布**：`:to-draw` 是唯一绘制时机，隐式画到引擎绑定的主画布（immediate mode）
 - **固定步长循环**：逻辑每 `tick-rate` ms 固定走一步（纯函数 `accumulate`），
   渲染每帧都跑；dt 上限 100ms 防切后台死亡螺旋
 - **绘图助手 set-then-draw**：ctx 永远第一参数、自带样式，`doto` 消重复传参
@@ -256,9 +256,8 @@ npx shadow-cljs release app
             [bigbang.canvas :as c]))
 
 (defn- on-tick [s] ...)          ; 纯函数，可 node 直测
-(defn- to-draw [s _assets ctx]
-  (doto ctx
-    (c/rect (:x s) (:y s) 32 32 {:fill "#f60"})))
+(defn- to-draw [s _assets]
+  (c/rect (:x s) (:y s) 32 32 {:fill "#f60"}))
 
 (def example
   {:init      (fn [_rng] {:x 320 :y 240})

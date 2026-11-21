@@ -58,7 +58,7 @@
      :example {:init      (fn [_rng] {:n 0})
                :tick-rate 20
                :on-tick   (fn [s] (update s :n inc))
-               :to-draw   (fn [s _assets _ctx] (swap! drawn conj s))
+               :to-draw   (fn [s _assets] (swap! drawn conj s))
                :canvas    {:width 32 :height 32}}}))
 
 (defn- safe-done [done]
@@ -135,7 +135,7 @@
           example {:init      (fn [_rng] {:count 0})
                    :tick-rate 20
                    :on-key    (fn [s _k] (update s :count inc))
-                   :to-draw   (fn [s _a _c] (swap! drawn conj s))
+                   :to-draw   (fn [s _a] (swap! drawn conj s))
                    :canvas    {:width 32 :height 32}}]
       (-> (bb/start! example (:mount fb))
           (.then (fn [stop-fn]

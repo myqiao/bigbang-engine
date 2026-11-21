@@ -25,12 +25,11 @@
     (assoc s :x (+ x dx) :y (+ y dy) :dx dx :dy dy)))
 
 (defn- to-draw
-  [s _assets ctx]
-  (doto ctx
-    (c/rect (:left frame) (:top frame)
-            (- (:right frame) (:left frame)) (- (:bottom frame) (:top frame))
-            {:fill "#101018" :stroke "#4a9" :line-width 2})
-    (c/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"})))
+  [s _assets]
+  (c/rect (:left frame) (:top frame)
+          (- (:right frame) (:left frame)) (- (:bottom frame) (:top frame))
+          {:fill "#101018" :stroke "#4a9" :line-width 2})
+  (c/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"}))
 
 (def example
   {:init      (fn [_rng]  ; 从画布中心 (320,240) 出发（图标左上角）

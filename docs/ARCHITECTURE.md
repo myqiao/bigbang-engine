@@ -55,7 +55,7 @@ rAF 时钟 / 键盘 / 鼠标 ──→ 引擎分发 ──→ handler(纯函数)
    :on-tick   (fn [s] ...)                ; 计数器、星星生成/下坠/闪烁
    :on-key    (fn [s k] ...)              ; 可选
    :on-mouse  (fn [s pos] ...)            ; 可选
-   :to-draw   (fn [s assets ctx] ...)     ; 只读状态，向 ctx 发绘图指令
+   :to-draw   (fn [s assets])             ; 只读状态，画到引擎绑定的主画布
    :stop-when (fn [s] (empty? (:stars s)))
    :clear-mode :solid                     ; 默认清屏；:fade 为残影类例题
    :canvas    {:width 640 :height 480}})
@@ -63,7 +63,7 @@ rAF 时钟 / 键盘 / 鼠标 ──→ 引擎分发 ──→ handler(纯函数)
 
 关键决策：
 
-- **`:to-draw` 用 immediate mode**（直接拿 ctx 画），不把画面描述成数据再渲染。
+- **`:to-draw` 用 immediate mode**（画到引擎绑定的当前画布），不把画面描述成数据再渲染。
   40 个例题规模下最直接，"书上怎么想就怎么写"，符合练习定位。
 - **游戏阶段状态归例题管**。书里 Form/主菜单/结束窗口等 VCL 外壳，
   用 state map 里的 `:phase :menu/:playing/:over` 表达，引擎对此无感知——
@@ -85,7 +85,7 @@ rAF 约 60fps，书里 TTimer 是 50Hz。引擎用 accumulator 模式：
         acc (+ acc dt)]
     (when (>= acc tick-rate)              ; 一帧内可能补多步
       (swap-state on-tick))
-    (draw! @state assets ctx)
+    (draw! @state assets)
     (js/requestAnimationFrame #(recur ...)))))
 ```
 
@@ -119,53 +119,48 @@ rAF 约 60fps，书里 TTimer 是 50Hz。引擎用 accumulator 模式：
 
 ---
 
-## 4. ctx 处理
+## 4. 画布与 ctx
 
 ### 定位与铁律
 
-`ctx`（`canvas.getContext('2d')`）是引擎拥有的平台资源，**永远不进状态**：
+画布（Surface = canvas 元素 + ctx + 尺寸）是引擎拥有的平台资源，**永远不进状态**：
 
 ```
-:on-tick / :on-key / :on-mouse   →  见不到 ctx（逻辑与 DOM 彻底解耦）
-:to-draw (fn [state assets ctx]) →  唯一有权摸 ctx 的地方，只读 state，返回 nil
+:on-tick / :on-key / :on-mouse   →  见不到画布（逻辑与 DOM 彻底解耦）
+:to-draw (fn [state assets])     →  唯一绘制时机，隐式画到引擎绑定的主画布
 ```
 
-每帧流程（引擎负责前后半程，例题只填中间）：
+引擎内部维护**当前绘制目标** `canvas/*surface*`（动态变量），每帧绑定为
+本例题的主画布；所有绘图助手隐式画到它——例题代码不接触 ctx：
 
 ```clojure
-;; 引擎每帧
-(.clearRect ctx 0 0 w h)          ; 1. 引擎清屏（或 :fade 时半透明覆盖）
-(to-draw @state assets ctx)       ; 2. 例题发指令
-                                  ; 3. 帧结束，浏览器自动合成上屏
+;; 引擎每帧（binding 在引擎内部完成，例题无感）
+(canvas/clear)                     ; 1. 清屏（或 :fade 半透明覆盖）
+(to-draw @state assets)            ; 2. 例题发绘图指令
+                                   ; 3. 帧结束，浏览器自动合成上屏
 ```
 
-### 助手约定：set-then-draw，ctx 第一参数
+### 助手约定：set-then-draw，目标隐式
 
 ctx 状态会残留（fillStyle/font/transform），解法是约定而非 save/restore 泛滥：
 
-- `canvas.cljs` 所有助手**自带样式、ctx 永远第一参数**：
+- 所有助手**自带样式**，画到当前目标（无目标参数）：
 
 ```clojure
-(defn sprite [ctx {:keys [img w h]} x y]
-  (.drawImage ctx img x y w h))
-
-(defn text [ctx s x y {:keys [font fill]}]
-  (set! (.-font ctx) (or font "16px monospace"))
-  (set! (.-fillStyle ctx) (or fill "#fff"))
-  (.fillText ctx s x y))
+(defn rect [x y w h {:keys [fill stroke line-width]}] ...)
+(defn text [s x y {:keys [font fill align baseline]}] ...)
 ```
 
-- `ctx.save()`/`restore()` 只用于**真正需要作用域的地方**：
-  相机变换（滚动例题的 `translate`）、离屏合成——不当样式管理器用。
-- 例题里用 `doto` 消除重复传参：
+- 例题里顺序调用就是顺序指令，不需要 doto 串目标：
 
 ```clojure
-:to-draw (fn [s assets ctx]
-           (doto ctx
-             (c/text (str "SCORE: " (:score s)) 8 16 {:fill "#fff"})
-             (c/sprite (:ball assets) (:x s) (:y s))
-             (c/rect 0 460 640 20 {:fill "#888"})))
+:to-draw (fn [s assets]
+           (c/text (str "SCORE: " (:score s)) 8 16 {:fill "#fff"})
+           (c/rect 0 460 640 20 {:fill "#888"}))
 ```
+
+- `ctx.save()`/`restore()` 只留给**真正需要作用域的地方**：将来滚动例题的
+  相机 `translate`——不当样式管理器用。
 
 ### 素材（异步加载隔离）
 
@@ -173,15 +168,26 @@ ctx 状态会残留（fillStyle/font/transform），解法是约定而非 save/r
 才进循环，把 `{:star {:img ... :w ... :h ...}}` 只读 map 注入 `:to-draw` 第 2 参数。
 素材句柄**不进 state**。书里的 BMP 浏览器可直接解码，不用转格式。
 
+### 第二个目标：离屏 Surface
+
+主画布之外的目标（马赛克、残影、精灵缓存）走显式对象——离屏是显式创建的
+Surface，画入用它，盖回主画布时把它当图源：
+
+```clojure
+(def off (c/offscreen 640 480))    ; 显式创建（自带 ctx，不挂载）
+
+(c/draw-to! off (fn []             ; 作用域内画到离屏：自动恢复、异常安全
+                 (c/fade 0.1)
+                 (c/circle (:x s) (:y s) 10 {:fill "#f60"})))
+
+(c/sprite off 0 0)                 ; 盖回主画布：离屏当图源，目标隐式=主
+```
+
 ### 双缓冲真相
 
 Delphi 手工 BitBlt 双缓冲解决的是直写显存撕裂——**浏览器 Canvas 2D 本身
-就是双缓冲的**，主缓冲什么都不用做。离屏 canvas 的真正用途是**缓存与合成**：
-
-```clojure
-(def off (make-offscreen 640 480))            ; 例 16/22：马赛克、残影
-(set! (.-globalCompositeOperation ctx) "xor") ; 例 24：XOR 攻击效果
-```
+就是双缓冲的**，主缓冲什么都不用做。离屏 canvas 的真正用途是**缓存与合成**；
+XOR（例 24）等需要原生 ctx 状态的操作，特效篇落地时给助手加选项或专用助手。
 
 ---
 
@@ -190,7 +196,7 @@ Delphi 手工 BitBlt 双缓冲解决的是直写显存撕裂——**浏览器 Ca
 | 模块 | 职责 | 对应书里的 Delphi 机制 |
 |---|---|---|
 | `bigbang/core.cljs` | 启动/停止/重启、accumulator 调度（纯函数 `accumulate`）、事件监听分发、preload | TTimer、OnKeyDown、FormCreate/OnClose |
-| `bigbang/canvas.cljs` | ctx 封装、offscreen、`load-image`、sprite/tile/text 助手、`:clear-mode` | Image 组件、BitBlt、Picture Editor |
+| `bigbang/canvas.cljs` | Surface（element+ctx+尺寸）、动态目标 `*surface*`、rect/text/sprite/clear/fade 助手、离屏、`load-image` | Image 组件、BitBlt、Picture Editor |
 | `bigbang/input.cljs` | 事件分发 + **keys-down 集合**、鼠标坐标（"按住方向键持续移动"语义） | GetKeyState 类语义 |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
@@ -284,7 +290,7 @@ shadow-cljs.edn 加一行 module。
   拆装监听、按键分发换状态。
 - `rng` 注入固定种子 → 可复现测试（例 7 平衡性调参）。
 - 例 23 回放：`(tick, input)` 序列 + 不可变状态快照 = 像素级重现。
-- 绘制逻辑如需测试：fake ctx 的调用记录即断言依据。
+- 绘制逻辑经 fake ctx 记录器断言（引擎把假画布绑定为当前目标）。
 
 ---
 
@@ -319,7 +325,7 @@ shadow-cljs.edn 加一行 module。
 | 书里的 Delphi | big-bang 模型 |
 |---|---|
 | TTimer Interval=20 / OnTimer | `:tick-rate 20` + `:on-tick` |
-| Canvas 绘图 / Image 组件 | `:to-draw` → canvas ctx |
+| Canvas 绘图 / Image 组件 | `:to-draw` → 引擎当前 Surface（隐式目标） |
 | OnKeyDown / OnMouseDown | `:on-key` / `:on-mouse` |
 | FormCreate 初始化 | `:init` |
 | 结束条件（如星星全陨落） | `:stop-when` |

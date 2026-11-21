@@ -72,27 +72,27 @@
            clear-mode :solid}}
    mount]
   (let [{:keys [width height]} (or canvas {:width 640 :height 480})
-        cnv     (c/make width height)
-        ctx     (.getContext cnv "2d")]
+        surface (c/surface! width height)]
     (-> (load-assets assets)
         (.then (fn [loaded]
                  (let [state    (atom (init default-rng))  ; ← 全项目唯一的可变点
                        running  (atom true)
                        teardown-input (atom (fn []))
                        draw!    (fn []
-                                  (case clear-mode
-                                    :fade (c/fade! ctx width height fade-alpha)
-                                    (c/clear! ctx width height))
-                                  (when to-draw (to-draw @state loaded ctx)))
+                                  (binding [c/*surface* surface]  ; 本帧的绘制目标
+                                    (case clear-mode
+                                      :fade (c/fade fade-alpha)
+                                      (c/clear))
+                                    (when to-draw (to-draw @state loaded))))
                        stop!    (fn []
                                   (reset! running false)
                                   (@teardown-input))]
                    ;; 事件监听：分发进纯函数，换出新状态
                    (reset! teardown-input
-                           (input/listen! cnv
+                           (input/listen! (c/element surface)
                                           (when on-key   (fn [k]   (swap! state on-key k)))
                                           (when on-mouse (fn [pos] (swap! state on-mouse pos)))))
-                   (.appendChild mount cnv)
+                   (.appendChild mount (c/element surface))
                    ;; 主循环：accumulator 固定步长（数学在 accumulate，纯函数）
                    ((fn frame [t-last acc]
                       (when @running
