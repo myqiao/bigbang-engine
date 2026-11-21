@@ -1,23 +1,23 @@
-(ns bigbang.graphics.canvas
-  "L1 画布接口：ICanvas —— 同一套绘制命令，任意实现执行（绘图子系统 L1）。
+(ns bigbang.graphics.surface
+  "L1 画布接口：ISurface —— 同一套绘制命令，任意实现执行（绘图子系统 L1）。
 
    画布对象 = 浏览器 canvas 的封装：持有自己的位图元素、专属 ctx 和尺寸
    （\"板与笔焊死\"的平台绑定被打包成可持有的值）。多实例独立位图，各画各的。
 
    用法三步：
-     (def c (canvas/bitmap 640 480))                 ; 1. 创建（bitmap/svg/recorder 三选一）
-     (canvas/mount! c host-el)                       ; 2. 挂载（可选——不挂载 = 离屏缓冲）
-     (canvas/rect! c 0 0 100 100 {:fill \"#f60\"})   ; 3. 画（直接方法，或经解释器）
+     (def c (surface/bitmap 640 480))                 ; 1. 创建（bitmap/svg/recorder 三选一）
+     (surface/mount! c host-el)                       ; 2. 挂载（可选——不挂载 = 离屏缓冲）
+     (surface/rect! c 0 0 100 100 {:fill \"#f60\"})   ; 3. 画（直接方法，或经解释器）
 
    三种实现（各自子模块，互相零依赖）：
-   - canvas/bitmap    真画布：可挂载、每帧渲染、raw-ctx 逃生口
-   - canvas/svg       命令 → <svg>：可挂载实时显示，svg-str 导出
-   - canvas/recorder  记录命令调用（测试断言，零渲染）
+   - surface/bitmap    真画布：可挂载、每帧渲染、raw-ctx 逃生口
+   - surface/svg       命令 → <svg>：可挂载实时显示，svg-str 导出
+   - surface/recorder  记录命令调用（测试断言，零渲染）
 
    解释器（bigbang.graphics.command/render!）只依赖本接口——换后端 = 换实现。
-   接口方法逐个讲解与示例：docs/graphics-canvas.md")
+   接口方法逐个讲解与示例：docs/graphics-surface.md")
 
-(defprotocol ICanvas
+(defprotocol ISurface
   "绘图目标接口：同一套绘制命令，任意实现执行。"
 
   (mount!
@@ -88,7 +88,7 @@
 
   (image!
     [this src x y]
-    "贴图到 (x,y)。src：HTMLImageElement / canvas 元素 / 另一个 ICanvas
+    "贴图到 (x,y)。src：HTMLImageElement / canvas 元素 / 另一个 ISurface
      （盖章：位图实现取其 element，svg 实现取快照/源地址）。")
 
   (raw-ctx

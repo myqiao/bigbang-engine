@@ -58,7 +58,7 @@ npx shadow-cljs watch app  # 开发模式：编译 + 热重载 + HTTP 服务
 bigbang_engine/
 ├─ docs/
 │  ├─ ARCHITECTURE.md          # 架构设计文档（11 章，设计的唯一权威来源）
-│  └─ graphics-canvas.md       # 绘图画布使用指南（ICanvas 接口逐个讲解 + 示例）
+│  └─ graphics-surface.md       # 绘图画布使用指南（ISurface 接口逐个讲解 + 示例）
 ├─ package.json                # dev 依赖仅 shadow-cljs
 ├─ shadow-cljs.edn             # 构建配置（多 module / 测试）
 ├─ .gitignore                  # node_modules、构建产物等
@@ -78,10 +78,10 @@ bigbang_engine/
 │  │  ├─ input.cljs            #    keys-down 集合（按住语义）、鼠标坐标、监听装拆
 │  │  └─ graphics/             #    独立绘图库（与引擎零依赖，可独立使用）
 │  │     ├─ command.cljs       #      命令语言：构造器（词汇表）+ render! 解释器
-│  │     ├─ canvas.cljs        #      ICanvas 接口（契约）
-│  │     ├─ canvas/bitmap.cljs #      位图实现（真画布，可挂载）
-│  │     ├─ canvas/svg.cljs    #      SVG 实现（挂载实时显示 / 导出）
-│  │     ├─ canvas/recorder.cljs  #   记录器实现（测试断言）
+│  │     ├─ surface.cljs        #      ISurface 接口（契约）
+│  │     ├─ surface/bitmap.cljs #      位图实现（真画布，可挂载）
+│  │     ├─ surface/svg.cljs    #      SVG 实现（挂载实时显示 / 导出）
+│  │     ├─ surface/recorder.cljs  #   记录器实现（测试断言）
 │  │     └─ demo.cljs          #      独立演示（public/graphics.html）
 │  └─ examples/
 │     └─ ex01_icon.cljs        #    例 1：弹跳图标（每个例题一个 ns）

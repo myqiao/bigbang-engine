@@ -2,9 +2,9 @@
   "绘图库独立演示（与游戏引擎无关）：
    两块位图画布挂载到页面、各画各的；SVG 画布把产物打印成字符串。
    命令是数据——同一份命令喂给不同画布实现，产出不同后端。"
-  (:require [bigbang.graphics.canvas :as canvas]
-            [bigbang.graphics.canvas.bitmap :refer [bitmap]]
-            [bigbang.graphics.canvas.svg :refer [svg svg-str]]
+  (:require [bigbang.graphics.surface :as surface]
+            [bigbang.graphics.surface.bitmap :refer [bitmap]]
+            [bigbang.graphics.surface.svg :refer [svg svg-str]]
             [bigbang.graphics.command :as cmd]))
 
 (def scene-cmds
@@ -24,17 +24,17 @@
   ;; 画布 A：主场景
   (when-let [host-a (.getElementById js/document "demo-a")]
     (let [a (bitmap 640 480)]
-      (canvas/mount! a host-a)
+      (surface/mount! a host-a)
       (cmd/render! a scene-cmds)))
   ;; 画布 B：面板（同一套命令语言，独立实例）
   (when-let [host-b (.getElementById js/document "demo-b")]
     (let [b (bitmap 320 240)]
-      (canvas/mount! b host-b)
+      (surface/mount! b host-b)
       (cmd/render! b panel-cmds)))
   ;; SVG：同一份 panel 命令喂给 SVG 实现 → 挂载实时显示 + 字符串产物
   (when-let [host (.getElementById js/document "demo-svg")]
     (let [svg (svg 320 240)]
-      (canvas/mount! svg host)
+      (surface/mount! svg host)
       (cmd/render! svg panel-cmds)
       (when-let [pre (.getElementById js/document "demo-svg-src")]
         (set! (.-textContent pre) (svg-str svg))))))

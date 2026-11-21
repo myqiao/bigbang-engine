@@ -2,9 +2,9 @@
   "绘图库独立测试：解释器用记录器/SVG 画布验证，零 DOM（node 直跑）。"
   (:require [cljs.test :refer [deftest is testing]]
             [clojure.string :as str]
-            [bigbang.graphics.canvas :as canvas]
-            [bigbang.graphics.canvas.recorder :refer [recorder calls]]
-            [bigbang.graphics.canvas.svg :refer [svg svg-str]]
+            [bigbang.graphics.surface :as surface]
+            [bigbang.graphics.surface.recorder :refer [recorder calls]]
+            [bigbang.graphics.surface.svg :refer [svg svg-str]]
             [bigbang.graphics.command :as cmd]))
 
 (deftest render-logs-commands-in-order
@@ -58,7 +58,7 @@
   (let [c (svg 100 100)]
     (cmd/render! c [(cmd/rect 0 0 1 1 {:fill "#000"})])
     (is (str/includes? (svg-str c) "<rect"))
-    (canvas/clear! c)
+    (surface/clear! c)
     (is (not (str/includes? (svg-str c) "<rect")))))
 
 (deftest svg-escapes-text
@@ -84,7 +84,7 @@
   (testing "svg 可挂载：注入当前快照，之后绘制实时刷新宿主"
     (let [c (svg 100 100)
           host #js {}]
-      (canvas/mount! c host)
+      (surface/mount! c host)
       (is (str/includes? (.-innerHTML host) "<svg"))
       (cmd/render! c [(cmd/rect 1 2 30 40 {:fill "#f60"})])
       (is (str/includes? (.-innerHTML host) "<rect x=\"1\" y=\"2\"")))))
@@ -93,9 +93,9 @@
   (testing "unmount：撤下宿主显示，内容保留在对象里，可再挂载"
     (let [c (svg 100 100)
           host #js {}]
-      (canvas/mount! c host)
+      (surface/mount! c host)
       (cmd/render! c [(cmd/rect 1 2 30 40 {:fill "#f60"})])
-      (canvas/unmount! c)
+      (surface/unmount! c)
       (is (= "" (.-innerHTML host)))
-      (canvas/mount! c host)
+      (surface/mount! c host)
       (is (str/includes? (.-innerHTML host) "<rect x=\"1\" y=\"2\"")))))

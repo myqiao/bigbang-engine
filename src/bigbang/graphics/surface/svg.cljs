@@ -1,5 +1,5 @@
-(ns bigbang.graphics.canvas.svg
-  "SVG 实现：命令 → <svg>（ICanvas 的导出/调试实现）。
+(ns bigbang.graphics.surface.svg
+  "SVG 实现：命令 → <svg>（ISurface 的导出/调试实现）。
 
    - mount!：把当前快照注入宿主元素，之后每条命令实时刷新宿主（画了就看得见）；
    - svg-str：完整 <svg> 字符串（含 width/height/viewBox）——导出、存文件、调试；
@@ -9,7 +9,7 @@
    文本转义 & < >；align/baseline 映射 text-anchor / dominant-baseline。
    注意：每条命令都会刷新宿主 innerHTML——别把它放进帧循环高频使用。"
   (:require [clojure.string :as str]
-            [bigbang.graphics.canvas :refer [ICanvas element]]))
+            [bigbang.graphics.surface :refer [ISurface element]]))
 
 (defn- esc [s]
   (-> (str s)
@@ -25,12 +25,12 @@
 
 (defn- refresh
   "已挂载时把当前快照注入宿主元素（实时显示）。"
-  [^SvgCanvas c]
+  [^SvgSurface c]
   (when-let [p (.-parent c)]
     (set! (.-innerHTML p) (wrap (.-w c) (.-h c) (.-buf c)))))
 
-(deftype SvgCanvas [w h ^:mutable buf ^:mutable parent]
-  ICanvas
+(deftype SvgSurface [w h ^:mutable buf ^:mutable parent]
+  ISurface
   (mount!     [this p]
     (set! parent p)
     (refresh this)
@@ -83,7 +83,7 @@
     this)
   (image!     [this src x y]
     (let [href (cond
-                 (satisfies? ICanvas src) (when-let [el (element src)] (.toDataURL el))
+                 (satisfies? ISurface src) (when-let [el (element src)] (.toDataURL el))
                  :else (.-src src))]
       (when href
         (set! buf (str buf "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>"))
@@ -94,9 +94,9 @@
 (defn svg
   "创建 SVG 画布对象（可 mount 实时显示；svg-str 取字符串产物）。"
   [w h]
-  (SvgCanvas. w h "" nil))
+  (SvgSurface. w h "" nil))
 
 (defn svg-str
   "当前内容序列化成完整 <svg> 字符串。"
-  [^SvgCanvas c]
+  [^SvgSurface c]
   (wrap (.-w c) (.-h c) (.-buf c)))

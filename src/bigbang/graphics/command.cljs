@@ -2,10 +2,10 @@
   "命令语言：\"画什么\"的数据表达 + 它的解释器（绘图子系统 L2）。
    - 构造器（rect/circle/text/…）：纯函数，产出命令数据——\"画什么\"是一等值，
      可断言、可序列化、构建时与画布无关；
-   - render!：唯一副作用出口——消费命令，调用画布对象（ICanvas）执行。
+   - render!：唯一副作用出口——消费命令，调用画布对象（ISurface）执行。
    词汇表与解释器在同一命名空间：加一种命令只改这一处。
    未知命令被忽略（前向兼容，词汇随例题生长）。"
-  (:require [bigbang.graphics.canvas :as canvas]))
+  (:require [bigbang.graphics.surface :as surface]))
 
 ;; ---- 词汇表（命令构造器，纯函数）----
 
@@ -25,7 +25,7 @@
   ([s x y opts] [:text s x y opts]))
 
 (defn image
-  "命令：贴图。src：HTMLImageElement / canvas / ICanvas（画布当图源盖章）。"
+  "命令：贴图。src：HTMLImageElement / surface / ISurface（画布当图源盖章）。"
   [src x y]
   [:image src x y])
 
@@ -37,23 +37,23 @@
 ;; ---- 解释器（命令 → 画布对象）----
 
 (defn render!
-  "把命令画到 canvas 上（canvas 为 ICanvas 任意实现）。返回 canvas（便于链式）。
+  "把命令画到 surface 上（surface 为 ISurface 任意实现）。返回 surface（便于链式）。
    命令为 nil/空时不做任何事；未知命令忽略（前向兼容）。"
-  [canvas cmds]
+  [surface cmds]
   (doseq [c cmds]
     (case (first c)
       :rect      (let [[_ x y w h opts] c]
-                   (canvas/rect! canvas x y w h opts))
+                   (surface/rect! surface x y w h opts))
       :circle    (let [[_ cx cy r opts] c]
-                   (canvas/circle! canvas cx cy r opts))
+                   (surface/circle! surface cx cy r opts))
       :text      (let [[_ s x y opts] c]
-                   (canvas/text! canvas s x y opts))
+                   (surface/text! surface s x y opts))
       :image     (let [[_ src x y] c]
-                   (canvas/image! canvas src x y))
+                   (surface/image! surface src x y))
       :translate (let [[_ dx dy sub] c]
-                   (canvas/save! canvas)
-                   (canvas/translate! canvas dx dy)
-                   (render! canvas sub)          ; 递归：嵌套命令树
-                   (canvas/restore! canvas))
+                   (surface/save! surface)
+                   (surface/translate! surface dx dy)
+                   (render! surface sub)          ; 递归：嵌套命令树
+                   (surface/restore! surface))
       nil))
-  canvas)
+  surface)

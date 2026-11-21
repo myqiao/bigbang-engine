@@ -201,16 +201,16 @@ XOR（例 24）等需要原生 ctx 状态的操作，特效篇落地时给助手
 ```
 L3 图形值（命令树，纯数据）—— 组合子层按需建
 L2 render! 解释器：递归摊平，翻译为画布命令（唯一副作用出口）
-L1 ICanvas 画布接口 + 三实现：bitmap（每帧渲染）/ svg（导出）/ recorder（测试）
+L1 ISurface 画布接口 + 三实现：bitmap（每帧渲染）/ svg（导出）/ recorder（测试）
 L0 平台 ctx
 ```
 
 - **公共面只有一个函数**：`render(命令, 画布)`——命令是数据，画布是目标，解释器是执行者
-- **换后端 = 加一个 ICanvas 实现**（SVG/记录器已实现）；词汇表随例题生长（未知命令忽略）
+- **换后端 = 加一个 ISurface 实现**（SVG/记录器已实现）；词汇表随例题生长（未知命令忽略）
 - **画布对象多实例独立**：挂载决定可见性，各画各的；离屏盖章 = 画布当图源传给 image 命令
 - 演示页：`public/graphics.html`（两块位图画布各画各的 + SVG 产物）
 - 引擎侧旧绘制栈（canvas/target/draw）暂保持原样，迁移等引擎配合方案定稿
-- 接口逐个讲解与使用示例：**docs/graphics-canvas.md**
+- 接口逐个讲解与使用示例：**docs/graphics-surface.md**
 
 ## 5. 模块职责
 
@@ -220,10 +220,10 @@ L0 平台 ctx
 | `bigbang/canvas.cljs` | L1 画布对象：Surface 构造（element+ctx+尺寸）与挂载访问 | Image 组件、Picture Editor |
 | `bigbang/target.cljs` | L1 目标生命周期：`*surface*` 每帧绑定、`draw-to!` 切换、clear/fade、`current-ctx` 逃生口 | BitBlt 目标管理 |
 | `bigbang/draw.cljs` | 绘制助手 rect/text/sprite（immediate；数据化后为命令构造器 + render!） | Canvas 绘图 |
-| `bigbang/graphics/canvas.cljs` | 独立绘图库·L1 接口 ICanvas（绘图目标契约） | ——（自建，超书） |
-| `bigbang/graphics/canvas/bitmap.cljs` | 位图实现：真画布（挂载 / 每帧渲染 / raw-ctx 逃生口） | ——（自建，超书） |
-| `bigbang/graphics/canvas/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
-| `bigbang/graphics/canvas/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
+| `bigbang/graphics/surface.cljs` | 独立绘图库·L1 接口 ISurface（绘图目标契约） | ——（自建，超书） |
+| `bigbang/graphics/surface/bitmap.cljs` | 位图实现：真画布（挂载 / 每帧渲染 / raw-ctx 逃生口） | ——（自建，超书） |
+| `bigbang/graphics/surface/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
+| `bigbang/graphics/surface/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
 | `bigbang/graphics/command.cljs` | 独立绘图库·命令语言：构造器（纯数据词汇表，可断言/可序列化）+ `render!` 解释器（递归走树，唯一副作用出口；换后端 = 加画布实现） | ——（自建，超书） |
 | `bigbang/input.cljs` | 事件分发 + **keys-down 集合**、鼠标坐标（"按住方向键持续移动"语义） | GetKeyState 类语义 |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
@@ -262,7 +262,7 @@ E:\coding\bigbang_engine\
 │  │  ├─ input.cljs
 │  │  ├─ graphics/         #    独立绘图库（与引擎零依赖）
 │  │  │  ├─ command.cljs   #      命令语言：构造器词汇表 + render! 解释器
-│  │  │  └─ canvas/        #      ICanvas 接口 + bitmap/svg/recorder 三实现
+│  │  │  └─ surface/        #      ISurface 接口 + bitmap/svg/recorder 三实现
 │  │  └─ math.cljs         #    （轨迹篇再加）
 │  └─ examples/
 │     ├─ ex01_icon.cljs    #    每个例题一个 ns：(def example {...}) + 3 行 main

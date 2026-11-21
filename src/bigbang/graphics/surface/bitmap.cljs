@@ -1,20 +1,20 @@
-(ns bigbang.graphics.canvas.bitmap
-  "位图实现：真画布——浏览器 canvas 的封装（ICanvas 的每帧渲染实现）。
+(ns bigbang.graphics.surface.bitmap
+  "位图实现：真画布——浏览器 canvas 的封装（ISurface 的每帧渲染实现）。
 
    - mount!：appendChild 自己的 canvas 元素（可见）；unmount!：remove（位图保留）；
    - 所有绘制命令直接落到自己的 ctx——每帧渲染路径，性能最好；
    - raw-ctx：唯一提供原生 ctx 的实现——XOR、逐像素等特殊效果的逃生口；
    - 测试：依赖浏览器 DOM，node 跑不了——由演示页 graphics.html 人工验收，
      解释器/词汇的逻辑测试用 svg/recorder 实现覆盖。"
-  (:require [bigbang.graphics.canvas :refer [ICanvas element]]))
+  (:require [bigbang.graphics.surface :refer [ISurface element]]))
 
 (defn- apply-style! [ctx {:keys [fill stroke line-width]}]
   (when fill (set! (.-fillStyle ctx) fill))
   (when stroke (set! (.-strokeStyle ctx) stroke))
   (when line-width (set! (.-lineWidth ctx) line-width)))
 
-(deftype BitmapCanvas [el ctx w h]
-  ICanvas
+(deftype BitmapSurface [el ctx w h]
+  ISurface
   (mount!     [this parent] (.appendChild parent el) this)
   (unmount!   [this] (.remove el) this)
   (element    [_] el)
@@ -40,7 +40,7 @@
     (when baseline (set! (.-textBaseline ctx) baseline))
     (.fillText ctx s x y))
   (image!     [_ src x y]
-    (.drawImage ctx (if (satisfies? ICanvas src) (element src) src) x y))
+    (.drawImage ctx (if (satisfies? ISurface src) (element src) src) x y))
   (raw-ctx    [_] ctx))
 
 (defn bitmap
@@ -49,4 +49,4 @@
   (let [el (js/document.createElement "canvas")]
     (set! (.-width el) w)
     (set! (.-height el) h)
-    (BitmapCanvas. el (.getContext el "2d") w h)))
+    (BitmapSurface. el (.getContext el "2d") w h)))
