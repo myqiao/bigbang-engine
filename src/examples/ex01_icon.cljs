@@ -10,6 +10,13 @@
 
 (def icon-size 32)
 
+;; 静态部分：提取成命令常量（纯数据，零副作用，node 可测）
+;; 每帧由解释器重放——不烘焙位图，成本与逐帧内联完全一样
+(def frame-cmds
+  [(cmd/rect (:left frame) (:top frame)
+             (- (:right frame) (:left frame)) (- (:bottom frame) (:top frame))
+             {:fill "#101018" :stroke "#4a9" :line-width 2})])
+
 (defn- bounce
   "位置 pos 到达边界时给新方向，否则保持当前方向 cur。"
   [pos cur low high size]
@@ -25,12 +32,10 @@
     (assoc s :x (+ x dx) :y (+ y dy) :dx dx :dy dy)))
 
 (defn- to-draw
-  "state → 命令向量（纯数据，可断言）"
+  "state → 命令向量（纯数据，可断言）：静态底图常量 + 动态元素"
   [s _assets]
-  [(cmd/rect (:left frame) (:top frame)
-             (- (:right frame) (:left frame)) (- (:bottom frame) (:top frame))
-             {:fill "#101018" :stroke "#4a9" :line-width 2})
-   (cmd/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"})])
+  (into frame-cmds
+        [(cmd/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"})]))
 
 (def example
   {:init      (fn [_rng] {:x 304 :y 224 :dx 1 :dy 1})  ; 从画布中心 (320,240) 出发
