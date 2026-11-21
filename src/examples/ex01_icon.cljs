@@ -3,7 +3,7 @@
    32×32 的图标在居中的边框区域内每 tick 走 1px，碰边反弹。
    状态 = 纯 CLJS map：{:x :y :dx :dy}，on-tick 是纯函数（可无 DOM 测试）。"
   (:require [bigbang.core :as bb]
-            [bigbang.canvas :as c]))
+            [bigbang.draw :as d]))
 
 (def frame       ; 640×480 画布里居中的 592×432 边框区域
   {:left 24 :top 24 :right 616 :bottom 456})
@@ -26,10 +26,10 @@
 
 (defn- to-draw
   [s _assets]
-  (c/rect (:left frame) (:top frame)
+  (d/rect (:left frame) (:top frame)
           (- (:right frame) (:left frame)) (- (:bottom frame) (:top frame))
           {:fill "#101018" :stroke "#4a9" :line-width 2})
-  (c/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"}))
+  (d/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"}))
 
 (def example
   {:init      (fn [_rng]  ; 从画布中心 (320,240) 出发（图标左上角）

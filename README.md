@@ -71,7 +71,9 @@ bigbang_engine/
 ├─ src/
 │  ├─ bigbang/                 # ← 引擎（库本体，对 examples 零引用）
 │  │  ├─ core.cljs             #    start!/stop、accumulator 循环、纯函数 accumulate、素材 preload
-│  │  ├─ canvas.cljs           #    Surface + 动态目标绘图助手（隐式目标）、清屏/fade、离屏、load-image
+│  │  ├─ canvas.cljs           #    Surface 构造与挂载访问（element/ctx/尺寸）
+│  │  ├─ target.cljs           #    目标生命周期：*surface* 绑定/切换、clear/fade、逃生口
+│  │  ├─ draw.cljs             #    绘制助手（rect/text/sprite；数据化后为命令层）
 │  │  └─ input.cljs            #    keys-down 集合（按住语义）、鼠标坐标、监听装拆
 │  └─ examples/
 │     └─ ex01_icon.cljs        #    例 1：弹跳图标（每个例题一个 ns）

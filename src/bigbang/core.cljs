@@ -7,6 +7,7 @@
    - 引擎持有全项目唯一的可变点——内部一个指针存当前状态值；
      例题 handler 全是纯函数，返回新状态。"
   (:require [bigbang.canvas :as c]
+            [bigbang.target :as t]
             [bigbang.input :as input]))
 
 (def dt-cap 100)            ; 积压上限（ms），超过直接丢弃
@@ -43,12 +44,22 @@
 
 ;; ---- 素材 preload（异步隔离在循环之外，ARCHITECTURE.md 第 4 章）----
 
+(defn- load-image
+  "加载一张图片，返回 Promise<HTMLImageElement>。BMP 浏览器可直接解码。"
+  [src]
+  (js/Promise.
+   (fn [resolve reject]
+     (let [img (js/Image.)]
+       (set! (.-onload img) #(resolve img))
+       (set! (.-onerror img) #(reject (str "素材加载失败: " src)))
+       (set! (.-src img) src)))))
+
 (defn- load-assets
   "例题声明 {:star \"assets/star.bmp\"} → 全部加载完 →
-   返回 Promise<{:star {:img :w :h}}>（正好是 canvas/sprite 的参数）。"
+   返回 Promise<{:star {:img :w :h}}>（正好是 draw/sprite 的参数）。"
   [declared]
   (let [pairs (map (fn [[k src]]
-                     (.then (c/load-image src)
+                     (.then (load-image src)
                             (fn [img]
                               [k {:img img
                                   :w   (.-naturalWidth img)
@@ -79,10 +90,10 @@
                        running  (atom true)
                        teardown-input (atom (fn []))
                        draw!    (fn []
-                                  (binding [c/*surface* surface]  ; 本帧的绘制目标
+                                  (binding [t/*surface* surface]  ; 本帧的绘制目标
                                     (case clear-mode
-                                      :fade (c/fade fade-alpha)
-                                      (c/clear))
+                                      :fade (t/fade fade-alpha)
+                                      (t/clear))
                                     (when to-draw (to-draw @state loaded))))
                        stop!    (fn []
                                   (reset! running false)

@@ -19,7 +19,9 @@
 ├─────────────────────────────────────────────┤
 │  bigbang/         big-bang 内核（~300 行）    │  ← 项目唯一的"框架"部分（可独立发布）
 │     core.cljs    循环、调度、事件分发          │
-│     canvas.cljs   绘图助手、离屏缓冲、素材     │
+│     canvas.cljs   Surface 构造/挂载            │
+│     target.cljs   目标生命周期（绑定/切换）      │
+│     draw.cljs     绘制助手                     │
 │     input.cljs    键鼠状态                    │
 │     math.cljs     轨迹/碰撞/向量（轨迹篇再加）  │
 ├─────────────────────────────────────────────┤
@@ -130,7 +132,7 @@ rAF 约 60fps，书里 TTimer 是 50Hz。引擎用 accumulator 模式：
 :to-draw (fn [state assets])     →  唯一绘制时机，隐式画到引擎绑定的主画布
 ```
 
-引擎内部维护**当前绘制目标** `canvas/*surface*`（动态变量），每帧绑定为
+引擎内部维护**当前绘制目标** `target/*surface*`（动态变量），每帧绑定为
 本例题的主画布；所有绘图助手隐式画到它——例题代码不接触 ctx：
 
 ```clojure
@@ -196,7 +198,9 @@ XOR（例 24）等需要原生 ctx 状态的操作，特效篇落地时给助手
 | 模块 | 职责 | 对应书里的 Delphi 机制 |
 |---|---|---|
 | `bigbang/core.cljs` | 启动/停止/重启、accumulator 调度（纯函数 `accumulate`）、事件监听分发、preload | TTimer、OnKeyDown、FormCreate/OnClose |
-| `bigbang/canvas.cljs` | Surface（element+ctx+尺寸）、动态目标 `*surface*`、rect/text/sprite/clear/fade 助手、离屏、`load-image` | Image 组件、BitBlt、Picture Editor |
+| `bigbang/canvas.cljs` | L1 画布对象：Surface 构造（element+ctx+尺寸）与挂载访问 | Image 组件、Picture Editor |
+| `bigbang/target.cljs` | L1 目标生命周期：`*surface*` 每帧绑定、`draw-to!` 切换、clear/fade、`current-ctx` 逃生口 | BitBlt 目标管理 |
+| `bigbang/draw.cljs` | 绘制助手 rect/text/sprite（immediate；数据化后为命令构造器 + render!） | Canvas 绘图 |
 | `bigbang/input.cljs` | 事件分发 + **keys-down 集合**、鼠标坐标（"按住方向键持续移动"语义） | GetKeyState 类语义 |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
