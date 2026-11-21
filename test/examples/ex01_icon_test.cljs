@@ -1,0 +1,33 @@
+(ns examples.ex01-icon-test
+  "例 1 纯逻辑测试：on-tick 是纯函数，无 DOM 直接测（ARCHITECTURE.md 第 8 章）。"
+  (:require [cljs.test :refer [deftest is testing]]
+            [examples.ex01-icon :as ex]))
+
+(defn- tick [s]
+  ((:on-tick ex/example) s))
+
+(deftest on-tick-bounces-off-left-wall
+  (let [s' (tick {:x 24 :y 300 :dx -1 :dy 1})]
+    (testing "贴左墙 → 方向翻转为向右"
+      (is (= 1 (:dx s')))
+      (is (= 25 (:x s'))))))
+
+(deftest on-tick-bounces-off-right-wall
+  (let [s' (tick {:x 584 :y 300 :dx 1 :dy 1})]  ; 584+32 = 616 = 右边界
+    (testing "贴右墙 → 方向翻转为向左"
+      (is (= -1 (:dx s')))
+      (is (= 583 (:x s'))))))
+
+(deftest on-tick-keeps-direction-in-middle
+  (let [s' (tick {:x 300 :y 300 :dx 1 :dy 1})]
+    (testing "中间区域保持原方向"
+      (is (= 301 (:x s')))
+      (is (= 301 (:y s'))))
+    (testing "纯函数：同样输入得到同样输出"
+      (is (= s' (tick {:x 300 :y 300 :dx 1 :dy 1}))))))
+
+(deftest init-starts-at-canvas-center
+  (let [s ((:init ex/example) nil)]
+    (testing "图标从画布中心出发"
+      (is (= 304 (:x s)))
+      (is (= 224 (:y s))))))
