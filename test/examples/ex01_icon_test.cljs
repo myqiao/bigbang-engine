@@ -32,7 +32,7 @@
       (is (= 304 (:x s)))
       (is (= 224 (:y s))))))
 
-(deftest draw-mixes-data-and-imperative
-  (testing "例 1 用 :draw!：bg-cmds 数据常量 + 命令式动态图标（混用示范）"
+(deftest draw-is-imperative
+  (testing "例 1 用 :draw! 命令式：拿到 Surface 直接画（二选一，不混用）"
     (is (fn? (:draw! ex/example)))
-    (is (= ex/bg-cmds [[:rect 24 24 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}]]))))
+    (is (nil? (:to-draw ex/example)))))
