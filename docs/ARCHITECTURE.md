@@ -19,11 +19,10 @@
 ┌──────────────────────────────────────────────────┐
 │  examples/     40 个例题（书的内容）                │  ← 纯函数集合
 │    :on-tick    纯函数：state → state'             │
-│    :renderer   注入渲染策略（产图形值/直接画）      │  ← 图形值 = 命令树（纯数据）
+│    :on-draw    纯函数：state → 命令清单（绘制唯一路径）│  ← 图形值 = 命令树（纯数据）
 ├──────────────────────────────────────────────────┤
 │  bigbang/      引擎（唯一"框架"部分，可独立发布）    │
-│    core.cljs     事件队列 + accumulator 调度 + 画布/挂载归一化
-│    renderer.cljs 渲染策略（引擎子功能）：每帧 paint 入口
+│    core.cljs     事件队列 + accumulator 调度 + 画布/挂载归一化 + 清单解释
 │    input.cljs    DOM 事件 → 数据事件入队
 │    graphics/     独立绘图库（命令语言 + ISurface 三实现）
 │    math.cljs     轨迹/碰撞/向量（轨迹篇再加）        │
@@ -61,9 +60,8 @@
  :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
  :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
  :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
- :on-draw   (fn [s] [:rect ...])             ; 绘图 handler（默认数据式）：产命令树
-                                               ; 形参按需声明：用素材才写 fn[s assets]（ADR #20）
- :renderer  :immediate                       ; 可选：命令式才设；也可注入 Renderer 实例
+ :on-draw   (fn [s] [:rect ...])             ; 绘图 handler（唯一绘制路径）：产命令树
+                                               ; 形参按需声明（ADR #20）；清单里可放 [:draw f] 逃生
  :stop-when (fn [s] ...)
  :clear-mode :solid                          ; 默认清屏；:fade 为残影类例题
  :assets    {:hero "assets/hero.bmp"}}       ; 可选：素材预加载
@@ -83,12 +81,12 @@
   `start!` 收契约单参数，挂载元素 id 缺省 `bigbang-app`，页面统一
   `<div id="bigbang-app">`；个别页面 id 不同才配置 `:mount`。
   按 id 查找，找不到响亮失败（见 ADR #18）。
-- **绘图 = 第 4 个 handler（`:on-draw`），`:renderer` 只是风格开关（ADR #19）**：
-  默认数据式——`:on-draw` 2 参纯函数产命令树（node 可测、可断言）；命令式是
-  逃生口，须显式 `:renderer :immediate`（3 参拿画布直接画）。与 raw-ctx 同构：
-  **默认纯，不纯须声明**。Renderer 实例直注保留为 power user 门。cmd/render!
-  不暴露给例题。Renderer 位于引擎层 `bigbang.renderer`（引擎子功能，
-  不属 graphics 子树，见 ADR #17）。详见 §5.7 与 ADR #8/#14/#15/#16/#19/#20。
+- **绘制唯一路径：`:on-draw` 产命令清单 → render! 解释（ADR #19/#21）**：
+  on-draw 是纯函数（node 可测、可断言），副作用出口只有解释器一处。
+  逃生 = 清单里的 `[:draw f]` 命令（临时直绘，罕见；函数即指令——该条目
+  不可断言/不可序列化，fn 只用接口方法则后端无关，抓 raw-ctx 则 bitmap-only）。
+  ImmediateRenderer 与风格开关已删（ADR #21：唯一路径 + 细粒度逃生，
+  代替整例切换）。详见 §5.7 与 ADR #8/#14/#15/#16/#19/#20/#21。
 - **`:on-draw` 形参按需声明（ADR #20）**：引擎恒传满尾参（未声明 `:assets`
   时 assets 为 `{}`），省略即尾参省略——**必需参数在前，assets 永远尾随**：
   数据式 `fn[s]` / `fn[s assets]`，命令式 `fn[s surface]` / `fn[s surface assets]`。
@@ -204,8 +202,8 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 - **拼写约定**：例题统一走 `cmd/*` 构造器——词汇表官方入口（可发现、可
   补全、形状演化时构造器吸收变化）；裸向量保留合法，用于测试断言、调试
   打印、REPL 临时拼命令（构造器的产物就是这个向量，二者同物异名）。
-- **副作用出口 = Renderer.paint**（引擎每帧调一次）：数据式经 `render!`
-  解释器（可换后端）；命令式由 ImmediateRenderer 直接画。
+- **副作用出口 = 解释器 render!**（引擎每帧调一次，唯一落笔点）：清单逐条
+  解释为 Surface 方法调用（可换后端）；清单里的 `[:draw f]` 是受控逃生。
 - **图形值 = 命令树**：扁平列表是树的无嵌套特例；作用域命令
   （`[:translate dx dy [子命令]]`，将来 `[:clip]`/`[:composite]`）形成嵌套。
   裸命令、嵌套子树、组合子产物（image 层，按需建）**同语言、可混排**——
@@ -299,28 +297,27 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
 | 数万 | 瓶颈不在数据层在 draw call——离屏 sprite 盖章（位块拷贝比 fillRect 快 5~10 倍）/ 累积缓冲（拖尾类天然适配） |
 | 十万+ | WebGL（超纲，本书没有此级别例题） |
 
-### 5.7 渲染策略（Renderer，策略注入，已实施）
+### 5.7 渲染路径（单一解释 + [:draw] 逃生，ADR #21 已实施）
 
-"怎么画"也是可注入的策略（策略模式，与画布注入同一思想）。
-Renderer 位于**引擎层** `bigbang.renderer`——"什么时候画、画多少"是引擎的
-调度职责，策略驱动属引擎子功能；graphics 子树只提供"怎么落"的手段
-（命令数据 + 解释器 + Surface），对引擎零依赖：
+绘制没有策略选择——**唯一路径**：on-draw 产命令清单，引擎的 `render!` 解释器
+逐条落到 Surface（graphics 子树只提供"怎么落"的手段，对引擎零依赖）：
 
 ```
-引擎每帧 ──paint(world, assets, surface)──→ Renderer 接口
-   ├─ ImmediateRenderer 命令式：把 Surface 交给例题的 :on-draw 直接画
-   └─ DataRenderer      数据式（默认）：调 :on-draw 产图形值 → render! 解释器
+on-draw（纯函数）→ 命令清单（值）──render! 解释──→ ISurface ──→ 像素
+                          │
+                          └─ [:draw f]：临时直绘逃生（函数即指令，罕见）
 ```
 
-- **引擎只依赖 Renderer 接口**——加渲染风格 = 加实现，引擎零改动
-- **例题契约（ADR #19）**：绘图函数 handler 化——`:on-draw` 与 :on-tick 同款
-  待遇；`:renderer` 退化为风格开关，**缺省 :data（数据式）**，`:immediate`
-  显式开启命令式（逃生口，与 raw-ctx 同构：默认纯，不纯须声明）
-- **显式注入**：`:renderer` 直接给自有 Renderer 实现（power user 的门）
-- 纯度语义（ADR #8 → #19 反转记录）：immediate 曾是默认书写风格（作者体验
-  优先），#19 反转为**数据式默认**（可断言/可回放优先），命令式降格为逃生口
-- 例 1 数据式默认：`:renderer` 省略，on-draw 纯函数产命令树（画面直接 node 断言）；
-  纪律——**练习能用数据式的都用数据式**，命令式留给真需要的例题（如残影/逐像素操作）
+- **立即渲染器已删（ADR #21）**：`[:draw f]` 是它的严格泛化——整例立即 ≈
+  一条包住全部的 `[:draw]`；命令还给出帧内混合粒度（95% 数据 + 5% 直绘）。
+  数据式能覆盖全部例题（ADR #19 的论断），性能问题走批处理/烘焙（仍是数据）
+- **[:draw f] 的代价**（受控例外，修订 ADR #10 红线）：函数即指令——该条目
+  不可断言/不可序列化（记录器只保序）；fn 只用 ISurface 方法则后端无关，
+  抓 raw-ctx 则 bitmap-only
+- **纯度语义**（ADR #8 → #19 → #21 演进）：immediate 曾是默认书写风格 →
+  数据式默认 + 命令式逃生 → **唯一数据路径 + 帧内逃生命令**
+- 例 1：on-draw 纯函数产命令树，画面直接 node 断言；
+  纪律——**练习用数据式，[:draw] 留给真需要的瞬间**
 
 ### 5.8 纯度演进（副作用出口的收缩史）
 
@@ -339,12 +336,11 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 ## 6. 独立绘图库（bigbang.graphics.*，已落地并接入引擎）
 
 ```
-例题   :on-draw 命令式（显式声明）    :on-draw 数据式（默认）
-          │直接用 Surface 画           │产出图形值（命令树）
-          ▼                            ▼
-  Renderer 策略（注入）：ImmediateRenderer      DataRenderer
-          └──────────────┬───────────────┘
-                         ▼  绘制调用
+例题   :on-draw 产命令清单（唯一路径）
+          │清单里可以有 [:draw f] 逃生（临时直绘，罕见）
+          ▼
+  render! 解释器：逐条映射为绘制调用（ADR #21：策略层已删）
+                         ▼
   ISurface 画布接口 + 三实现：bitmap（每帧渲染）/ svg（导出）/ recorder（测试）
                          ▼
   L0 平台 ctx
@@ -369,8 +365,7 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 | `bigbang/graphics/surface/bitmap.cljs` | 位图实现：真画布（挂载 / 每帧渲染 / fade / raw-ctx 逃生口） | Image 组件、BitBlt |
 | `bigbang/graphics/surface/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
 | `bigbang/graphics/surface/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
-| `bigbang/graphics/command.cljs` | 命令语言：构造器（词汇表）+ `render!` 解释器（递归走树；换后端 = 加画布实现） | ——（自建，超书） |
-| `bigbang/renderer.cljs` | 渲染策略（引擎子功能）：Renderer 接口 + Data/Immediate 两实现 + 风格归一（缺省数据式，命令式显式声明） | ——（自建，超书） |
+| `bigbang/graphics/command.cljs` | 命令语言：构造器（词汇表）+ `render!` 解释器（递归走树；换后端 = 加画布实现；`[:draw f]` 逃生） | ——（自建，超书） |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
 特效对照：
@@ -402,8 +397,7 @@ E:\coding\bigbang_engine\
 │  └─ assets/               # 素材（书里的 BMP 直接可用）
 ├─ src/
 │  ├─ bigbang/              # ← 引擎（库本体，与例题零耦合）
-│  │  ├─ core.cljs          #    事件队列 + accumulator 调度 + 画布/挂载归一化
-│  │  ├─ renderer.cljs      #    渲染策略（引擎子功能）：Data/Immediate 两实现（二选一，不混用）
+│  │  ├─ core.cljs          #    事件队列 + accumulator 调度 + 画布/挂载归一化 + 清单解释
 │  │  ├─ input.cljs         #    DOM 事件 → 数据事件入队
 │  │  ├─ graphics/          #    独立绘图库（与引擎零依赖）
 │  │  │  ├─ command.cljs    #      命令语言：构造器词汇表 + render! 解释器
@@ -509,17 +503,18 @@ shadow-cljs.edn 加一行 module。
 | 7 | 前景/背景色作为画布属性 | **否决**——状态塞回画布对象 = 惊讶不是特性；def 常量/state 驱动零机制替代；演示实验证明了怪异 | ❌ 否决 |
 | 8 | :draw! 命令式为书写风格 | **反转**（初版否决）：作者体验优先；画面断言由接线层 ctx 记录器覆盖；数据式（:to-draw）保留为可选糖；**例题二选一不混用** | ♻️ 默认面已由 #19 反转 |
 | 9 | 裸命令与组合子"混用" | 同一门命令语言的两种粒度（扁平 = 树的退化形态），解释器递归处理 | ✅ 设计定稿（组合子层未建） |
-| 10 | 命令与 ISurface 方法不必一一对应 | 不同契约：描述 vs 能力；映射在解释器（一条命令可调多次方法）；红线：命令无生命周期/逃生口 | ✅ 设计定稿 |
+| 10 | 命令与 ISurface 方法不必一一对应 | 不同契约：描述 vs 能力；映射在解释器（一条命令可调多次方法）；红线：命令无生命周期/逃生口 | ♻️ 逃生口已由 #21 修订（[:draw f] 受控例外；生命周期仍禁止） |
 | 11 | 离屏烘焙安放 | 静态底图=初始化烘一次；动态=默认每帧直产（书规模够）；脏检查为已知微小妥协 | ✅ 设计定稿 |
 | 12 | 粒子阶梯 | 几百常规 / 几千批处理命令+类型化数组 / 数万盖章累积 / WebGL 超纲 | ✅ 设计定稿 |
 | 13 | 颜色决策纯函数化 | pick-fill（显式 :fill > fg > 回落）曾被提议做画布属性缺省色——随 #7 一并否决 | ❌ 随 #7 否决 |
 | 14 | 渲染策略注入（Renderer 接口 + Data/Immediate 两实现 + 糖归一化） | 引擎零绘制知识；第三种渲染风格 = 加实现；混用已否决（ADR #15） | ✅ 已实施 |
-| 15 | 例题绘制风格二选一，不混用；cmd/render! 不暴露给业务端（引擎 DataRenderer 内部调用；独立使用绘图库的页面/工具除外） | 业务端混用两种笔迹 = 惊讶与不可测；引擎契约保持单一 | ✅ 已定稿 |
+| 15 | 例题绘制风格二选一，不混用；cmd/render! 不暴露给业务端（引擎 DataRenderer 内部调用；独立使用绘图库的页面/工具除外） | 业务端混用两种笔迹 = 惊讶与不可测；引擎契约保持单一 | ♻️ 已由 #21 修订（单一数据路径，[:draw f] 为帧内逃生） |
 | 16 | 移除 :to-draw/:draw! 糖键，契约统一为 :renderer 直注 | 不混用定稿后糖键失去存在意义；依赖注入统一（init/surface/renderer 三件套） | ♻️ 已由 #19 修订 |
-| 17 | Renderer 从 graphics 子树上移到引擎层（bigbang.renderer） | 策略驱动是引擎职责（何时画/画多少由引擎调度）；graphics 回归"纯落笔手段"，子树对引擎零依赖 | ✅ 已实施 |
+| 17 | Renderer 从 graphics 子树上移到引擎层（bigbang.renderer） | 策略驱动是引擎职责（何时画/画多少由引擎调度）；graphics 回归"纯落笔手段"，子树对引擎零依赖 | ♻️ 随 #21 删除（策略层消失） |
 | 18 | 挂载点入契约 :mount（元素 id，默认 "bigbang-app"，通常不设），start! 只收契约一个参数 | 页面接线属于例题配置而非调用姿势——与 :init/:surface/:renderer 同为注入项，契约自足；页面统一 bigbang-app div，个别 id 不同才配置；ISurface 注入时不查挂载点 | ✅ 已实施 |
-| 19 | 绘图函数 handler 化：`:on-draw` 入契约（数据式 2 参产命令树 / 命令式 3 参拿画布），`:renderer` 退化为风格开关（**缺省 :data**，:immediate 显式声明；Renderer 实例直注保留） | 默认路径 = 纯路径（node 可测/可断言/可回放）；命令式与 raw-ctx 同构为显式逃生口——**默认纯，不纯须声明**；修订 #16 的实例直注必填与 #8 的 immediate 默认 | ✅ 已实施 |
-| 20 | `:on-draw` 形参按需声明：引擎恒传满尾参（未声明 `:assets` 时 `{}`），**必需参数在前，assets 永远尾随**——数据式 fn[s]/fn[s assets]，命令式 fn[s surface]/fn[s surface assets] | 大多数例题无素材——`fn[state]` 成常态书写；assets 尾随使省略即尾参省略，零分派机制；忘声明 :assets 由 image 命令图源 nil 响亮报错兜底；拒绝 ambient 取值函数（状态指针复辟，破纯度/多世界/回放） | ✅ 已实施 |
+| 19 | 绘图函数 handler 化：`:on-draw` 入契约（数据式 2 参产命令树 / 命令式 3 参拿画布），`:renderer` 退化为风格开关（**缺省 :data**，:immediate 显式声明；Renderer 实例直注保留） | 默认路径 = 纯路径（node 可测/可断言/可回放）；命令式与 raw-ctx 同构为显式逃生口——**默认纯，不纯须声明**；修订 #16 的实例直注必填与 #8 的 immediate 默认 | ♻️ 风格开关已由 #21 删除（on-draw 剩唯一路径） |
+| 20 | `:on-draw` 形参按需声明：引擎恒传满尾参（未声明 `:assets` 时 `{}`），**必需参数在前，assets 永远尾随**——数据式 fn[s]/fn[s assets]，命令式 fn[s surface]/fn[s surface assets] | 大多数例题无素材——`fn[state]` 成常态书写；assets 尾随使省略即尾参省略，零分派机制；忘声明 :assets 由 image 命令图源 nil 响亮报错兜底；拒绝 ambient 取值函数（状态指针复辟，破纯度/多世界/回放） | ♻️ 命令式形态已由 #21 收编为 [:draw] |
+| 21 | 删除 ImmediateRenderer/Renderer 协议/`:renderer` 风格开关——**绘制唯一路径 = on-draw 产清单 → render! 解释**；逃生收编为命令词汇 `[:draw f]`（把画布交给 fn[surface] 即时执行，帧内临时直绘） | 数据式覆盖全部例题（ADR #19 论断），性能出口是批处理/烘焙（仍是数据）；[:draw f] 是 ImmediateRenderer 的严格泛化（整例立即 ≈ 一条包住全部的 [:draw]），还给出帧内混合粒度；函数即指令——该条目不可断言/不可序列化，fn 只用接口方法则后端无关；修订 #10 红线（逃生口受控例外）、#15（不再二选一）、#19（开关消失） | ✅ 已实施 |
 
 ---
 
@@ -529,7 +524,8 @@ shadow-cljs.edn 加一行 module。
   （精灵动画、滚动、碰撞、迷宫生成、生命竞争）。
 - 引擎不做实体系统/ECS、场景图、音频——书没有，YAGNI。
 - 画布对象不做颜色属性、样式栈、场景树——保持"板+笔+尺寸"的被动封装（见 ADR #7）。
-- 命令数据里不出现生命周期与逃生口——mount/raw-ctx 永远在接口层（见 ADR #10）。
+- 命令数据里不出现生命周期——mount 永远在接口层；逃生口只有 `[:draw f]`
+  一条受控例外（函数即指令，见 ADR #21），raw-ctx 仍只在接口层（见 ADR #10）。
 - VCL 窗体/菜单外壳不还原（canvas + 少量 DOM 替代）。
 - 不预先设计：引擎随例题增长——**检验标准是例 7 做完时引擎恰好够用
   且没有一个多余的抽象**；做完轨迹篇才加 math，做完特效篇才加 composite/clip 命令。
@@ -541,7 +537,7 @@ shadow-cljs.edn 加一行 module。
 | 书里的 Delphi | big-bang 模型 |
 |---|---|
 | TTimer Interval=20 / OnTimer | `:tick-rate 20` + `:on-tick` |
-| Canvas 绘图 / Image 组件 | `:on-draw` 绘图 handler（默认数据式产命令树）→ paint → Surface |
+| Canvas 绘图 / Image 组件 | `:on-draw` 绘图 handler 产命令树 → `render!` 解释 → Surface |
 | OnKeyDown / OnMouseDown | `:on-key` / `:on-mouse`（经事件队列） |
 | FormCreate 初始化 | `:init`（数据或 fn[rng]） |
 | 结束条件（如星星全陨落） | `:stop-when` |

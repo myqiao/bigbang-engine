@@ -2,9 +2,10 @@
   "引擎接线测试（新架构）：事件队列 + 画布/渲染策略注入 + 数据式绘制。
    假浏览器桩（假 DOM/假 rAF/假时钟）node 直跑——
    覆盖：init 双形态、事件队列顺序消化、tick 对账、stop-when、
-   stop 拆装、鼠标事件、fade 模式、:on-draw handler + :renderer 风格开关（默认数据式）、:mount 挂载点接线。"
+   stop 拆装、鼠标事件、fade 模式、:on-draw 唯一绘制路径 + [:draw] 直绘逃生、:mount 挂载点接线。"
   (:require [cljs.test :refer [deftest is testing async]]
             [bigbang.core :as bb]
+            [bigbang.graphics.command :as cmd]
             [bigbang.graphics.surface :as surface]))
 
 ;; ---- 假浏览器桩 ----
@@ -242,16 +243,15 @@
                    (done)))
           (.catch (safe-done done))))))
 
-(deftest immediate-style-opt-in-via-renderer-keyword
+(deftest draw-command-is-the-imperative-escape
   (async done
     (let [fb (fresh-fake-browser!)]
       (-> (bb/start! {:init      (fn [_] {:x 5})
                       :surface   [32 32]
                       :tick-rate 20
-                      :on-draw   (fn [s c] (surface/rect! c (:x s) 0 1 1 {:fill "#f60"}))
-                      :renderer  :immediate})
+                      :on-draw   (fn [s] [(cmd/draw (fn [c] (surface/rect! c (:x s) 0 1 1 {:fill "#f60"})))])})
           (.then (fn [stop-fn]
-                   (testing "命令式逃生口：:renderer :immediate + 3 参 :on-draw 直接落 ctx"
+                   (testing "逃生口：[:draw f] 把画布交给 f 直绘，动作落 ctx"
                      (is (some #(= ["fillRect" 5 0 1 1] %) @(:ctx-calls fb))))
                    (stop-fn)
                    (done)))

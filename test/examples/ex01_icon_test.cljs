@@ -32,10 +32,8 @@
       (is (= 304 (:x s)))
       (is (= 224 (:y s))))))
 
-(deftest draw-style-is-data-default
-  (testing "例 1 数据式默认：:renderer 省略（能用数据式的练习都用数据式）"
-    (is (nil? (:renderer ex/example))))
-  (testing "绘图函数已 handler 化入契约"
+(deftest draw-is-single-data-pipeline
+  (testing "绘制唯一路径 = 数据式清单（ImmediateRenderer/风格开关已删，ADR #21）"
     (is (fn? (:on-draw ex/example)))))
 
 (deftest on-draw-produces-command-tree

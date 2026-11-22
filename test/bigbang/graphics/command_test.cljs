@@ -116,3 +116,14 @@
       (is (thrown-with-msg? js/Error #"图源为 nil"
             (cmd/render! c [(cmd/image (:hero {}) 0 0)]))))))
 
+(deftest draw-command-runs-fn-with-surface-in-order
+  (testing "逃生口：[:draw f] 以 surface 执行 f，与前后命令保序"
+    (let [c (recorder 100 100)]
+      (cmd/render! c [(cmd/rect 0 0 10 10 {:fill "#fff"})
+                      (cmd/draw (fn [s] (surface/rect! s 5 5 20 20 {:fill "#f60"})))
+                      (cmd/rect 1 1 2 2 {:fill "#000"})])
+      (is (= [[:rect 0 0 10 10 {:fill "#fff"}]
+              [:rect 5 5 20 20 {:fill "#f60"}]
+              [:rect 1 1 2 2 {:fill "#000"}]]
+             (calls c))))))
+

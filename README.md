@@ -5,7 +5,7 @@
 核心是一个约 300 行的 **big-bang 内核**（复刻 HTDP `2htdp/universe` 模型）+
 一个**独立的绘图库**（命令数据 + 解释器 + Surface 三实现）。引擎负责时间与事件
 （事件队列 + 固定步长循环），每个例题只是一组**纯函数 handler**——`:init` +
-`:on-tick` + `:on-draw`（产图形值，纯数据，默认绘制风格），状态不可变，逻辑与
+`:on-tick` + `:on-draw`（产图形值，纯数据，绘制唯一路径），状态不可变，逻辑与
 绘制全部无 DOM 可测。
 
 > 架构的完整设计与推导见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，
@@ -76,8 +76,7 @@ bigbang_engine/
 │     └─ manifest.edn          # shadow-cljs 产物清单（模块依赖关系）
 ├─ src/
 │  ├─ bigbang/                 # ← 引擎（库本体，对 examples 零引用）
-│  │  ├─ core.cljs             #    事件队列消化 + accumulator 循环 + 画布/挂载归一化 + 素材 preload
-│  │  ├─ renderer.cljs         #    渲染策略（引擎子功能）：Renderer 接口 + Data/Immediate 两实现
+│  │  ├─ core.cljs             #    事件队列消化 + accumulator 循环 + 画布/挂载归一化 + 清单解释 + 素材 preload
 │  │  ├─ input.cljs            #    DOM 事件 → 数据事件入队（[:key k] / [:mouse pos]）
 │  │  ├─ graphics/             #    独立绘图库（与引擎零依赖，可独立使用）
 │  │  │  ├─ command.cljs       #      命令语言：构造器（词汇表）+ render! 解释器
@@ -92,7 +91,6 @@ bigbang_engine/
    ├─ bigbang/
    │  ├─ core_test.cljs        #    循环数学纯函数测试（accumulate/cap-dt）
    │  ├─ wiring_test.cljs      #    fake-browser 接线测试（假 DOM/假 rAF/假时钟）
-   │  ├─ renderer_test.cljs    #    渲染策略测试（Data/Immediate + :renderer 校验）
    │  └─ graphics/
    │     ├─ command_test.cljs  #    绘图库测试（解释器 + SVG 断言，node 直跑）
    │     └─ surface_test.cljs  #    画布实现测试（svg/recorder 生命周期与语义）
@@ -127,8 +125,7 @@ bigbang_engine/
    :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
    :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
    :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
-   :on-draw   (fn [s] [:rect ...])             ; 绘图 handler（默认数据式）；用素材才写 fn[s a]
-   :renderer  :immediate                       ; 可选：命令式才设；也可注入 Renderer 实例
+   :on-draw   (fn [s] [:rect ...])             ; 绘图 handler（唯一路径）；用素材才写 fn[s a]
    :stop-when (fn [s] ...)                     ; 可选：返回 true 即停
    :clear-mode :solid                          ; :fade 为残影类例题（半透明覆盖）
    :assets    {:hero "assets/hero.bmp"}})      ; 可选：素材 preload 后注入绘制第 2 参数
@@ -141,9 +138,9 @@ bigbang_engine/
 关键纪律：
 
 - **状态永远是纯 CLJS 数据**（map/vector/number），不可变更新 + 结构性共享
-- **绘图 handler + 风格开关**：`:on-draw` 默认数据式（形参按需声明，纯函数产命令树，node 可测）；
-  命令式是逃生口，须显式 `:renderer :immediate`（拿画布直接画）；
-  cmd/render! 不暴露给例题（引擎内部调用）
+- **绘制唯一路径**：`:on-draw` 产命令清单（形参按需声明，纯函数，node 可测），
+  引擎 `render!` 解释——cmd/render! 不暴露给例题；
+  逃生 = 清单里的 `(cmd/draw (fn [c] ...))` 临时直绘（罕见）
 - **命令拼写**：例题统一走 `cmd/*` 构造器（词汇表官方入口）；
   裸向量保留合法（测试断言/调试打印）
 - **事件即数据**：键盘/鼠标事件入队，每帧头按到达顺序消化——顺序确定，可回放
@@ -264,7 +261,7 @@ npx shadow-cljs release app
 
 - **CLJS 渠道**（主）：发布 `src/bigbang/` 源码包到 Clojars（或 Git 依赖），
   消费者 `(:require [bigbang.core :as bb] [bigbang.graphics.command :as cmd])`
-  → `(bb/start! ex)`，例题 `:renderer` 注入渲染策略
+  → `(bb/start! ex)`，例题 `:on-draw` 产命令清单（引擎解释）
 - **JS 渠道**（可选）：shadow-cljs `:target :npm-module` 出 npm 包
 
 ---
@@ -289,7 +286,7 @@ npx shadow-cljs release app
    :surface [640 480]            ; 引擎代建主画布，挂到默认 <div id="bigbang-app">
    :tick-rate 20
    :on-tick  on-tick
-   :on-draw  on-draw})           ; :renderer 不设 = 数据式；命令式：3 参 :on-draw + :renderer :immediate
+   :on-draw  on-draw})           ; 清单里可放 (cmd/draw (fn [c] ...)) 临时直绘（逃生口）
 
 (defn main []                    ; 独立页面入口（契约一个参数）
   (bb/start! example))

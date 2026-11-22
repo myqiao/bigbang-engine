@@ -34,6 +34,13 @@
   [dx dy cmds]
   [:translate dx dy cmds])
 
+(defn draw
+  "命令：临时直绘（逃生口，罕见）——把画布交给 fn[surface] 即时执行。
+   函数即指令：该条目不可断言/不可序列化（记录器只保序）；
+   fn 只用 ISurface 方法则后端无关，抓 raw-ctx 则 bitmap-only（自担代价）。"
+  [f]
+  [:draw f])
+
 ;; ---- 解释器（命令 → 画布对象）----
 
 (defn render!
@@ -59,5 +66,7 @@
                    (surface/translate! surface dx dy)
                    (render! surface sub)          ; 递归：嵌套命令树
                    (surface/restore! surface))
+      :draw      (let [[_ f] c]                   ; 逃生口：临时直绘（罕见）
+                   (f surface))
       nil))
   surface)

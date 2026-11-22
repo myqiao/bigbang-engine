@@ -1,14 +1,14 @@
 (ns bigbang.core
-  "big-bang 内核（新架构）：事件队列 + 画布注入 + 渲染策略注入。
+  "big-bang 内核（新架构）：事件队列 + 画布注入 + 命令解释。
    - 事件队列：键盘/鼠标事件入队（唯一可变桥），每帧开头统一消化——
      顺序确定，可回放；state 纯参数流，无状态指针；
    - 画布注入：主画布由页面用绘图库创建挂载（:surface 注入 ISurface），
      或给 [w h] 由引擎代建+挂载到 :mount（默认 bigbang-app）；
-   - 渲染策略注入：Renderer 接口（引擎子功能，见 bigbang.renderer）——
-     引擎每帧一次 paint，全项目唯一副作用出口；
+   - 绘制唯一路径：on-draw 产命令清单（数据）→ render! 解释落画布——
+     全项目唯一副作用出口；逃生 = 清单里的 [:draw f] 命令（临时直绘，罕见）；
    - accumulate 固定步长（纯函数）+ dt 上限（死亡螺旋保护）。
    契约与设计详见 ARCHITECTURE.md。"
-  (:require [bigbang.renderer :as renderer]
+  (:require [bigbang.graphics.command :as cmd]
             [bigbang.graphics.surface :as surface]
             [bigbang.graphics.surface.bitmap :refer [bitmap]]
             [bigbang.input :as input]))
@@ -115,22 +115,21 @@
       :on-tick   fn[state]→state'             时间推进（纯函数）
       :on-key    fn[state key]→state'         事件经队列，每帧头消化
       :on-mouse  fn[state pos]→state'         pos = {:x :y :kind}
-      :on-draw   绘图 handler（数据式默认）：fn[state]→命令树（纯函数）
-                 形参按需声明，assets 永远尾随：数据式 fn[state assets]；
-                 命令式（:renderer :immediate）fn[state surface] / fn[state surface assets]
-      :renderer  绘制风格 :immediate（缺省 :data），或 Renderer 实例直注
+      :on-draw   绘图 handler（唯一绘制路径）：fn[state]→命令树（纯函数）
+                 形参按需声明，assets 永远尾随：用素材才写 fn[state assets]；
+                 清单里可放 [:draw f] 命令临时直绘（逃生口，罕见）
       :stop-when fn[state]→bool
       :clear-mode :solid | :fade              fade 为残影
       :assets    {:k \"路径\"}                 素材预加载}
    注入 ISurface 时页面自管挂载，:mount 不使用。
    返回 stop-fn（停止循环、拆除监听）。"
   [ex]
-  (let [{:keys [init on-tick on-key on-mouse stop-when
+  (let [{:keys [init on-tick on-key on-mouse on-draw stop-when
                 tick-rate surface clear-mode mount]
          :or  {tick-rate default-tick-rate
                clear-mode :solid
                mount    default-mount}} ex
-        renderer (renderer/coerce-renderer ex)
+        _       (or on-draw (throw (ex-info "缺 :on-draw——绘图 handler 为 fn[state]→命令树（清单里可放 [:draw f] 临时直绘）" {})))
         tick-ms  (or tick-rate default-tick-rate)
         main     (coerce-surface surface mount)]
     (-> (load-assets (:assets ex))
@@ -146,7 +145,7 @@
                                        (case clear-mode
                                          :fade (surface/fade! main fade-alpha)
                                          (surface/clear! main))
-                                       (renderer/paint renderer state assets main))
+                                       (cmd/render! main (on-draw state assets)))
                        handle-ev (fn [state event]
                                    (case (first event)
                                      :key   (if-let [f on-key]   (f state (second event)) state)
