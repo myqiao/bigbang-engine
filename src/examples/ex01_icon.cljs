@@ -28,9 +28,11 @@
 (defn- draw!
   "把世界画到主画布 c 上（命令式）：背景/边框 + 动态图标"
   [s _assets c]
-  (surface/rect! c 24 24 592 432
-                 {:fill "#101018" :stroke "#4a9" :line-width 2})
-  (surface/rect! c (:x s) (:y s) icon-size icon-size {:fill "#f60"}))
+  (let [{:keys [x y]} s]
+    (doto c
+      (surface/rect! 24 24 592 432
+                     {:fill "#101018" :stroke "#4a9" :line-width 2})
+      (surface/rect! x y icon-size icon-size {:fill "#f60"}))))
 
 (def example
   {:init      (fn [_rng] {:x 304 :y 224 :dx 1 :dy 1})  ; 从画布中心 (320,240) 出发

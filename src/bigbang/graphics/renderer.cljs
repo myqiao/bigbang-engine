@@ -31,11 +31,11 @@
 
 ;; ---- 组合：数据先、命令后（同帧混用 = 普通组合，非引擎特例）----
 
-(deftype CompositeRenderer [data imp]
+(deftype CompositeRenderer [data-renderer immediate-renderer]
   Renderer
   (paint [_ world assets surface]
-    (paint data world assets surface)
-    (paint imp world assets surface)))
+    (paint data-renderer world assets surface)
+    (paint immediate-renderer world assets surface)))
 
 (defn data-renderer
   "数据式策略：to-draw 为 fn[world assets]→图形值。"
@@ -48,9 +48,10 @@
   (ImmediateRenderer. draw-fn))
 
 (defn composite-renderer
-  "组合策略：先数据后命令（同一画布，顺序固定）。"
-  [data imp]
-  (CompositeRenderer. data imp))
+  "组合策略：先数据后命令（同一画布，顺序固定）。
+   data-renderer/immediate-renderer 为两个已构造好的 Renderer 实现。"
+  [data-renderer immediate-renderer]
+  (CompositeRenderer. data-renderer immediate-renderer))
 
 (defn coerce-renderer
   "例题契约 → Renderer（糖归一化）。

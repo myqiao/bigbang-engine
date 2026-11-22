@@ -23,18 +23,18 @@
 (defn ^:export main []
   ;; 画布 A：主场景
   (when-let [host-a (.getElementById js/document "demo-a")]
-    (let [a (bitmap 640 480)]
-      (surface/mount! a host-a)
-      (cmd/render! a scene-cmds)))
+    (doto (bitmap 640 480)
+      (surface/mount! host-a)
+      (cmd/render! scene-cmds)))
   ;; 画布 B：面板（同一套命令语言，独立实例）
   (when-let [host-b (.getElementById js/document "demo-b")]
-    (let [b (bitmap 320 240)]
-      (surface/mount! b host-b)
-      (cmd/render! b panel-cmds)))
+    (doto (bitmap 320 240)
+      (surface/mount! host-b)
+      (cmd/render! panel-cmds)))
   ;; SVG：同一份 panel 命令喂给 SVG 实现 → 挂载实时显示 + 字符串产物
   (when-let [host (.getElementById js/document "demo-svg")]
-    (let [svg (svg 320 240)]
-      (surface/mount! svg host)
-      (cmd/render! svg panel-cmds)
-      (when-let [pre (.getElementById js/document "demo-svg-src")]
-        (set! (.-textContent pre) (svg-str svg))))))
+    (doto (svg 320 240)
+      (surface/mount! host)
+      (cmd/render! panel-cmds))
+    (when-let [pre (.getElementById js/document "demo-svg-src")]
+      (set! (.-textContent pre) (svg-str svg)))))
