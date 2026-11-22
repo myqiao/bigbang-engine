@@ -21,8 +21,9 @@
 
 (defn- on-tick
   [{:keys [x y dx dy] :as s}]
-  (let [dx (bounce x dx (:left frame) (:right frame) icon-size)
-        dy (bounce y dy (:top frame) (:bottom frame) icon-size)]
+  (let [{:keys [left right top bottom]} frame
+        dx (bounce x dx left right icon-size)
+        dy (bounce y dy top bottom icon-size)]
     (assoc s :x (+ x dx) :y (+ y dy) :dx dx :dy dy)))
 
 (defn- on-draw
