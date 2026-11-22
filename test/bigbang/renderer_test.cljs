@@ -1,7 +1,7 @@
-(ns bigbang.graphics.renderer-test
-  "渲染策略测试：Data/Immediate 实现 + :renderer 校验（node 直跑，记录器断言）。"
+(ns bigbang.renderer-test
+  "渲染策略（引擎子功能）测试：Data/Immediate 实现 + :renderer 校验（node 直跑，记录器断言）。"
   (:require [cljs.test :refer [deftest is testing]]
-            [bigbang.graphics.renderer :as r]
+            [bigbang.renderer :as r]
             [bigbang.graphics.surface :as surface]
             [bigbang.graphics.surface.recorder :refer [recorder calls]]
             [bigbang.graphics.command :as cmd]))

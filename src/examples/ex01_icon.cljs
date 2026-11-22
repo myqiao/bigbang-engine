@@ -3,7 +3,7 @@
    32×32 的图标在居中的边框区域内每 tick 走 1px，碰边反弹。
    状态 = 纯 CLJS map；绘制策略：命令式（immediate-renderer 注入）。"
   (:require [bigbang.core :as bb]
-            [bigbang.graphics.renderer :as r]
+            [bigbang.renderer :as r]
             [bigbang.graphics.surface :as surface]))
 
 (def frame       ; 640×480 画布里居中的 592×432 边框区域
@@ -36,6 +36,7 @@
 
 (def example
   {:init      (fn [_rng] {:x 304 :y 224 :dx 1 :dy 1})  ; 从画布中心 (320,240) 出发
+   :mount     "app"         ; 挂载点 <div id="app">（缺省为 bigbang-app）
    :surface   [640 480]
    :tick-rate 20
    :on-tick   on-tick
@@ -43,4 +44,4 @@
 
 ;; 独立页面入口：public/ex01.html 的 <div id="app">（shadow-cljs :init-fn 调用）
 (defn main []
-  (bb/start! example (js/document.getElementById "app")))
+  (bb/start! example))

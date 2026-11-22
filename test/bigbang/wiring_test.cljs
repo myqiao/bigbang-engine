@@ -2,11 +2,11 @@
   "引擎接线测试（新架构）：事件队列 + 画布/渲染策略注入 + 数据式绘制。
    假浏览器桩（假 DOM/假 rAF/假时钟）node 直跑——
    覆盖：init 双形态、事件队列顺序消化、tick 对账、stop-when、
-   stop 拆装、鼠标事件、fade 模式、渲染策略注入。"
+   stop 拆装、鼠标事件、fade 模式、渲染策略注入、:mount 挂载点接线。"
   (:require [cljs.test :refer [deftest is testing async]]
             [clojure.string :as str]
             [bigbang.core :as bb]
-            [bigbang.graphics.renderer :as g]))
+            [bigbang.renderer :as r]))
 
 ;; ---- 假浏览器桩 ----
 
@@ -21,6 +21,7 @@
         cnv-events  (atom {})         ; canvas 元素上注册的事件处理器
         ctx-calls   (atom [])         ; 假 ctx 收到的绘图指令 [:fillRect x y w h]
         appended    (atom [])         ; mount.appendChild 收到的元素
+        mount-ids   (atom [])         ; getElementById 被查询过的 id（:mount 接线验证）
         ctx         (let [rec (fn [name]
                                 (fn [& args]
                                   (swap! ctx-calls conj (into [name] args))))]
@@ -43,10 +44,10 @@
     (aset js/globalThis "performance" #js {:now (fn [] @fake-time)})
     (aset js/globalThis "requestAnimationFrame" (fn [cb] (swap! raf-q conj cb)))
     (aset js/globalThis "document" #js {:createElement (fn [_] canvas)
-                                        :getElementById (fn [_] mount)})
+                                        :getElementById (fn [id] (swap! mount-ids conj id) mount)})
     {:fake-time fake-time :raf-q raf-q :win-events win-events
      :win-removed win-removed :cnv-events cnv-events
-     :ctx-calls ctx-calls :appended appended :mount mount}))
+     :ctx-calls ctx-calls :appended appended :mount-ids mount-ids}))
 
 (defn- drive-frame!
   "触发一帧：时钟前进 ms，执行排队的 rAF 回调。"
@@ -65,7 +66,7 @@
                :surface   [32 32]
                :tick-rate 20
                :on-tick   (fn [s] (update s :n inc))
-               :renderer  (g/data-renderer
+               :renderer  (r/data-renderer
                             (fn [s _a]
                               (swap! drawn conj s)
                               [[:rect (:n s) 0 1 1 {:fill "#f60"}]]))}}))
@@ -81,7 +82,7 @@
   (async done
     (let [fb (fresh-fake-browser!)
           {:keys [example drawn]} (counter-example)]
-      (-> (bb/start! example (:mount fb))
+      (-> (bb/start! example)
           (.then (fn [stop-fn]
                    (testing "画布已挂载到 mount（:surface [w h] 引擎代建）"
                      (is (= 1 (count @(:appended fb)))))
@@ -101,9 +102,8 @@
         (-> (bb/start! {:init      {:n 42}
                         :tick-rate 20
                         :on-tick   (fn [s] (update s :n inc))
-                        :renderer  (g/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
-                        :surface   [32 32]}
-                       (:mount fb))
+                        :renderer  (r/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
+                        :surface   [32 32]})
             (.then (fn [stop-fn]
                      (is (= [{:n 42}] @drawn))
                      (stop-fn)
@@ -114,7 +114,7 @@
   (async done
     (let [fb (fresh-fake-browser!)
           {:keys [example drawn]} (counter-example)]
-      (-> (bb/start! example (:mount fb))
+      (-> (bb/start! example)
           (.then (fn [stop-fn]
                    ;; 60 帧 × 16ms（60fps）= 960ms → 960/20 = 48 步
                    (dotimes [_ 60]
@@ -131,9 +131,9 @@
           example {:init      (fn [_] {:count 0})
                    :tick-rate 20
                    :on-key    (fn [s _k] (update s :count inc))
-                   :renderer  (g/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
+                   :renderer  (r/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
                    :surface   [32 32]}]
-      (-> (bb/start! example (:mount fb))
+      (-> (bb/start! example)
           (.then (fn [stop-fn]
                    (let [kd (get @(:win-events fb) "keydown")]
                      (testing "keydown 处理器已注册（window 上）"
@@ -155,9 +155,9 @@
           example {:init      (fn [_] {})
                    :tick-rate 20
                    :on-mouse  (fn [s pos] (assoc s :last pos))
-                   :renderer  (g/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
+                   :renderer  (r/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
                    :surface   [32 32]}]
-      (-> (bb/start! example (:mount fb))
+      (-> (bb/start! example)
           (.then (fn [stop-fn]
                    (let [md (get @(:cnv-events fb) "mousedown")]
                      (testing "鼠标处理器已注册在画布元素上"
@@ -175,7 +175,7 @@
     (let [fb (fresh-fake-browser!)
           {:keys [example drawn]} (counter-example)
           example (assoc example :stop-when (fn [s] (>= (:n s) 3)))]
-      (-> (bb/start! example (:mount fb))
+      (-> (bb/start! example)
           (.then (fn [_stop]
                    (dotimes [_ 20]
                      (drive-frame! fb 16))
@@ -190,7 +190,7 @@
   (async done
     (let [fb (fresh-fake-browser!)
           {:keys [example drawn]} (counter-example)]
-      (-> (bb/start! example (:mount fb))
+      (-> (bb/start! example)
           (.then (fn [stop-fn]
                    (stop-fn)
                    (testing "stop 后驱动帧：循环已死，不再绘制、不再排帧"
@@ -205,13 +205,41 @@
     (let [fb (fresh-fake-browser!)]
       (-> (bb/start! {:init      (fn [_] {})
                       :tick-rate 20
-                      :renderer  (g/data-renderer (fn [_s _a] [[:rect]]))
-                      :clear-mode :fade}
-                     (:mount fb))
+                      :renderer  (r/data-renderer (fn [_s _a] [[:rect]]))
+                      :clear-mode :fade})
           (.then (fn [stop-fn]
                    (testing "fade 模式：不用 clearRect，用半透明 fillRect 覆盖"
                      (is (some #(= "fillRect" (first %)) @(:ctx-calls fb)))
                      (is (not-any? #(= "clearRect" (first %)) @(:ctx-calls fb))))
+                   (stop-fn)
+                   (done)))
+          (.catch (safe-done done))))))
+
+(deftest mount-defaults-to-bigbang-app
+  (async done
+    (let [fb (fresh-fake-browser!)
+          {:keys [example]} (counter-example)]
+      (-> (bb/start! example)
+          (.then (fn [stop-fn]
+                   (testing "未配置 :mount → 引擎按默认 id 查找挂载点"
+                     (is (= ["bigbang-app"] @(:mount-ids fb))))
+                   (testing "画布挂到查到的宿主元素下"
+                     (is (= 1 (count @(:appended fb)))))
+                   (stop-fn)
+                   (done)))
+          (.catch (safe-done done))))))
+
+(deftest mount-id-configurable-via-contract
+  (async done
+    (let [fb (fresh-fake-browser!)]
+      (-> (bb/start! {:init      (fn [_] {})
+                      :mount     "ex01"
+                      :surface   [32 32]
+                      :tick-rate 20
+                      :renderer  (r/data-renderer (fn [_s _a] [[:rect]]))})
+          (.then (fn [stop-fn]
+                   (testing "契约 :mount 指定 id → 引擎按它查找挂载点"
+                     (is (= ["ex01"] @(:mount-ids fb))))
                    (stop-fn)
                    (done)))
           (.catch (safe-done done))))))

@@ -22,7 +22,8 @@
 │    :renderer   注入渲染策略（产图形值/直接画）      │  ← 图形值 = 命令树（纯数据）
 ├──────────────────────────────────────────────────┤
 │  bigbang/      引擎（唯一"框架"部分，可独立发布）    │
-│    core.cljs     事件队列 + accumulator 调度 + render!
+│    core.cljs     事件队列 + accumulator 调度 + 画布/挂载归一化
+│    renderer.cljs 渲染策略（引擎子功能）：每帧 paint 入口
 │    input.cljs    DOM 事件 → 数据事件入队
 │    graphics/     独立绘图库（命令语言 + ISurface 三实现）
 │    math.cljs     轨迹/碰撞/向量（轨迹篇再加）        │
@@ -54,6 +55,7 @@
 ```clojure
 ;; 例题的全部（一个 map）：
 {:init      "red"                              ; 双形态：纯数据 或 fn[rng]→state
+ :mount     "app"                              ; 挂载元素 id（默认 "bigbang-app"，仅 [w h] 代建时用）
  :surface   [640 480]                          ; 双形态：[w h]（引擎代建+挂载）
                                                ; 或 ISurface 对象（页面创建并挂载）
  :tick-rate 20                               ; 固定步长 ms（默认 20）
@@ -66,17 +68,24 @@
  :assets    {:hero "assets/hero.bmp"}}       ; 可选：素材预加载
 ```
 
+启动 `(bb/start! example)` —— 只收契约一个参数；返回 stop-fn。
+
 关键决策：
 
 - **`:init` 双形态**：纯数据（常量初始状态）或 `fn[rng]→state`（随机/计算初值）。
   引擎归一化一行：`(if (fn? init) (init rng) init)`。HTDP 的 big-bang 本来就传值；
   函数形态保留 rng 注入能力（例 7 固定种子复现）。
-- **`:surface` 双形态**：`[w h]`（引擎代建 Surface 并挂载到 mount，快速上手）
-  或 ISurface 对象（页面用绘图库创建/挂载——多画布、双视图的进阶用法）。
-  判定一行：`(satisfies? ISurface v)`。
+- **`:surface` 双形态**：`[w h]`（引擎代建 Surface 并挂到 `:mount` 元素下，快速上手）
+  或 ISurface 对象（页面用绘图库创建/挂载——多画布、双视图的进阶用法，
+  此时引擎完全不碰挂载点）。判定一行：`(satisfies? ISurface v)`。
+- **`:mount` 挂载点入契约**：页面接线属于例题配置而非调用姿势——
+  `start!` 收契约单参数，挂载元素 id 缺省 `bigbang-app`，按 id 查找，
+  找不到响亮失败（见 ADR #18）。
 - **绘制策略注入（Renderer 接口，策略模式）**：`:renderer` 直注（数据式
   data-renderer / 命令式 immediate-renderer，二选一，不混用）；
-  cmd/render! 不暴露给例题（引擎内部调用）。详见 §5.7 与 ADR #8/#14/#15/#16。
+  cmd/render! 不暴露给例题（引擎内部调用）。Renderer 位于引擎层
+  `bigbang.renderer`（引擎子功能，不属 graphics 子树，见 ADR #17）。
+  详见 §5.7 与 ADR #8/#14/#15/#16。
 - **游戏阶段状态归例题管**：`:phase :menu/:playing/:over` 之类都在 state map 里，
   引擎只管时间与事件。
 - **`:clear-mode :fade`**：残影/轨迹类例题不清屏，半透明覆盖实现拖尾。
@@ -281,7 +290,10 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
 
 ### 5.7 渲染策略（Renderer，策略注入，已实施）
 
-"怎么画"也是可注入的策略（策略模式，与画布注入同一思想）：
+"怎么画"也是可注入的策略（策略模式，与画布注入同一思想）。
+Renderer 位于**引擎层** `bigbang.renderer`——"什么时候画、画多少"是引擎的
+调度职责，策略驱动属引擎子功能；graphics 子树只提供"怎么落"的手段
+（命令数据 + 解释器 + Surface），对引擎零依赖：
 
 ```
 引擎每帧 ──paint(world, assets, surface)──→ Renderer 接口
@@ -298,7 +310,7 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
   数据式保留可断言/可换后端能力——两者并存
 - 例 1 注入 ImmediateRenderer：bg 绘制函数 + 命令式动态图标
 
-### 5.7 纯度演进（副作用出口的收缩史）
+### 5.8 纯度演进（副作用出口的收缩史）
 
 | 阶段 | :to-draw 签名 | 纯度 | 副作用在哪 |
 |---|---|---|---|
@@ -345,7 +357,7 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
 | `bigbang/graphics/surface/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
 | `bigbang/graphics/surface/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
 | `bigbang/graphics/command.cljs` | 命令语言：构造器（词汇表）+ `render!` 解释器（递归走树；换后端 = 加画布实现） | ——（自建，超书） |
-| `bigbang/graphics/renderer.cljs` | 渲染策略：Renderer 接口 + Data/Immediate 两实现 + 糖归一化（二选一，不混用） | ——（自建，超书） |
+| `bigbang/renderer.cljs` | 渲染策略（引擎子功能）：Renderer 接口 + Data/Immediate 两实现（二选一，不混用） | ——（自建，超书） |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
 特效对照：
@@ -377,11 +389,11 @@ E:\coding\bigbang_engine\
 │  └─ assets/               # 素材（书里的 BMP 直接可用）
 ├─ src/
 │  ├─ bigbang/              # ← 引擎（库本体，与例题零耦合）
-│  │  ├─ core.cljs          #    事件队列 + accumulator 调度 + render!
+│  │  ├─ core.cljs          #    事件队列 + accumulator 调度 + 画布/挂载归一化
+│  │  ├─ renderer.cljs      #    渲染策略（引擎子功能）：Data/Immediate 两实现（二选一，不混用）
 │  │  ├─ input.cljs         #    DOM 事件 → 数据事件入队
 │  │  ├─ graphics/          #    独立绘图库（与引擎零依赖）
 │  │  │  ├─ command.cljs    #      命令语言：构造器词汇表 + render! 解释器
-│  │  │  ├─ renderer.cljs  #      渲染策略：Data/Immediate 两实现 + 糖归一化（二选一，不混用）
 │  │  │  └─ surface/        #      ISurface 接口 + bitmap/svg/recorder 三实现
 │  │  └─ math.cljs          #    （轨迹篇再加）
 │  └─ examples/
@@ -418,7 +430,7 @@ shadow-cljs.edn 加一行 module。
 
 **发布为库**：`bigbang/*` 对 `examples/*` 零 require（发布边界已隔离）。
 发布渠道：CLJS 源码包（Clojars/Git 依赖，消费者 `(:require [bigbang.core :as bb])`
-→ `(bb/start! ex mount)`）；可选 npm 包（`:target :npm-module` 出 JS 版）。
+→ `(bb/start! ex)`）；可选 npm 包（`:target :npm-module` 出 JS 版）。
 
 ---
 
@@ -490,6 +502,8 @@ shadow-cljs.edn 加一行 module。
 | 14 | 渲染策略注入（Renderer 接口 + Data/Immediate 两实现 + 糖归一化） | 引擎零绘制知识；第三种渲染风格 = 加实现；混用已否决（ADR #15） | ✅ 已实施 |
 | 15 | 例题绘制风格二选一，不混用；cmd/render! 不暴露给业务端（引擎 DataRenderer 内部调用；独立使用绘图库的页面/工具除外） | 业务端混用两种笔迹 = 惊讶与不可测；引擎契约保持单一 | ✅ 已定稿 |
 | 16 | 移除 :to-draw/:draw! 糖键，契约统一为 :renderer 直注 | 不混用定稿后糖键失去存在意义；依赖注入统一（init/surface/renderer 三件套） | ✅ 已实施 |
+| 17 | Renderer 从 graphics 子树上移到引擎层（bigbang.renderer） | 策略驱动是引擎职责（何时画/画多少由引擎调度）；graphics 回归"纯落笔手段"，子树对引擎零依赖 | ✅ 已实施 |
+| 18 | 挂载点入契约 :mount（元素 id，默认 "bigbang-app"），start! 只收契约一个参数 | 页面接线属于例题配置而非调用姿势——与 :init/:surface/:renderer 同为注入项，契约自足；ISurface 注入时不查挂载点 | ✅ 已实施 |
 
 ---
 

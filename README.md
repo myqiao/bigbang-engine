@@ -75,7 +75,8 @@ bigbang_engine/
 │     └─ manifest.edn          # shadow-cljs 产物清单（模块依赖关系）
 ├─ src/
 │  ├─ bigbang/                 # ← 引擎（库本体，对 examples 零引用）
-│  │  ├─ core.cljs             #    事件队列消化 + accumulator 循环 + render! + 素材 preload
+│  │  ├─ core.cljs             #    事件队列消化 + accumulator 循环 + 画布/挂载归一化 + 素材 preload
+│  │  ├─ renderer.cljs         #    渲染策略（引擎子功能）：Renderer 接口 + Data/Immediate 两实现
 │  │  ├─ input.cljs            #    DOM 事件 → 数据事件入队（[:key k] / [:mouse pos]）
 │  │  ├─ graphics/             #    独立绘图库（与引擎零依赖，可独立使用）
 │  │  │  ├─ command.cljs       #      命令语言：构造器（词汇表）+ render! 解释器
@@ -90,6 +91,7 @@ bigbang_engine/
    ├─ bigbang/
    │  ├─ core_test.cljs        #    循环数学纯函数测试（accumulate/cap-dt）
    │  ├─ wiring_test.cljs      #    fake-browser 接线测试（假 DOM/假 rAF/假时钟）
+   │  ├─ renderer_test.cljs    #    渲染策略测试（Data/Immediate + :renderer 校验）
    │  └─ graphics/
    │     ├─ command_test.cljs  #    绘图库测试（解释器 + SVG 断言，node 直跑）
    │     └─ surface_test.cljs  #    画布实现测试（svg/recorder 生命周期与语义）
@@ -119,6 +121,7 @@ bigbang_engine/
 ```clojure
 (def example
   {:init      "red"                              ; 双形态：纯数据 或 fn[rng]→state
+   :mount     "app"                              ; 挂载元素 id（默认 "bigbang-app"，[w h] 代建时用）
    :surface   [640 480]                          ; 双形态：[w h]（引擎代建）或 ISurface 对象
    :tick-rate 20                               ; 逻辑步长 ms（对应书里 TTimer.Interval=20）
    :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
@@ -129,8 +132,8 @@ bigbang_engine/
    :clear-mode :solid                          ; :fade 为残影类例题（半透明覆盖）
    :assets    {:hero "assets/hero.bmp"}})      ; 可选：素材 preload 后注入绘制第 2 参数
 
-;; 启动：返回 stop-fn
-(bigbang.core/start! example mount-el)
+;; 启动：契约一个参数，返回 stop-fn
+(bigbang.core/start! example)
 ```
 
 关键纪律：
@@ -256,7 +259,7 @@ npx shadow-cljs release app
 
 - **CLJS 渠道**（主）：发布 `src/bigbang/` 源码包到 Clojars（或 Git 依赖），
   消费者 `(:require [bigbang.core :as bb] [bigbang.graphics.command :as cmd])`
-  → `(bb/start! ex mount)`，例题 `:renderer` 注入渲染策略
+  → `(bb/start! ex)`，例题 `:renderer` 注入渲染策略
 - **JS 渠道**（可选）：shadow-cljs `:target :npm-module` 出 npm 包
 
 ---
@@ -270,7 +273,7 @@ npx shadow-cljs release app
 ```clojure
 (ns examples.exNN-xxx
   (:require [bigbang.core :as bb]
-            [bigbang.graphics.renderer :as r]
+            [bigbang.renderer :as r]
             [bigbang.graphics.surface :as surface]))
 
 (defn- on-tick [s] ...)          ; 纯函数，可 node 直测
@@ -280,13 +283,14 @@ npx shadow-cljs release app
 
 (def example
   {:init    (fn [_rng] {:x 320 :y 240})
-   :surface [640 480]            ; 引擎代建主画布并挂载
+   :mount   "exNN"               ; 挂载元素 id（缺省 bigbang-app）
+   :surface [640 480]            ; 引擎代建主画布并挂到 :mount 元素下
    :tick-rate 20
    :on-tick  on-tick
    :renderer (r/immediate-renderer draw!)})
 
-(defn main []                    ; 独立页面入口
-  (bb/start! example (js/document.getElementById "app")))
+(defn main []                    ; 独立页面入口（契约一个参数）
+  (bb/start! example))
 ```
 
 **2. `public/exNN.html`** —— 拷 `ex01.html` 模板，改标题与 chunk 名：

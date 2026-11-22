@@ -1,22 +1,22 @@
 (ns bigbang.core
-  "big-bang 内核（新架构）：事件队列 + 画布注入 + 数据式绘制。
+  "big-bang 内核（新架构）：事件队列 + 画布注入 + 渲染策略注入。
    - 事件队列：键盘/鼠标事件入队（唯一可变桥），每帧开头统一消化——
      顺序确定，可回放；state 纯参数流，无状态指针；
    - 画布注入：主画布由页面用绘图库创建挂载（:surface 注入 ISurface），
-     或给 [w h] 由引擎代建+挂载；引擎不管理画布生命周期；
-   - to-draw 纯函数：state/assets → 图形值（命令数据）；
-     引擎调 render! 落到画布——全项目唯一副作用出口；
+     或给 [w h] 由引擎代建+挂载到 :mount（默认 bigbang-app）；
+   - 渲染策略注入：Renderer 接口（引擎子功能，见 bigbang.renderer）——
+     引擎每帧一次 paint，全项目唯一副作用出口；
    - accumulate 固定步长（纯函数）+ dt 上限（死亡螺旋保护）。
    契约与设计详见 ARCHITECTURE.md。"
-  (:require [bigbang.graphics.renderer :as renderer]
+  (:require [bigbang.renderer :as renderer]
             [bigbang.graphics.surface :as surface]
             [bigbang.graphics.surface.bitmap :refer [bitmap]]
-            [bigbang.graphics.command :as cmd]
             [bigbang.input :as input]))
 
 (def dt-cap 100)            ; 积压上限（ms），超过直接丢弃
 (def default-tick-rate 20)  ; 对应书里 TTimer.Interval=20
 (def fade-alpha 0.2)        ; :clear-mode :fade 的覆盖强度
+(def default-mount "bigbang-app")  ; :mount 缺省挂载点 id
 
 (defn now []
   (js/performance.now))
@@ -78,14 +78,23 @@
   [init rng]
   (if (fn? init) (init rng) init))
 
+(defn- coerce-mount
+  ":mount 元素 id → 宿主 DOM 元素（仅 :surface 为 [w h] 引擎代建时使用）。
+   页面上找不到就响亮失败。"
+  [id]
+  (or (.getElementById js/document id)
+      (throw (ex-info (str "挂载点不存在：<div id=\"" id "\"> —— 请在页面提供该元素，或在契约中用 :mount 指定")
+                      {:id id}))))
+
 (defn- coerce-surface
   ":surface 双形态：ISurface 对象（页面创建并挂载，引擎不碰挂载）
-   或 [w h]（引擎代建 Surface 并挂载到 mount）。"
-  [s mount]
+   或 [w h]（引擎代建 Surface 并挂载到 :mount 元素，惰性查找——
+   注入 ISurface 时完全不碰挂载点）。"
+  [s mount-id]
   (if (satisfies? surface/ISurface s)
     s
     (let [c (bitmap (first s) (second s))]
-      (surface/mount! c mount)
+      (surface/mount! c (coerce-mount mount-id))
       c)))
 
 (defn- drain!
@@ -98,26 +107,26 @@
 ;; ---- 启动 ----
 
 (defn start!
-  "启动一个世界。ex 契约：
+  "启动一个世界。ex 契约（唯一参数）：
      {:init      初始状态（纯数据）或 fn[rng]→state
+      :mount     挂载元素 id（默认 \"bigbang-app\"；仅 :surface 为 [w h] 时使用）
       :surface   [w h]（引擎代建+挂载）或 ISurface 对象（页面创建并挂载）
       :tick-rate 固定步长 ms（默认 20）
       :on-tick   fn[state]→state'             时间推进（纯函数）
       :on-key    fn[state key]→state'         事件经队列，每帧头消化
       :on-mouse  fn[state pos]→state'         pos = {:x :y :kind}
-      :renderer  Renderer 对象（绘制策略注入）——用 graphics.renderer 的工厂构造
+      :renderer  Renderer 对象（绘制策略注入）——用 bigbang.renderer 的工厂构造
       :stop-when fn[state]→bool
       :clear-mode :solid | :fade              fade 为残影
       :assets    {:k \"路径\"}                 素材预加载}
-   mount 为宿主元素（:surface 为 [w h] 时，引擎把画布挂到它下面；
-   注入 ISurface 时由页面自管挂载，mount 不使用）。
+   注入 ISurface 时页面自管挂载，:mount 不使用。
    返回 stop-fn（停止循环、拆除监听）。"
-  [ex
-   mount]
+  [ex]
   (let [{:keys [init on-tick on-key on-mouse stop-when
-                tick-rate surface assets clear-mode]
+                tick-rate surface assets clear-mode mount]
          :or  {tick-rate default-tick-rate
-               clear-mode :solid}} ex
+               clear-mode :solid
+               mount    default-mount}} ex
         renderer (renderer/coerce-renderer ex)
         tick-ms  (or tick-rate default-tick-rate)
         main     (coerce-surface surface mount)]
