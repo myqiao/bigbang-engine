@@ -213,7 +213,7 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 ```clojure
 :on-draw (fn [s assets]
   (img/place (img/image (:hero assets)) (:x s) (:y s)   ; 名词：精灵贴 (x,y)
-             (img/empty-scene 640 480)))                ; 舞台起底
+             (img/empty-scene 640 480)))                ; 舞台（默认底色 = 默认背景色）
 ```
 
 - **组合函数不画任何东西**——只产数据。整帧画面 = 一份可打印、
@@ -387,9 +387,10 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 
 - **Image = 命令树片段**（透明数据，可打印/可断言）——不是 2htdp 的不透明值；
   组合 = 平移包装拼接，**解释器零改动**（`[:translate]` 的递归已覆盖）
-- **舞台 = `img/empty-scene w h`**（2htdp 同名同角色）：组合从这里起底，
-  place 的坐标都以整帧为参照；舞台本身不画任何东西——清屏/底色归
-  `:clear-mode` 与画布 CSS，尺寸是作者的构图锚点
+- **舞台 = `img/empty-scene w h opts`**（2htdp 同名同角色）：组合从这里起底，
+  place 的坐标都以整帧为参照；**必画底板矩形**，默认底色 = backdrop
+  （默认背景色，与页面画布 CSS 约定一致），opts {:fill …} 可覆盖；
+  `:fade` 残影例题不适用（不透明底板会盖掉拖尾）
 - **锚定约定**：外接框左上角（对齐 canvas/Delphi 坐标习惯；2htdp 用中心——
   有意偏离，ADR #22）
 - **图与位置分离**：`icon` 是命名一次的静态图值，`x/y` 是 place 的动态参数——

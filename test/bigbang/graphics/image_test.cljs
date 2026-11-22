@@ -9,21 +9,25 @@
     (is (= [[:circle 10 10 10 {:fill "#fff"}]] (img/circle 10 {:fill "#fff"})))))
 
 (deftest empty-scene-is-the-stage
-  (testing "舞台：底板不画任何东西（清屏/底色归 clear-mode 与画布 CSS），尺寸是构图锚点"
-    (is (= [] (img/empty-scene 640 480)))))
+  (testing "舞台：必画底板矩形，默认底色 = 默认背景色（backdrop）"
+    (is (= [[:rect 0 0 640 480 {:fill "#000"}]] (img/empty-scene 640 480))))
+  (testing "opts {:fill …} 可覆盖底色"
+    (is (= [[:rect 0 0 640 480 {:fill "#1a1a2e"}]]
+           (img/empty-scene 640 480 {:fill "#1a1a2e"})))))
 
 (deftest place-stacks-over-the-stage
   (testing "place：图层叠在舞台/宿主之上（under 先画、img 后画盖住）"
     (let [icon  (img/rect 32 32 {:fill "#f60"})
           panel (img/rect 592 432 {:fill "#101018"})]
-      (is (= [[:translate 24 24 [[:rect 0 0 592 432 {:fill "#101018"}]]]
+      (is (= [[:rect 0 0 640 480 {:fill "#000"}]
+              [:translate 24 24 [[:rect 0 0 592 432 {:fill "#101018"}]]]
               [:translate 100 200 [[:rect 0 0 32 32 {:fill "#f60"}]]]]
              (img/place icon 100 200
-                        (img/place panel 24 24 (img/empty-scene 640 480))))))))
+                        (img/place panel 24 24 (img/empty-scene 640 480 {:fill "#000"}))))))))
 
 (deftest fragments-mix-with-verbs
   (testing "同语言可混排：名词片段与动词直写用 into 拼接（ADR #9）"
-    (is (= [[:rect 0 0 640 480 {:fill "#000"}]
-            [:translate 5 6 [[:rect 0 0 1 1 {}]]]]
-           (into [[:rect 0 0 640 480 {:fill "#000"}]]
-                 (img/place (img/rect 1 1 {}) 5 6 (img/empty-scene 640 480)))))))
+    (is (= [[:rect 0 0 640 480 {:fill "#000"}]             ; 舞台底板（名词片段首条）
+            [:text "direct verb" 10 10 {:fill "#fff"}]]    ; 动词直写穿插
+           (into (img/empty-scene 640 480)
+                 [[:text "direct verb" 10 10 {:fill "#fff"}]])))))

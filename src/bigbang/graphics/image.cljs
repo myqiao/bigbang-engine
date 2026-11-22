@@ -34,18 +34,24 @@
 
 ;; ---- 舞台（组合的起点，2htdp empty-scene 同名同角色）----
 
+(def backdrop
+  "默认底色 = 默认背景色（与例题页画布 CSS 约定一致）。"
+  "#000")
+
 (defn empty-scene
-  "舞台：w×h 的底板——图层往它上面放，place 的坐标都以整帧为参照。
-   它本身不画任何东西（清屏/底色归 :clear-mode 与画布 CSS），
-   尺寸是作者的构图锚点（不进 IR，故绑定为 _w/_h）。"
-  [_w _h]
-  [])
+  "舞台：w×h 的底板矩形——必画，默认底色 = backdrop（默认背景色），
+   opts {:fill …} 可覆盖。图层往它上面放，place 的坐标都以整帧为参照。
+   注意：底板每帧不透明重画——:fade 残影例题不适用（拖尾会被盖掉）。"
+  ([w h] (empty-scene w h nil))
+  ([w h opts]
+   (let [{:keys [fill] :or {fill backdrop}} opts]
+     [[:rect 0 0 w h {:fill fill}]])))
 
 ;; ---- 组合（关系写进函数名，产物仍是 IR 片段）----
 
 (defn place
   "把 img 放到 (x,y)（外接框左上角对齐），垫在 under 之上（后画盖前画）。
-   under 通常以 (img/empty-scene w h) 起底，也可以是另一个组合产物。"
+   under 通常以 (img/empty-scene w h opts) 起底（可带底色），也可以是另一个组合产物。"
   [img x y under]
   (into (vec under)
         [[:translate x y img]]))
