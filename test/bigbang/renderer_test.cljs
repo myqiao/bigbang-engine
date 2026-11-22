@@ -13,9 +13,9 @@
       (is (= [[:rect 7 0 1 1 {:fill "#f60"}]] (calls c))))))
 
 (deftest immediate-renderer-passes-surface
-  (testing "命令式：on-draw 拿到 Surface 直接画"
+  (testing "命令式：on-draw 拿到 Surface 直接画（assets 尾随）"
     (let [c (recorder 10 10)
-          r (r/immediate-renderer (fn [world _a s] (surface/rect! s (:x world) 0 1 1 {})))]
+          r (r/immediate-renderer (fn [world c _a] (surface/rect! c (:x world) 0 1 1 {})))]
       (r/paint r {:x 9} {} c)
       (is (= [[:rect 9 0 1 1 {}]] (calls c))))))
 
@@ -25,7 +25,7 @@
           r (r/data-renderer (fn [w] [[:rect (:x w) 0 1 1 {:fill "#f60"}]]))]
       (r/paint r {:x 6} {} c)
       (is (= [[:rect 6 0 1 1 {:fill "#f60"}]] (calls c)))))
-  (testing "形参按需声明：命令式省略 assets 形参（fn[state surface]，引擎按个数分派）"
+  (testing "形参按需声明：命令式省略 assets 尾参（fn[state surface]）"
     (let [c (recorder 10 10)
           r (r/immediate-renderer (fn [w s] (surface/rect! s (:x w) 0 1 1 {})))]
       (r/paint r {:x 8} {:hero :whatever} c)
@@ -39,10 +39,10 @@
       (is (= [[:rect 3 0 1 1 {:fill "#f60"}]] (calls c))))))
 
 (deftest coerce-immediate-keyword-uses-on-draw
-  (testing ":renderer :immediate → 命令式（逃生口须显式声明），消费 3 参 :on-draw"
+  (testing ":renderer :immediate → 命令式（逃生口须显式声明），assets 尾随"
     (let [c (recorder 10 10)]
       (r/paint (r/coerce-renderer {:renderer :immediate
-                                   :on-draw  (fn [w _a s] (surface/rect! s (:x w) 0 1 1 {}))})
+                                   :on-draw  (fn [w c _a] (surface/rect! c (:x w) 0 1 1 {}))})
                {:x 4} {} c)
       (is (= [[:rect 4 0 1 1 {}]] (calls c))))))
 

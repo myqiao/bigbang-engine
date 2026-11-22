@@ -116,8 +116,8 @@
       :on-key    fn[state key]→state'         事件经队列，每帧头消化
       :on-mouse  fn[state pos]→state'         pos = {:x :y :kind}
       :on-draw   绘图 handler（数据式默认）：fn[state]→命令树（纯函数）
-                 用素材才写第二形参 fn[state assets]；命令式（:renderer :immediate）
-                 为 fn[state surface] 或 fn[state assets surface]——形参按需声明
+                 形参按需声明，assets 永远尾随：数据式 fn[state assets]；
+                 命令式（:renderer :immediate）fn[state surface] / fn[state surface assets]
       :renderer  绘制风格 :immediate（缺省 :data），或 Renderer 实例直注
       :stop-when fn[state]→bool
       :clear-mode :solid | :fade              fade 为残影

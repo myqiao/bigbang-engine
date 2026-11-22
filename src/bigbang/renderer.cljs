@@ -7,9 +7,9 @@
    - DataRenderer      数据式（默认）：on-draw 纯函数产图形值 → render! 解释器
    - ImmediateRenderer 命令式（逃生口，须 :renderer :immediate 显式声明）：
                        on-draw 拿 Surface 直接画
-   on-draw 形参按需声明——assets 用不上就省略（数据式 fn[state]；命令式
-   fn[state surface]，引擎按形参个数分派，Racket big-bang 同款）；
-   声明 :assets 后才写 assets 形参。
+   on-draw 形参按需声明：必需参数在前，assets 永远尾随——数据式
+   fn[state] / fn[state assets]，命令式 fn[state surface] / fn[state surface assets]；
+   引擎恒传满尾参（assets 未声明 :assets 时为 {}），省略即尾参省略，零分派机制。
    例题契约：绘图函数 handler 化（:on-draw，与 :on-tick 同款待遇）；
    :renderer 只是风格开关（缺省 :data，也可直注自有 Renderer 实例）——
    例题代码不接触 render!。默认路径 = 纯路径，与 raw-ctx 同构：不纯须声明。"
@@ -28,16 +28,12 @@
     (cmd/render! surface (on-draw world assets))))
 
 ;; ---- 命令式：把 Surface 交给例题直接画（显式声明的逃生口） ----
-;; surface 不尾随，中间的 assets 省略不是尾参省略——按声明的形参个数分派
-;; （2 形参 = fn[state surface]；3 形参 = fn[state assets surface]。Racket
-;; big-bang 同款机制：handler 签名跟素材声明走）
+;; 与数据式同规：assets 尾随，引擎恒传满尾参，省略即尾参省略（零分派机制）
 
 (deftype ImmediateRenderer [on-draw]
   Renderer
   (paint [_ world assets surface]
-    (if (= 2 (.-length on-draw))
-      (on-draw world surface)
-      (on-draw world assets surface))))
+    (on-draw world surface assets)))
 
 (defn data-renderer
   "数据式策略：on-draw 为 fn[world assets]→图形值（命令树）。"
@@ -45,14 +41,14 @@
   (DataRenderer. on-draw))
 
 (defn immediate-renderer
-  "命令式策略：on-draw 为 fn[world assets surface] 或 fn[world surface]（按形参个数分派）。"
+  "命令式策略：on-draw 为 fn[world surface] 或 fn[world surface assets]（assets 尾随）。"
   [on-draw]
   (ImmediateRenderer. on-draw))
 
 (defn coerce-renderer
   "例题契约 → Renderer：
    - :renderer 为 Renderer 实例 → 原样注入（power user 门，:on-draw 无关）
-   - :renderer :immediate      → ImmediateRenderer，用 :on-draw（fn[s assets surface]）
+   - :renderer :immediate      → ImmediateRenderer，用 :on-draw（fn[s surface] / fn[s surface assets]）
    - :renderer 不设或 :data    → DataRenderer（默认），用 :on-draw（fn[s assets]→命令树）
    缺 :on-draw / 未知关键字 → 响亮失败。"
   [{:keys [renderer on-draw]}]
@@ -60,10 +56,10 @@
     (satisfies? Renderer renderer) renderer
     (= :immediate renderer)
     (ImmediateRenderer.
-     (or on-draw (throw (ex-info "命令式渲染（:renderer :immediate）缺 :on-draw——需要 fn[state assets surface]：拿到画布直接画" {}))))
+     (or on-draw (throw (ex-info "命令式渲染（:renderer :immediate）缺 :on-draw——需要 fn[state surface]（用素材再补尾参 fn[state surface assets]）：拿到画布直接画" {}))))
     (or (nil? renderer) (= :data renderer))
     (DataRenderer.
-     (or on-draw (throw (ex-info "缺 :on-draw——数据式绘图函数为 fn[state assets]→命令树（图形值）；命令式则配 :renderer :immediate + fn[state assets surface]" {}))))
+     (or on-draw (throw (ex-info "缺 :on-draw——数据式绘图函数为 fn[state]→命令树（图形值）；命令式则配 :renderer :immediate + fn[state surface]" {}))))
     :else
     (throw (ex-info (str "未知渲染风格：" renderer "——可用 :data（默认）/ :immediate / Renderer 实例")
                     {:renderer renderer}))))
