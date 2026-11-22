@@ -32,6 +32,8 @@
       (is (= 304 (:x s)))
       (is (= 224 (:y s))))))
 
-(deftest renderer-is-immediate
-  (testing "例 1 注入命令式渲染策略（ImmediateRenderer）"
-    (is (some? (:renderer ex/example)))))
+(deftest draw-style-is-immediate-opt-in
+  (testing "例 1 命令式逃生口：:renderer :immediate 显式声明（缺省是数据式）"
+    (is (= :immediate (:renderer ex/example))))
+  (testing "绘图函数已 handler 化入契约"
+    (is (fn? (:on-draw ex/example)))))

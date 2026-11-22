@@ -2,10 +2,10 @@
   "引擎接线测试（新架构）：事件队列 + 画布/渲染策略注入 + 数据式绘制。
    假浏览器桩（假 DOM/假 rAF/假时钟）node 直跑——
    覆盖：init 双形态、事件队列顺序消化、tick 对账、stop-when、
-   stop 拆装、鼠标事件、fade 模式、渲染策略注入、:mount 挂载点接线。"
+   stop 拆装、鼠标事件、fade 模式、:on-draw handler + :renderer 风格开关（默认数据式）、:mount 挂载点接线。"
   (:require [cljs.test :refer [deftest is testing async]]
             [bigbang.core :as bb]
-            [bigbang.renderer :as r]))
+            [bigbang.graphics.surface :as surface]))
 
 ;; ---- 假浏览器桩 ----
 
@@ -57,7 +57,7 @@
     (cb @fake-time)))
 
 (defn- counter-example
-  "带绘制记录的测试例题：每 tick :n+1；渲染策略 = 数据式（to-draw 产命令）"
+  "带绘制记录的测试例题：每 tick :n+1；:renderer 不设 = 数据式默认路径"
   []
   (let [drawn (atom [])]
     {:drawn drawn
@@ -65,10 +65,9 @@
                :surface   [32 32]
                :tick-rate 20
                :on-tick   (fn [s] (update s :n inc))
-               :renderer  (r/data-renderer
-                            (fn [s _a]
-                              (swap! drawn conj s)
-                              [[:rect (:n s) 0 1 1 {:fill "#f60"}]]))}}))
+               :on-draw   (fn [s _a]
+                            (swap! drawn conj s)
+                            [[:rect (:n s) 0 1 1 {:fill "#f60"}]])}}))
 
 (defn- safe-done [done]
   (fn [e]
@@ -101,7 +100,7 @@
         (-> (bb/start! {:init      {:n 42}
                         :tick-rate 20
                         :on-tick   (fn [s] (update s :n inc))
-                        :renderer  (r/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
+                        :on-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])
                         :surface   [32 32]})
             (.then (fn [stop-fn]
                      (is (= [{:n 42}] @drawn))
@@ -130,7 +129,7 @@
           example {:init      (fn [_] {:count 0})
                    :tick-rate 20
                    :on-key    (fn [s _k] (update s :count inc))
-                   :renderer  (r/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
+                   :on-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])
                    :surface   [32 32]}]
       (-> (bb/start! example)
           (.then (fn [stop-fn]
@@ -154,7 +153,7 @@
           example {:init      (fn [_] {})
                    :tick-rate 20
                    :on-mouse  (fn [s pos] (assoc s :last pos))
-                   :renderer  (r/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
+                   :on-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])
                    :surface   [32 32]}]
       (-> (bb/start! example)
           (.then (fn [stop-fn]
@@ -204,7 +203,7 @@
     (let [fb (fresh-fake-browser!)]
       (-> (bb/start! {:init      (fn [_] {})
                       :tick-rate 20
-                      :renderer  (r/data-renderer (fn [_s _a] [[:rect]]))
+                      :on-draw   (fn [_s _a] [[:rect]])
                       :clear-mode :fade})
           (.then (fn [stop-fn]
                    (testing "fade 模式：不用 clearRect，用半透明 fillRect 覆盖"
@@ -235,10 +234,31 @@
                       :mount     "ex01"
                       :surface   [32 32]
                       :tick-rate 20
-                      :renderer  (r/data-renderer (fn [_s _a] [[:rect]]))})
+                      :on-draw   (fn [_s _a] [[:rect]])})
           (.then (fn [stop-fn]
                    (testing "契约 :mount 指定 id → 引擎按它查找挂载点"
                      (is (= ["ex01"] @(:mount-ids fb))))
                    (stop-fn)
                    (done)))
           (.catch (safe-done done))))))
+
+(deftest immediate-style-opt-in-via-renderer-keyword
+  (async done
+    (let [fb (fresh-fake-browser!)]
+      (-> (bb/start! {:init      (fn [_] {:x 5})
+                      :surface   [32 32]
+                      :tick-rate 20
+                      :on-draw   (fn [s _a c] (surface/rect! c (:x s) 0 1 1 {:fill "#f60"}))
+                      :renderer  :immediate})
+          (.then (fn [stop-fn]
+                   (testing "命令式逃生口：:renderer :immediate + 3 参 :on-draw 直接落 ctx"
+                     (is (some #(= ["fillRect" 5 0 1 1] %) @(:ctx-calls fb))))
+                   (stop-fn)
+                   (done)))
+          (.catch (safe-done done))))))
+
+(deftest missing-on-draw-fails-loud
+  (let [_fb (fresh-fake-browser!)]
+    (testing "缺 :on-draw → start! 同步响亮失败（归一化先于启动）"
+      (is (thrown-with-msg? js/Error #"on-draw"
+            (bb/start! {:init (fn [_] {}) :surface [32 32] :tick-rate 20}))))))

@@ -107,7 +107,7 @@ bigbang_engine/
 
 ```
 逻辑流：事件队列/时钟 ──→ on-tick(纯函数) ──→ state'（纯数据，结构性共享）
-绘制流：state ──→ to-draw(纯函数) ──→ 图形值（命令树） ──→ render! 解释器 ──→ Surface ──→ 像素
+绘制流：state ──→ on-draw(纯函数) ──→ 图形值（命令树） ──→ render! 解释器 ──→ Surface ──→ 像素
 ```
 
 三层：`examples/`（40 个例题，纯函数集合）→ `bigbang/`（唯一框架 + 独立绘图库）
@@ -126,7 +126,8 @@ bigbang_engine/
    :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
    :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
    :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
-   :renderer  (r/immediate-renderer draw-fn)   ; 绘制策略注入（命令式或数据式，二选一）
+   :on-draw   (fn [s a] [:rect ...])           ; 绘图 handler（默认数据式）：2 参产命令树
+   :renderer  :immediate                       ; 可选：命令式才设；也可注入 Renderer 实例
    :stop-when (fn [s] ...)                     ; 可选：返回 true 即停
    :clear-mode :solid                          ; :fade 为残影类例题（半透明覆盖）
    :assets    {:hero "assets/hero.bmp"}})      ; 可选：素材 preload 后注入绘制第 2 参数
@@ -139,7 +140,8 @@ bigbang_engine/
 关键纪律：
 
 - **状态永远是纯 CLJS 数据**（map/vector/number），不可变更新 + 结构性共享
-- **绘制策略注入**：`:renderer` 直注策略对象（命令式 immediate-renderer / 数据式 data-renderer，二选一）——引擎只调 Renderer 接口；
+- **绘图 handler + 风格开关**：`:on-draw` 默认数据式（2 参纯函数产命令树，node 可测）；
+  命令式是逃生口，须显式 `:renderer :immediate`（3 参拿画布直接画）；
   cmd/render! 不暴露给例题（引擎内部调用）
 - **事件即数据**：键盘/鼠标事件入队，每帧头按到达顺序消化——顺序确定，可回放
 - **固定步长循环**：逻辑每 `tick-rate` ms 固定走一步（纯函数 `accumulate`），
@@ -272,21 +274,19 @@ npx shadow-cljs release app
 
 ```clojure
 (ns examples.exNN-xxx
-  (:require [bigbang.core :as bb]
-            [bigbang.renderer :as r]
-            [bigbang.graphics.surface :as surface]))
+  (:require [bigbang.core :as bb]))
 
 (defn- on-tick [s] ...)          ; 纯函数，可 node 直测
 
-(defn- draw! [s _assets c]       ; 命令式：拿到 Surface 直接画
-  (surface/rect! c (:x s) (:y s) 32 32 {:fill "#f60"}))
+(defn- on-draw [s _a]            ; 数据式（默认）：纯函数产命令树，node 可测
+  [[:rect (:x s) (:y s) 32 32 {:fill "#f60"}]])
 
 (def example
   {:init    (fn [_rng] {:x 320 :y 240})
    :surface [640 480]            ; 引擎代建主画布，挂到默认 <div id="bigbang-app">
    :tick-rate 20
    :on-tick  on-tick
-   :renderer (r/immediate-renderer draw!)})
+   :on-draw  on-draw})           ; :renderer 不设 = 数据式；命令式：3 参 :on-draw + :renderer :immediate
 
 (defn main []                    ; 独立页面入口（契约一个参数）
   (bb/start! example))

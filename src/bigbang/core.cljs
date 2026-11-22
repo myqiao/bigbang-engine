@@ -115,7 +115,9 @@
       :on-tick   fn[state]→state'             时间推进（纯函数）
       :on-key    fn[state key]→state'         事件经队列，每帧头消化
       :on-mouse  fn[state pos]→state'         pos = {:x :y :kind}
-      :renderer  Renderer 对象（绘制策略注入）——用 bigbang.renderer 的工厂构造
+      :on-draw   fn[state assets]→命令树      数据式绘图（默认风格，纯函数）
+                 或 fn[state assets surface]  命令式：拿画布直接画（须 :renderer :immediate）
+      :renderer  绘制风格 :immediate（缺省 :data），或 Renderer 实例直注
       :stop-when fn[state]→bool
       :clear-mode :solid | :fade              fade 为残影
       :assets    {:k \"路径\"}                 素材预加载}
