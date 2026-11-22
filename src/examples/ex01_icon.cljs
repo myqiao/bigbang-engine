@@ -28,10 +28,10 @@
 (defn- on-draw
   "数据式绘图（默认风格）：背景/边框 + 动态图标，产命令树（纯函数）。
    未声明 :assets → 形参只写 state（引擎恒传 assets={}，用不上就省略）"
-  [s]
-  (let [{:keys [x y]} s]
-    [(cmd/rect 24 24 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2})
-     (cmd/rect x y icon-size icon-size {:fill "#f60"})]))
+  [{:keys [x y]}]
+  (let [bg   (cmd/rect 24 24 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2})
+        icon (cmd/rect x y icon-size icon-size {:fill "#f60"})]
+    [bg icon]))
 
 (def example
   {:init      {:x 304 :y 224 :dx 1 :dy 1}   ; 纯数据形态（初值是常量）；随机初值才用 fn[rng]（例 7）
