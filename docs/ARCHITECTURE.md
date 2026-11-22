@@ -74,9 +74,9 @@
 - **`:surface` 双形态**：`[w h]`（引擎代建 Surface 并挂载到 mount，快速上手）
   或 ISurface 对象（页面用绘图库创建/挂载——多画布、双视图的进阶用法）。
   判定一行：`(satisfies? ISurface v)`。
-- **绘制策略可注入（Renderer 接口，策略模式）**：`:draw!` 命令式（默认书写
-  风格，直接用 Surface 画）与 `:to-draw` 数据式（产图形值，可断言/可换后端）
-  **二者择一，不混用**；cmd/render! 不暴露给例题（引擎内部调用）。详见 §5.7 与 ADR #8/#14/#15。
+- **绘制策略注入（Renderer 接口，策略模式）**：`:renderer` 直注（数据式
+  data-renderer / 命令式 immediate-renderer，二选一，不混用）；
+  cmd/render! 不暴露给例题（引擎内部调用）。详见 §5.7 与 ADR #8/#14/#15/#16。
 - **游戏阶段状态归例题管**：`:phase :menu/:playing/:over` 之类都在 state map 里，
   引擎只管时间与事件。
 - **`:clear-mode :fade`**：残影/轨迹类例题不清屏，半透明覆盖实现拖尾。
