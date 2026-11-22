@@ -7,6 +7,9 @@ public/js/
 # clj-kondo：缓存不入库（分析整个 classpath，动辄上万文件）；config.edn 保留
 .clj-kondo/.cache/
 
+# 原书材料（PDF + 配套源码）：只留本地，不入库（/assets/ 锚定根目录，不影响 public/assets/）
+/assets/
+
 # 系统垃圾
 Thumbs.db
 .DS_Store
