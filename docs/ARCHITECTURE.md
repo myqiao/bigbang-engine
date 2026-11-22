@@ -315,10 +315,16 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
 ## 6. 独立绘图库（bigbang.graphics.*，已落地并接入引擎）
 
 ```
-L3 图形值（命令树，纯数据）—— 组合子层（2htdp/image 风格）按需建
-L2 render! 解释器：递归摊平，翻译为画布命令（唯一副作用出口）
-L1 ISurface 画布接口 + 三实现：bitmap（每帧渲染）/ svg（导出）/ recorder（测试）
-L0 平台 ctx
+例题   :draw! 命令式（默认）      :to-draw 数据式（可选）
+          │直接用 Surface 画           │产出图形值（命令树）
+          ▼                            ▼
+  Renderer 策略（注入）：ImmediateRenderer      DataRenderer
+                          CompositeRenderer = 数据先、命令后
+          └──────────────┬───────────────┘
+                         ▼  绘制调用
+  ISurface 画布接口 + 三实现：bitmap（每帧渲染）/ svg（导出）/ recorder（测试）
+                         ▼
+  L0 平台 ctx
 ```
 
 - **公共面只有一个函数**：`render(命令, 画布)`——命令是数据，画布是目标，解释器是执行者

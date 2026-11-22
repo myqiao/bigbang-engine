@@ -8,7 +8,7 @@
    对齐位图语义的细节：不给 fill 的矩形/圆 → fill=\"none\"（不填色）；
    文本转义 & < >；align/baseline 映射 text-anchor / dominant-baseline。
    注意：每条命令都会刷新宿主 innerHTML——别把它放进帧循环高频使用。"
-  (:require [clojure.string :as str]
+  (:require 
             [bigbang.graphics.surface :refer [ISurface element]]))
 
 (defn- esc [s]
@@ -56,7 +56,7 @@
     (set! buf "")
     (refresh this)
     this)
-  (fade!      [this alpha] this)    ; no-op（svg 非帧渲染后端，无残影概念）
+  (fade!      [this _alpha] this)    ; no-op（svg 非帧渲染后端，无残影概念）
   (rect!      [this x y w h {:keys [fill stroke]}]
     (set! buf (str buf "<rect x=\"" x "\" y=\"" y "\" width=\"" w "\" height=\"" h "\""
                    " fill=\"" (or fill "none") "\""
