@@ -290,12 +290,13 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
 ```
 
 - **引擎只依赖 Renderer 接口**——加渲染风格 = 加实现，引擎零改动
-- **例题契约的糖**：`:to-draw` 自动包成 DataRenderer；`:draw!` 自动包成
-  ImmediateRenderer（两者都给 = 配置错误，风格不混用）
+- **例题契约**：`:renderer` 直注策略对象——工厂构造（data-renderer /
+  immediate-renderer）或自有实现；两个糖键（:to-draw/:draw!）已移除
+  （两者都给曾 = 配置错误，风格不混用）
 - **显式注入**：`:renderer` 键直接给自有 Renderer 实现（power user 的门）
 - 纯度语义（ADR #8 反转记录）：immediate 为默认书写风格（作者体验优先），
   数据式保留可断言/可换后端能力——两者并存
-- 例 1 即混用示范：bg-cmds 数据常量 + 命令式动态图标
+- 例 1 注入 ImmediateRenderer：bg 绘制函数 + 命令式动态图标
 
 ### 5.7 纯度演进（副作用出口的收缩史）
 
