@@ -1,5 +1,5 @@
 (ns bigbang.graphics.image
-  "名词组合层：Image = 命令清单（IR）片段（透明数据），组合 = 平移包装拼接（ADR #22）。
+  "名词组合层：Image = 命令清单（IR）片段（透明数据），empty-scene 舞台 + place 叠加（ADR #22）。
    三层管线：名词（\"图是什么\"）→ 翻译成动词表（命令清单 IR）→ 翻译成绘制函数
    （interpreter/render! → ISurface）——本 ns 是管线的第一层纯函数编译器，
    产物就是 IR 向量，与动词直写同语言、可逐行混排。
@@ -32,24 +32,20 @@
   [src]
   [[:image src 0 0]])
 
-;; ---- 组合（关系写进函数名，产物仍是 IR 片段）----
+;; ---- 舞台（组合的起点，2htdp empty-scene 同名同角色）----
 
-(defn at
-  "位于 (x,y) 的 img（外接框左上角对齐）——给一张图它自己的位置。
-   图静位动：静态图在 def 里用 at 焊死位置，动态位置走 place 参数。"
-  [x y img]
-  [[:translate x y img]])
-
-(def empty-image
-  "空图：组合的单位元——什么都没有的图。
-   罕用：有真实底图时 place 的 under 垫它；真的凭空画时 on-draw 直接返回
-   at/图元片段即可。清屏由 :clear-mode 负责，底板不画任何东西。"
+(defn empty-scene
+  "舞台：w×h 的底板——图层往它上面放，place 的坐标都以整帧为参照。
+   它本身不画任何东西（清屏/底色归 :clear-mode 与画布 CSS），
+   尺寸是作者的构图锚点（不进 IR，故绑定为 _w/_h）。"
+  [_w _h]
   [])
 
+;; ---- 组合（关系写进函数名，产物仍是 IR 片段）----
+
 (defn place
-  "把 img 叠到 under 这张图上，位置 (x,y) 相对整帧（外接框左上角对齐）。
-   under 是一张真实存在的图（at/组合的产物）——每个 place 的宾语都真实；
-   凭空画（无底图）不需要 place，直接 at。"
+  "把 img 放到 (x,y)（外接框左上角对齐），垫在 under 之上（后画盖前画）。
+   under 通常以 (img/empty-scene w h) 起底，也可以是另一个组合产物。"
   [img x y under]
   (into (vec under)
         [[:translate x y img]]))

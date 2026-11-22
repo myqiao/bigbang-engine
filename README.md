@@ -283,7 +283,8 @@ npx shadow-cljs release app
 (def sprite (img/rect 32 32 {:fill "#f60"}))   ; 图 = 值，命名一次
 
 (defn- on-draw [s]               ; 名词派（书写纪律默认）：组合产清单（assets 用不上就省略形参）
-  (img/at (:x s) (:y s) sprite))  ; 精灵位于 (x,y)——图静位动
+  (img/place sprite (:x s) (:y s)
+             (img/empty-scene 640 480)))  ; 舞台起底（2htdp empty-scene 同款）
 
 (def example
   {:init    {:x 320 :y 240}      ; 纯数据形态（常量初值）；随机初值才用 fn[rng]→state

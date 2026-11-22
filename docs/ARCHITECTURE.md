@@ -213,7 +213,7 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 ```clojure
 :on-draw (fn [s assets]
   (img/place (img/image (:hero assets)) (:x s) (:y s)   ; 名词：精灵贴 (x,y)
-             (img/rect 640 480 {:fill "#101018"})))     ; 名词：底板图
+             (img/empty-scene 640 480)))                ; 舞台起底
 ```
 
 - **组合函数不画任何东西**——只产数据。整帧画面 = 一份可打印、
@@ -387,12 +387,16 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 
 - **Image = 命令树片段**（透明数据，可打印/可断言）——不是 2htdp 的不透明值；
   组合 = 平移包装拼接，**解释器零改动**（`[:translate]` 的递归已覆盖）
+- **舞台 = `img/empty-scene w h`**（2htdp 同名同角色）：组合从这里起底，
+  place 的坐标都以整帧为参照；舞台本身不画任何东西——清屏/底色归
+  `:clear-mode` 与画布 CSS，尺寸是作者的构图锚点
 - **锚定约定**：外接框左上角（对齐 canvas/Delphi 坐标习惯；2htdp 用中心——
   有意偏离，ADR #22）
 - **图与位置分离**：`icon` 是命名一次的静态图值，`x/y` 是 place 的动态参数——
   名词派天然把二者拆开（动词派里位置混在指令参数中）
-- 首发词汇：`rect`/`circle`（图元）+ `place`（组合）。overlay/beside 等
-  尺寸感知组合需要 Image 携带边界元数据——等例题逼出来再加
+- 首发词汇：`rect`/`circle`/`text`/`image`（图元）+ `empty-scene`（舞台）+
+  `place`（组合）。overlay/beside 等尺寸感知组合需要 Image 携带边界元数据
+  ——等例题逼出来再加
 - `[:draw f]` 进不了名词层：直绘爆发不可定位/不可变换（叶子级旁路，与
   raw-ctx 同规则）
 - 词汇纪律：不抄 2htdp 全家桶，词汇随例题生长
