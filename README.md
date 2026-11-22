@@ -284,7 +284,7 @@ npx shadow-cljs release app
   [[:rect (:x s) (:y s) 32 32 {:fill "#f60"}]])
 
 (def example
-  {:init    (fn [_rng] {:x 320 :y 240})
+  {:init    {:x 320 :y 240}      ; 纯数据形态（常量初值）；随机初值才用 fn[rng]→state
    :surface [640 480]            ; 引擎代建主画布，挂到默认 <div id="bigbang-app">
    :tick-rate 20
    :on-tick  on-tick

@@ -27,8 +27,8 @@
       (is (= s' (tick {:x 300 :y 300 :dx 1 :dy 1}))))))
 
 (deftest init-starts-at-canvas-center
-  (let [s ((:init ex/example) nil)]
-    (testing "图标从画布中心出发"
+  (testing ":init 纯数据形态（初值是常量）"
+    (let [s (:init ex/example)]
       (is (= 304 (:x s)))
       (is (= 224 (:y s))))))
 

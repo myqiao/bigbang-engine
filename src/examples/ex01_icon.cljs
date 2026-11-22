@@ -34,7 +34,7 @@
      (cmd/rect x y icon-size icon-size {:fill "#f60"})]))
 
 (def example
-  {:init      (fn [_rng] {:x 304 :y 224 :dx 1 :dy 1})  ; 从画布中心 (320,240) 出发
+  {:init      {:x 304 :y 224 :dx 1 :dy 1}   ; 纯数据形态（初值是常量）；随机初值才用 fn[rng]（例 7）
    :surface   [640 480]
    :tick-rate 20
    :on-tick   on-tick
