@@ -33,14 +33,18 @@
         dy (bounce y dy (:top frame) (:bottom frame) icon-size)]
     (assoc s :x (+ x dx) :y (+ y dy) :dx dx :dy dy)))
 
+(defn- draw!
+  "把世界画到主画布 c 上：数据式静态底图（bg-cmds 重放）+ 命令式动态图标"
+  [s _assets c]
+  (cmd/render! c bg-cmds)                              ; 数据式：静态底图（常量重放）
+  (surface/rect! c (:x s) (:y s) icon-size icon-size {:fill "#f60"}))  ; 命令式：动态图标
+
 (def example
   {:init      (fn [_rng] {:x 304 :y 224 :dx 1 :dy 1})  ; 从画布中心 (320,240) 出发
    :surface   [640 480]
    :tick-rate 20
    :on-tick   on-tick
-   :draw!     (fn [s _assets c]                        ; c = 主画布（页面注入的 Surface）
-                (cmd/render! c bg-cmds)                ; 数据式：静态底图（常量重放）
-                (surface/rect! c (:x s) (:y s) icon-size icon-size {:fill "#f60"}))})  ; 命令式：动态图标
+   :draw!     draw!})
 
 ;; 独立页面入口：public/ex01.html 的 <div id="app">（shadow-cljs :init-fn 调用）
 (defn main []
