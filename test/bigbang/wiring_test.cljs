@@ -5,7 +5,9 @@
    stop 拆装、鼠标事件、fade 模式。"
   (:require [cljs.test :refer [deftest is testing async]]
             [clojure.string :as str]
-            [bigbang.core :as bb]))
+            [bigbang.core :as bb]
+            [bigbang.graphics.surface :as surface]
+            [bigbang.graphics.canvas :as canvas]))
 
 ;; ---- 假浏览器桩 ----
 
@@ -214,3 +216,39 @@
                    (stop-fn)
                    (done)))
           (.catch (safe-done done))))))
+
+(deftest draw-bang-receives-surface-and-draws
+  (testing ":draw! 命令式：拿到注入的 Surface 直接画（ctx 记录器断言）"
+    (async done
+      (let [fb (fresh-fake-browser!)
+            painted (atom [])]
+        (-> (bb/start! {:init      (fn [_] {})
+                        :tick-rate 20
+                        :draw!     (fn [_s _a c]
+                                     (surface/rect! c 0 0 1 1 {:fill "#fff"})
+                                     (swap! painted conj (canvas/ctx-of c)))
+                        :surface   [32 32]}
+                       (:mount fb))
+            (.then (fn [stop-fn]
+                     (is (= 1 (count @painted)))
+                     (is (some #(= "fillRect" (first %)) @(:ctx-calls fb))))
+                     (stop-fn)
+                     (done)))
+            (.catch (safe-done done)))))))
+
+(deftest data-and-immediate-order
+  (testing "双键同给：数据先（解释器）、命令后（直接画）"
+    (async done
+      (let [fb (fresh-fake-browser!)]
+        (-> (bb/start! {:init      (fn [_] {})
+                        :tick-rate 20
+                        :to-draw   (fn [_s _a] [[:rect 0 0 1 1 {:fill "#f60"}]])
+                        :draw!     (fn [_s _a c] (surface/rect! c 5 5 1 1 {:fill "#fff"}))
+                        :surface   [32 32]}
+                       (:mount fb))
+            (.then (fn [stop-fn]
+                     (let [fills (filter #(= "fillRect" (first %)) @(:ctx-calls fb))]
+                       (is (= [[0 0] [5 5]] (map #(subvec (vec %) 1 3) fills)))))
+                     (stop-fn)
+                     (done)))
+            (.catch (safe-done done)))))))

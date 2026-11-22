@@ -124,7 +124,8 @@ bigbang_engine/
    :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
    :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
    :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
-   :to-draw   (fn [s assets] [...])            ; 产出图形值（命令向量，纯数据）
+   :draw!     (fn [s assets surface] ...)      ; 命令式（默认）：直接用 Surface 画
+   :to-draw   (fn [s assets] 图形值)            ; 数据式（可选）：产命令向量 → 解释器
    :stop-when (fn [s] ...)                     ; 可选：返回 true 即停
    :clear-mode :solid                          ; :fade 为残影类例题（半透明覆盖）
    :assets    {:hero "assets/hero.bmp"}})      ; 可选：素材 preload 后注入 :to-draw 第 2 参数
@@ -136,8 +137,9 @@ bigbang_engine/
 关键纪律：
 
 - **状态永远是纯 CLJS 数据**（map/vector/number），不可变更新 + 结构性共享
-- **`:to-draw` 是纯函数**：只产出图形值（命令向量），一个像素都不画——
-  副作用唯一出口 = 引擎的 `render!` 调用（例题看不见）
+- **绘制策略双风格**：`:draw!` 命令式（默认，拿到 Surface 直接画）/
+  `:to-draw` 数据式（产图形值，可断言）——引擎只调 Renderer 接口，
+  加渲染风格 = 加实现
 - **事件即数据**：键盘/鼠标事件入队，每帧头按到达顺序消化——顺序确定，可回放
 - **固定步长循环**：逻辑每 `tick-rate` ms 固定走一步（纯函数 `accumulate`），
   渲染每帧都跑；dt 上限 100ms 防切后台死亡螺旋
@@ -270,19 +272,20 @@ npx shadow-cljs release app
 ```clojure
 (ns examples.exNN-xxx
   (:require [bigbang.core :as bb]
-            [bigbang.graphics.command :as cmd]))
+            [bigbang.graphics.command :as cmd]
+            [bigbang.graphics.surface :as surface]))
 
 (defn- on-tick [s] ...)          ; 纯函数，可 node 直测
 
-(defn- to-draw [s _assets]       ; 纯函数：state → 命令向量（可断言）
-  [(cmd/rect (:x s) (:y s) 32 32 {:fill "#f60"})])
+(defn- draw! [s _assets c]       ; 命令式：拿到 Surface 直接画
+  (cmd/rect! c (:x s) (:y s) 32 32 {:fill "#f60"}))
 
 (def example
   {:init    (fn [_rng] {:x 320 :y 240})
    :surface [640 480]            ; 引擎代建主画布并挂载
    :tick-rate 20
    :on-tick  on-tick
-   :to-draw  to-draw})
+   :draw!    draw!})
 
 (defn main []                    ; 独立页面入口
   (bb/start! example (js/document.getElementById "app")))

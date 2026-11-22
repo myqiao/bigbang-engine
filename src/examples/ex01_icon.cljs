@@ -1,9 +1,11 @@
 (ns examples.ex01-icon
   "例 1：弹跳图标。
    32×32 的图标在居中的边框区域内每 tick 走 1px，碰边反弹。
-   状态 = 纯 CLJS map；:to-draw 产出命令向量（纯数据，可断言）。"
+   状态 = 纯 CLJS map；:draw! 数据/命令混用示范
+   （静态底图走命令数据，动态图标直接用 Surface 方法）。"
   (:require [bigbang.core :as bb]
-            [bigbang.graphics.command :as cmd]))
+            [bigbang.graphics.command :as cmd]
+            [bigbang.graphics.surface :as surface]))
 
 (def frame       ; 640×480 画布里居中的 592×432 边框区域
   {:left 24 :top 24 :right 616 :bottom 456})
@@ -31,18 +33,14 @@
         dy (bounce y dy (:top frame) (:bottom frame) icon-size)]
     (assoc s :x (+ x dx) :y (+ y dy) :dx dx :dy dy)))
 
-(defn- to-draw
-  "state → 命令向量（纯数据，可断言）：静态底图常量 + 动态元素"
-  [s _assets]
-  (into bg-cmds
-        [(cmd/rect (:x s) (:y s) icon-size icon-size {:fill "#f60"})]))
-
 (def example
   {:init      (fn [_rng] {:x 304 :y 224 :dx 1 :dy 1})  ; 从画布中心 (320,240) 出发
    :surface   [640 480]
    :tick-rate 20
    :on-tick   on-tick
-   :to-draw   to-draw})
+   :draw!     (fn [s _assets c]                        ; c = 主画布（页面注入的 Surface）
+                (cmd/render! c bg-cmds)                ; 数据式：静态底图（常量重放）
+                (surface/rect! c (:x s) (:y s) icon-size icon-size {:fill "#f60"}))})  ; 命令式：动态图标
 
 ;; 独立页面入口：public/ex01.html 的 <div id="app">（shadow-cljs :init-fn 调用）
 (defn main []

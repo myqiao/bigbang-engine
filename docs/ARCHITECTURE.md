@@ -60,9 +60,10 @@
  :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
  :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
  :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
- :to-draw   (fn [s assets] [...])            ; 产出图形值（命令向量，纯数据）
+ :draw!     (fn [s assets surface] ...)      ; 命令式糖：直接用 Surface 画（默认书写风格）
+ :to-draw   (fn [s assets] 图形值)            ; 数据式糖：产命令向量 → 自动包成 DataRenderer
  :stop-when (fn [s] ...)
- :clear-mode :solid                          ; :fade 为残影类例题
+ :clear-mode :solid                          ; 默认清屏；:fade 为残影类例题
  :assets    {:hero "assets/hero.bmp"}}       ; 可选：素材预加载
 ```
 
@@ -74,9 +75,9 @@
 - **`:surface` 双形态**：`[w h]`（引擎代建 Surface 并挂载到 mount，快速上手）
   或 ISurface 对象（页面用绘图库创建/挂载——多画布、双视图的进阶用法）。
   判定一行：`(satisfies? ISurface v)`。
-- **`:to-draw` 是纯函数，产出图形值**（命令向量，纯数据）——不直接画。
-  引擎调解释器 `render!` 落到画布。副作用唯一出口 = `render!`（在引擎手里，
-  例题看不见）。`:to-draw` 返回 nil = 自绘逃生口（预留，XOR/逐像素类）。
+- **绘制策略可注入（Renderer 接口，策略模式）**：`:draw!` 命令式（默认书写
+  风格，直接用 Surface 画）与 `:to-draw` 数据式（产图形值，可断言/可换后端）
+  二选一或同帧混用（Composite：数据先、命令后）。详见 §5.7 与 ADR #8/#14。
 - **游戏阶段状态归例题管**：`:phase :menu/:playing/:over` 之类都在 state map 里，
   引擎只管时间与事件。
 - **`:clear-mode :fade`**：残影/轨迹类例题不清屏，半透明覆盖实现拖尾。
@@ -184,8 +185,8 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 
 - **命令构造器不画任何东西**——只返回数据。整帧画面 = 一份可打印、
   可断言（结构相等）、可序列化的值。
-- **`render!` 是唯一副作用出口**——解释器递归走树，翻译成对 Surface 的调用。
-  换后端 = 换解释器（SVG 版 = 命令树拼 `<svg>` 字符串），例题零改动。
+- **副作用出口 = Renderer.paint**（引擎每帧调一次）：数据式经 `render!`
+  解释器（可换后端）；命令式由 ImmediateRenderer 直接画。
 - **图形值 = 命令树**：扁平列表是树的无嵌套特例；作用域命令
   （`[:translate dx dy [子命令]]`，将来 `[:clip]`/`[:composite]`）形成嵌套。
   裸命令、嵌套子树、组合子产物（image 层，按需建）**同语言、可混排**——
@@ -279,6 +280,25 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
 | 数万 | 瓶颈不在数据层在 draw call——离屏 sprite 盖章（位块拷贝比 fillRect 快 5~10 倍）/ 累积缓冲（拖尾类天然适配） |
 | 十万+ | WebGL（超纲，本书没有此级别例题） |
 
+### 5.7 渲染策略（Renderer，策略注入，已实施）
+
+"怎么画"也是可注入的策略（策略模式，与画布注入同一思想）：
+
+```
+引擎每帧 ──paint(world, assets, surface)──→ Renderer 接口
+   ├─ DataRenderer      数据式：调 :to-draw 产图形值 → render! 解释器
+   ├─ ImmediateRenderer 命令式：把 Surface 交给 :draw! 直接画
+   └─ CompositeRenderer 同帧混用：数据先、命令后
+```
+
+- **引擎只依赖 Renderer 接口**——加渲染风格 = 加实现，引擎零改动
+- **例题契约的糖**：`:to-draw` 自动包成 DataRenderer；`:draw!` 自动包成
+  ImmediateRenderer；两者都给 → CompositeRenderer（数据先、命令后）
+- **显式注入**：`:renderer` 键直接给自有 Renderer 实现（power user 的门）
+- 纯度语义（ADR #8 反转记录）：immediate 为默认书写风格（作者体验优先），
+  数据式保留可断言/可换后端能力——两者并存
+- 例 1 即混用示范：bg-cmds 数据常量 + 命令式动态图标
+
 ### 5.7 纯度演进（副作用出口的收缩史）
 
 | 阶段 | :to-draw 签名 | 纯度 | 副作用在哪 |
@@ -320,7 +340,8 @@ L0 平台 ctx
 | `bigbang/graphics/surface/bitmap.cljs` | 位图实现：真画布（挂载 / 每帧渲染 / fade / raw-ctx 逃生口） | Image 组件、BitBlt |
 | `bigbang/graphics/surface/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
 | `bigbang/graphics/surface/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
-| `bigbang/graphics/command.cljs` | 命令语言：构造器（词汇表）+ `render!` 解释器（唯一副作用出口） | ——（自建，超书） |
+| `bigbang/graphics/command.cljs` | 命令语言：构造器（词汇表）+ `render!` 解释器（递归走树；换后端 = 加画布实现） | ——（自建，超书） |
+| `bigbang/graphics/renderer.cljs` | 渲染策略：Renderer 接口 + Data/Immediate/Composite 实现 + 糖归一化 | ——（自建，超书） |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
 特效对照：
@@ -356,6 +377,7 @@ E:\coding\bigbang_engine\
 │  │  ├─ input.cljs         #    DOM 事件 → 数据事件入队
 │  │  ├─ graphics/          #    独立绘图库（与引擎零依赖）
 │  │  │  ├─ command.cljs    #      命令语言：构造器词汇表 + render! 解释器
+│  │  │  ├─ renderer.cljs  #      渲染策略：Data/Immediate/Composite 实现 + 糖归一化
 │  │  │  └─ surface/        #      ISurface 接口 + bitmap/svg/recorder 三实现
 │  │  └─ math.cljs          #    （轨迹篇再加）
 │  └─ examples/
@@ -455,12 +477,13 @@ shadow-cljs.edn 加一行 module。
 | 5 | :canvas → :surface 字段改名 | 字段名与类型名一致 | ✅ 已实施 |
 | 6 | 画布模块改名 canvas → surface | 引擎侧与库侧术语统一（Surface = 画布对象） | ✅ 已实施 |
 | 7 | 前景/背景色作为画布属性 | **否决**——状态塞回画布对象 = 惊讶不是特性；def 常量/state 驱动零机制替代；演示实验证明了怪异 | ❌ 否决 |
-| 8 | :to-draw 直接调 Surface 方法（immediate） | **否决作为常规**——破坏纯函数契约；保留为逃生口思路（XOR/逐像素走命令扩展或 nil 自绘） | ❌ 否决（逃生口保留） |
+| 8 | :draw! 命令式为默认书写风格（immediate） | **反转**（初版否决）：作者体验优先；画面断言由接线层 ctx 记录器覆盖；数据式（:to-draw）保留为可选糖 | ✅ 反转已实施 |
 | 9 | 裸命令与组合子"混用" | 同一门命令语言的两种粒度（扁平 = 树的退化形态），解释器递归处理 | ✅ 设计定稿（组合子层未建） |
 | 10 | 命令与 ISurface 方法不必一一对应 | 不同契约：描述 vs 能力；映射在解释器（一条命令可调多次方法）；红线：命令无生命周期/逃生口 | ✅ 设计定稿 |
 | 11 | 离屏烘焙安放 | 静态底图=初始化烘一次；动态=默认每帧直产（书规模够）；脏检查为已知微小妥协 | ✅ 设计定稿 |
 | 12 | 粒子阶梯 | 几百常规 / 几千批处理命令+类型化数组 / 数万盖章累积 / WebGL 超纲 | ✅ 设计定稿 |
 | 13 | 颜色决策纯函数化 | pick-fill（显式 :fill > fg > 回落）曾被提议做画布属性缺省色——随 #7 一并否决 | ❌ 随 #7 否决 |
+| 14 | 渲染策略注入（Renderer 接口 + Data/Immediate/Composite + 糖归一化） | 引擎零绘制知识；混用 = 普通组合（CompositeRenderer）；第三种渲染风格 = 加实现 | ✅ 已实施 |
 
 ---
 
@@ -482,7 +505,7 @@ shadow-cljs.edn 加一行 module。
 | 书里的 Delphi | big-bang 模型 |
 |---|---|
 | TTimer Interval=20 / OnTimer | `:tick-rate 20` + `:on-tick` |
-| Canvas 绘图 / Image 组件 | `:to-draw` 产图形值 → `render!` → Surface（命令数据化） |
+| Canvas 绘图 / Image 组件 | `:draw!`/`:to-draw` → Renderer 策略 → Surface（数据/命令双风格） |
 | OnKeyDown / OnMouseDown | `:on-key` / `:on-mouse`（经事件队列） |
 | FormCreate 初始化 | `:init`（数据或 fn[rng]） |
 | 结束条件（如星星全陨落） | `:stop-when` |

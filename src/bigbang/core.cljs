@@ -8,7 +8,8 @@
      引擎调 render! 落到画布——全项目唯一副作用出口；
    - accumulate 固定步长（纯函数）+ dt 上限（死亡螺旋保护）。
    契约与设计详见 ARCHITECTURE.md。"
-  (:require [bigbang.graphics.surface :as surface]
+  (:require [bigbang.graphics.renderer :as renderer]
+            [bigbang.graphics.surface :as surface]
             [bigbang.graphics.surface.bitmap :refer [bitmap]]
             [bigbang.graphics.command :as cmd]
             [bigbang.input :as input]))
@@ -104,21 +105,25 @@
       :on-tick   fn[state]→state'             时间推进（纯函数）
       :on-key    fn[state key]→state'         事件经队列，每帧头消化
       :on-mouse  fn[state pos]→state'         pos = {:x :y :kind}
-      :to-draw   fn[state assets]→图形值      命令向量（纯数据）
+      :renderer  ISurface 风格的 Renderer 对象  显式注入绘制策略（可选）
+      :to-draw   fn[state assets]→图形值      数据式糖（自动包成 DataRenderer）
+      :draw!     fn[state assets surface]      命令式糖（自动包成 ImmediateRenderer）
       :stop-when fn[state]→bool
       :clear-mode :solid | :fade              fade 为残影
       :assets    {:k \"路径\"}                 素材预加载}
    mount 为宿主元素（:surface 为 [w h] 时，引擎把画布挂到它下面；
    注入 ISurface 时由页面自管挂载，mount 不使用）。
    返回 stop-fn（停止循环、拆除监听）。"
-  [{:keys [init on-tick on-key on-mouse to-draw stop-when
-           tick-rate surface assets clear-mode]
-    :or  {tick-rate default-tick-rate
-          clear-mode :solid}}
+  [ex
    mount]
-  (let [tick-ms (or tick-rate default-tick-rate)
-        main    (coerce-surface surface mount)]
-    (-> (load-assets assets)
+  (let [{:keys [init on-tick on-key on-mouse stop-when
+                tick-rate surface assets clear-mode]
+         :or  {tick-rate default-tick-rate
+               clear-mode :solid}} ex
+        renderer (renderer/coerce-renderer ex)
+        tick-ms  (or tick-rate default-tick-rate)
+        main     (coerce-surface surface mount)]
+    (-> (load-assets (:assets ex))
         (.then (fn [assets]
                  (let [queue    (atom [])              ; 事件队列（唯一可变桥）
                        running  (atom true)
@@ -127,12 +132,11 @@
                        stop!    (fn []
                                   (reset! running false)
                                   (teardown))
-                       draw!    (fn [state]
-                                  (case clear-mode
-                                    :fade (surface/fade! main fade-alpha)
-                                    (surface/clear! main))
-                                  (when-let [cmds (to-draw state assets)]
-                                    (cmd/render! main cmds)))
+                       render-frame! (fn [state]
+                                       (case clear-mode
+                                         :fade (surface/fade! main fade-alpha)
+                                         (surface/clear! main))
+                                       (renderer/paint renderer state assets main))
                        handle-ev (fn [state event]
                                    (case (first event)
                                      :key   (if-let [f on-key]   (f state (second event)) state)
@@ -147,7 +151,7 @@
                               state (reduce handle-ev state (drain! queue))
                               ;; ② 固定步长推进（纯函数 accumulate）
                               [state acc] (accumulate state acc dt tick-ms on-tick)]
-                          (draw! state)
+                          (render-frame! state)
                           (if (and stop-when (stop-when state))
                             (stop!)
                             (js/requestAnimationFrame #(frame state t acc))))))
