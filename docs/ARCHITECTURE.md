@@ -286,14 +286,13 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
 
 ```
 引擎每帧 ──paint(world, assets, surface)──→ Renderer 接口
-   ├─ DataRenderer      数据式：调 :to-draw 产图形值 → render! 解释器
    ├─ ImmediateRenderer 命令式：把 Surface 交给 :draw! 直接画
-   └─ CompositeRenderer 同帧混用：数据先、命令后
+   └─ DataRenderer      数据式：调 :to-draw 产图形值 → render! 解释器
 ```
 
 - **引擎只依赖 Renderer 接口**——加渲染风格 = 加实现，引擎零改动
 - **例题契约的糖**：`:to-draw` 自动包成 DataRenderer；`:draw!` 自动包成
-  ImmediateRenderer；两者都给 → CompositeRenderer（数据先、命令后）
+  ImmediateRenderer（两者都给 = 配置错误，风格不混用）
 - **显式注入**：`:renderer` 键直接给自有 Renderer 实现（power user 的门）
 - 纯度语义（ADR #8 反转记录）：immediate 为默认书写风格（作者体验优先），
   数据式保留可断言/可换后端能力——两者并存
@@ -319,7 +318,6 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
           │直接用 Surface 画           │产出图形值（命令树）
           ▼                            ▼
   Renderer 策略（注入）：ImmediateRenderer      DataRenderer
-                          CompositeRenderer = 数据先、命令后
           └──────────────┬───────────────┘
                          ▼  绘制调用
   ISurface 画布接口 + 三实现：bitmap（每帧渲染）/ svg（导出）/ recorder（测试）
@@ -347,7 +345,7 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
 | `bigbang/graphics/surface/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
 | `bigbang/graphics/surface/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
 | `bigbang/graphics/command.cljs` | 命令语言：构造器（词汇表）+ `render!` 解释器（递归走树；换后端 = 加画布实现） | ——（自建，超书） |
-| `bigbang/graphics/renderer.cljs` | 渲染策略：Renderer 接口 + Data/Immediate/Composite 实现 + 糖归一化 | ——（自建，超书） |
+| `bigbang/graphics/renderer.cljs` | 渲染策略：Renderer 接口 + Data/Immediate 两实现 + 糖归一化（二选一，不混用） | ——（自建，超书） |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
 特效对照：
@@ -383,7 +381,7 @@ E:\coding\bigbang_engine\
 │  │  ├─ input.cljs         #    DOM 事件 → 数据事件入队
 │  │  ├─ graphics/          #    独立绘图库（与引擎零依赖）
 │  │  │  ├─ command.cljs    #      命令语言：构造器词汇表 + render! 解释器
-│  │  │  ├─ renderer.cljs  #      渲染策略：Data/Immediate/Composite 实现 + 糖归一化
+│  │  │  ├─ renderer.cljs  #      渲染策略：Data/Immediate 两实现 + 糖归一化（二选一，不混用）
 │  │  │  └─ surface/        #      ISurface 接口 + bitmap/svg/recorder 三实现
 │  │  └─ math.cljs          #    （轨迹篇再加）
 │  └─ examples/
@@ -489,7 +487,7 @@ shadow-cljs.edn 加一行 module。
 | 11 | 离屏烘焙安放 | 静态底图=初始化烘一次；动态=默认每帧直产（书规模够）；脏检查为已知微小妥协 | ✅ 设计定稿 |
 | 12 | 粒子阶梯 | 几百常规 / 几千批处理命令+类型化数组 / 数万盖章累积 / WebGL 超纲 | ✅ 设计定稿 |
 | 13 | 颜色决策纯函数化 | pick-fill（显式 :fill > fg > 回落）曾被提议做画布属性缺省色——随 #7 一并否决 | ❌ 随 #7 否决 |
-| 14 | 渲染策略注入（Renderer 接口 + Data/Immediate/Composite + 糖归一化） | 引擎零绘制知识；第三种渲染风格 = 加实现；Composite 为引擎内部能力 | ✅ 已实施 |
+| 14 | 渲染策略注入（Renderer 接口 + Data/Immediate 两实现 + 糖归一化） | 引擎零绘制知识；第三种渲染风格 = 加实现；混用已否决（ADR #15） | ✅ 已实施 |
 | 15 | 例题绘制风格二选一，不混用；cmd/render! 不暴露给业务端（引擎 DataRenderer 内部调用；独立使用绘图库的页面/工具除外） | 业务端混用两种笔迹 = 惊讶与不可测；引擎契约保持单一 | ✅ 已定稿 |
 
 ---
