@@ -36,7 +36,7 @@
 1. **surface = 画布 + 笔**——"板+笔焊死"的对象：element + ctx + 尺寸 + 方法。
    三个后端：bitmap（真画布，每帧渲染）/ svg（矢量导出、挂载实时显示）/
    recorder（记录调用，测试断言）。
-2. **command = 纯数据词汇表（名词侧）**——`cmd/rect` 等构造器产出命令向量，
+2. **command = 纯数据词汇表（数据侧）**——`cmd/rect` 等构造器产出命令向量，
    零依赖、不碰画布；语义读法是动词派（元素 = 要执行的动作，后画盖前画）。
 3. **引擎自动注入画布；`:on-draw` 回调生成绘制命令**——`:surface [w h]` 时
    引擎代建并挂载（缺省 `<div id="bigbang-app">`，个别页面才配 `:mount`）；
@@ -352,6 +352,29 @@ on-draw（纯函数）→ 命令清单（值）──render! 解释──→ ISu
 早期原则（"唯一不纯在 to-draw，只处理 ctx"）的终态。
 ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声明。
 
+### 5.9 名词组合层（image，ADR #22 首版）
+
+动词派/名词派两套拼写并存（ADR #9 的"同语言可混排"开张）。
+三层管线（编译器经典分层）：
+
+```
+名词（image.cljs："图是什么"，组合图值）
+  → 翻译成动词表（命令清单 = 中间表示 IR，透明数据）
+    → 翻译成绘制函数（interpreter/render! → ISurface → ctx）
+```
+
+- **Image = 命令树片段**（透明数据，可打印/可断言）——不是 2htdp 的不透明值；
+  组合 = 平移包装拼接，**解释器零改动**（`[:translate]` 的递归已覆盖）
+- **锚定约定**：外接框左上角（对齐 canvas/Delphi 坐标习惯；2htdp 用中心——
+  有意偏离，ADR #22）
+- **图与位置分离**：`icon` 是命名一次的静态图值，`x/y` 是 place 的动态参数——
+  名词派天然把二者拆开（动词派里位置混在指令参数中）
+- 首发词汇：`rect`/`circle`（图元）+ `place`（组合）。overlay/beside 等
+  尺寸感知组合需要 Image 携带边界元数据——等例题逼出来再加
+- `[:draw f]` 进不了名词层：直绘爆发不可定位/不可变换（叶子级旁路，与
+  raw-ctx 同规则）
+- 词汇纪律：不抄 2htdp 全家桶，词汇随例题生长
+
 ---
 
 ## 6. 独立绘图库（bigbang.graphics.*，已落地并接入引擎）
@@ -386,8 +409,9 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 | `bigbang/graphics/surface/bitmap.cljs` | 位图实现：真画布（挂载 / 每帧渲染 / fade / raw-ctx 逃生口） | Image 组件、BitBlt |
 | `bigbang/graphics/surface/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
 | `bigbang/graphics/surface/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
-| `bigbang/graphics/command.cljs` | 命令词汇表：纯数据构造器（名词侧，零依赖不碰画布） | ——（自建，超书） |
-| `bigbang/graphics/interpreter.cljs` | 命令解释器：`render!` 逐条落到 ISurface（动词侧，递归走树；换后端 = 加画布实现；`[:draw f]` 逃生） | ——（自建，超书） |
+| `bigbang/graphics/command.cljs` | 命令词汇表：纯数据构造器（数据侧，零依赖不碰画布） | ——（自建，超书） |
+| `bigbang/graphics/image.cljs` | 名词组合层：Image = 命令树片段，图元 + place 组合（名词派拼写，ADR #22） | ——（自建，超书） |
+| `bigbang/graphics/interpreter.cljs` | 命令解释器：`render!` 逐条落到 ISurface（执行侧，递归走树；换后端 = 加画布实现；`[:draw f]` 逃生） | ——（自建，超书） |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
 特效对照：
@@ -422,8 +446,9 @@ E:\coding\bigbang_engine\
 │  │  ├─ core.cljs          #    事件队列 + accumulator 调度 + 画布/挂载归一化 + 清单解释
 │  │  ├─ input.cljs         #    DOM 事件 → 数据事件入队
 │  │  ├─ graphics/          #    独立绘图库（与引擎零依赖）
-│  │  │  ├─ command.cljs    #      命令词汇表：纯数据构造器（名词侧）
-│  │  │  ├─ interpreter.cljs #     命令解释器：render! 逐条落画布（动词侧，唯一落笔点）
+│  │  │  ├─ command.cljs    #      命令词汇表：纯数据构造器（数据侧）
+│  │  │  ├─ image.cljs      #      名词组合层：Image = 命令树片段 + place 组合（ADR #22）
+│  │  │  ├─ interpreter.cljs #     命令解释器：render! 逐条落画布（执行侧，唯一落笔点）
 │  │  │  └─ surface/        #      ISurface 接口 + bitmap/svg/recorder 三实现
 │  │  └─ math.cljs          #    （轨迹篇再加）
 │  └─ examples/
@@ -538,6 +563,7 @@ shadow-cljs.edn 加一行 module。
 | 19 | 绘图函数 handler 化：`:on-draw` 入契约（数据式 2 参产命令树 / 命令式 3 参拿画布），`:renderer` 退化为风格开关（**缺省 :data**，:immediate 显式声明；Renderer 实例直注保留） | 默认路径 = 纯路径（node 可测/可断言/可回放）；命令式与 raw-ctx 同构为显式逃生口——**默认纯，不纯须声明**；修订 #16 的实例直注必填与 #8 的 immediate 默认 | ♻️ 风格开关已由 #21 删除（on-draw 剩唯一路径） |
 | 20 | `:on-draw` 形参按需声明：引擎恒传满尾参（未声明 `:assets` 时 `{}`），**必需参数在前，assets 永远尾随**——数据式 fn[s]/fn[s assets]，命令式 fn[s surface]/fn[s surface assets] | 大多数例题无素材——`fn[state]` 成常态书写；assets 尾随使省略即尾参省略，零分派机制；忘声明 :assets 由 image 命令图源 nil 响亮报错兜底；拒绝 ambient 取值函数（状态指针复辟，破纯度/多世界/回放） | ♻️ 命令式形态已由 #21 收编为 [:draw] |
 | 21 | 删除 ImmediateRenderer/Renderer 协议/`:renderer` 风格开关——**绘制唯一路径 = on-draw 产清单 → render! 解释**；逃生收编为命令词汇 `[:draw f]`（把画布交给 fn[surface] 即时执行，帧内临时直绘） | 数据式覆盖全部例题（ADR #19 论断），性能出口是批处理/烘焙（仍是数据）；[:draw f] 是 ImmediateRenderer 的严格泛化（整例立即 ≈ 一条包住全部的 [:draw]），还给出帧内混合粒度；函数即指令——该条目不可断言/不可序列化，fn 只用接口方法则后端无关；修订 #10 红线（逃生口受控例外）、#15（不再二选一）、#19（开关消失） | ✅ 已实施 |
+| 22 | 名词组合层开张（bigbang.graphics.image 首版）：**Image = 命令树片段**（透明数据），图元 rect/circle（外接框左上角锚定）+ 组合 place（平移包装拼接）；解释器零改动，与动词派逐行混排 | 三层管线确认：名词（图是什么）→ 动词表（IR）→ 绘制函数——image 层是纯函数编译器，零引擎耦合、试错成本趋近零；锚定沿用左上角（对齐 canvas/Delphi，有意偏离 2htdp 中心对齐）；overlay/beside 等尺寸感知组合需 Image 带边界元数据——等例题逼出来；[:draw f] 不可定位，进不了名词层 | ✅ 首版已实施 |
 
 ---
 
