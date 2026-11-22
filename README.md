@@ -127,7 +127,7 @@ bigbang_engine/
    :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
    :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
    :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
-   :on-draw   (fn [s a] [:rect ...])           ; 绘图 handler（默认数据式）：2 参产命令树
+   :on-draw   (fn [s] [:rect ...])             ; 绘图 handler（默认数据式）；用素材才写 fn[s a]
    :renderer  :immediate                       ; 可选：命令式才设；也可注入 Renderer 实例
    :stop-when (fn [s] ...)                     ; 可选：返回 true 即停
    :clear-mode :solid                          ; :fade 为残影类例题（半透明覆盖）
@@ -279,7 +279,7 @@ npx shadow-cljs release app
 
 (defn- on-tick [s] ...)          ; 纯函数，可 node 直测
 
-(defn- on-draw [s _a]            ; 数据式（默认）：纯函数产命令树，node 可测
+(defn- on-draw [s]               ; 数据式（默认）：纯函数产命令树（assets 用不上就省略形参）
   [[:rect (:x s) (:y s) 32 32 {:fill "#f60"}]])
 
 (def example

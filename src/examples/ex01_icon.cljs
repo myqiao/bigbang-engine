@@ -25,8 +25,9 @@
     (assoc s :x (+ x dx) :y (+ y dy) :dx dx :dy dy)))
 
 (defn- on-draw
-  "数据式绘图（默认风格）：背景/边框 + 动态图标，产命令树（纯函数）"
-  [s _a]
+  "数据式绘图（默认风格）：背景/边框 + 动态图标，产命令树（纯函数）。
+   未声明 :assets → 形参只写 state（引擎恒传 assets={}，用不上就省略）"
+  [s]
   (let [{:keys [x y]} s]
     [[:rect 24 24 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}]
      [:rect x y icon-size icon-size {:fill "#f60"}]]))

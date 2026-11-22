@@ -19,6 +19,18 @@
       (r/paint r {:x 9} {} c)
       (is (= [[:rect 9 0 1 1 {}]] (calls c))))))
 
+(deftest on-draw-params-omitted-when-unused
+  (testing "形参按需声明：数据式省略 assets 形参（fn[state]）"
+    (let [c (recorder 10 10)
+          r (r/data-renderer (fn [w] [[:rect (:x w) 0 1 1 {:fill "#f60"}]]))]
+      (r/paint r {:x 6} {} c)
+      (is (= [[:rect 6 0 1 1 {:fill "#f60"}]] (calls c)))))
+  (testing "形参按需声明：命令式省略 assets 形参（fn[state surface]，引擎按个数分派）"
+    (let [c (recorder 10 10)
+          r (r/immediate-renderer (fn [w s] (surface/rect! s (:x w) 0 1 1 {})))]
+      (r/paint r {:x 8} {:hero :whatever} c)
+      (is (= [[:rect 8 0 1 1 {}]] (calls c))))))
+
 (deftest coerce-defaults-to-data-style
   (testing "缺省 :renderer → 数据式（默认路径 = 纯路径），消费 :on-draw"
     (let [c (recorder 10 10)]

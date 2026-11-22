@@ -61,7 +61,8 @@
  :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
  :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
  :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
- :on-draw   (fn [s a] [:rect ...])           ; 绘图 handler（默认数据式）：2 参产命令树
+ :on-draw   (fn [s] [:rect ...])             ; 绘图 handler（默认数据式）：产命令树
+                                               ; 形参按需声明：用素材才写 fn[s assets]（ADR #20）
  :renderer  :immediate                       ; 可选：命令式才设；也可注入 Renderer 实例
  :stop-when (fn [s] ...)
  :clear-mode :solid                          ; 默认清屏；:fade 为残影类例题
@@ -87,7 +88,12 @@
   逃生口，须显式 `:renderer :immediate`（3 参拿画布直接画）。与 raw-ctx 同构：
   **默认纯，不纯须声明**。Renderer 实例直注保留为 power user 门。cmd/render!
   不暴露给例题。Renderer 位于引擎层 `bigbang.renderer`（引擎子功能，
-  不属 graphics 子树，见 ADR #17）。详见 §5.7 与 ADR #8/#14/#15/#16/#19。
+  不属 graphics 子树，见 ADR #17）。详见 §5.7 与 ADR #8/#14/#15/#16/#19/#20。
+- **`:on-draw` 形参按需声明（ADR #20）**：引擎恒传 assets（未声明 `:assets`
+  时为 `{}`），用不上就省略形参——数据式 `fn[s]`、命令式 `fn[s surface]`
+  （surface 不尾随，引擎按形参个数分派，Racket big-bang 同款）。
+  忘声明 :assets 而取素材 → image 命令图源 nil 响亮报错（精确提示，替代
+  drawImage 的神秘崩溃）。拒绝 ambient 取值函数——那状态指针复辟。
 - **游戏阶段状态归例题管**：`:phase :menu/:playing/:over` 之类都在 state map 里，
   引擎只管时间与事件。
 - **`:clear-mode :fade`**：残影/轨迹类例题不清屏，半透明覆盖实现拖尾。
@@ -510,6 +516,7 @@ shadow-cljs.edn 加一行 module。
 | 17 | Renderer 从 graphics 子树上移到引擎层（bigbang.renderer） | 策略驱动是引擎职责（何时画/画多少由引擎调度）；graphics 回归"纯落笔手段"，子树对引擎零依赖 | ✅ 已实施 |
 | 18 | 挂载点入契约 :mount（元素 id，默认 "bigbang-app"，通常不设），start! 只收契约一个参数 | 页面接线属于例题配置而非调用姿势——与 :init/:surface/:renderer 同为注入项，契约自足；页面统一 bigbang-app div，个别 id 不同才配置；ISurface 注入时不查挂载点 | ✅ 已实施 |
 | 19 | 绘图函数 handler 化：`:on-draw` 入契约（数据式 2 参产命令树 / 命令式 3 参拿画布），`:renderer` 退化为风格开关（**缺省 :data**，:immediate 显式声明；Renderer 实例直注保留） | 默认路径 = 纯路径（node 可测/可断言/可回放）；命令式与 raw-ctx 同构为显式逃生口——**默认纯，不纯须声明**；修订 #16 的实例直注必填与 #8 的 immediate 默认 | ✅ 已实施 |
+| 20 | `:on-draw` 形参按需声明：引擎恒传 assets（未声明 `:assets` 时 `{}`），用不上就省略形参；命令式 surface 不尾随，引擎按形参个数分派（Racket big-bang 同款） | 大多数例题无素材——`fn[state]` 成常态书写；忘声明 :assets 由 image 命令图源 nil 响亮报错兜底；拒绝 ambient 取值函数（状态指针复辟，破纯度/多世界/回放） | ✅ 已实施 |
 
 ---
 

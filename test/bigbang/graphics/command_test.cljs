@@ -99,3 +99,20 @@
       (is (= "" (.-innerHTML host)))
       (surface/mount! c host)
       (is (str/includes? (.-innerHTML host) "<rect x=\"1\" y=\"2\"")))))
+
+(deftest image-unwraps-assets-entry
+  (testing "image 命令图源：assets 条目 {:img :w :h} 自动解包，裸元素/ISurface 直通"
+    (let [c (recorder 100 100)
+          el (js-obj "tag" "fake-img")]
+      (cmd/render! c [(cmd/image {:img el :w 16 :h 16} 5 6)
+                      (cmd/image el 7 8)])
+      (is (= [[:image el 5 6]
+              [:image el 7 8]]
+             (calls c))))))
+
+(deftest image-nil-source-throws-loud
+  (testing "图源为 nil（assets 忘声明/键名错）→ 解释器精确报错，而非 drawImage 神秘崩溃"
+    (let [c (recorder 100 100)]
+      (is (thrown-with-msg? js/Error #"图源为 nil"
+            (cmd/render! c [(cmd/image (:hero {}) 0 0)]))))))
+

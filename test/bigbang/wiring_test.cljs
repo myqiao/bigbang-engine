@@ -65,7 +65,7 @@
                :surface   [32 32]
                :tick-rate 20
                :on-tick   (fn [s] (update s :n inc))
-               :on-draw   (fn [s _a]
+               :on-draw   (fn [s]
                             (swap! drawn conj s)
                             [[:rect (:n s) 0 1 1 {:fill "#f60"}]])}}))
 
@@ -100,7 +100,7 @@
         (-> (bb/start! {:init      {:n 42}
                         :tick-rate 20
                         :on-tick   (fn [s] (update s :n inc))
-                        :on-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])
+                        :on-draw   (fn [s] (swap! drawn conj s) [[:rect]])
                         :surface   [32 32]})
             (.then (fn [stop-fn]
                      (is (= [{:n 42}] @drawn))
@@ -129,7 +129,7 @@
           example {:init      (fn [_] {:count 0})
                    :tick-rate 20
                    :on-key    (fn [s _k] (update s :count inc))
-                   :on-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])
+                   :on-draw   (fn [s] (swap! drawn conj s) [[:rect]])
                    :surface   [32 32]}]
       (-> (bb/start! example)
           (.then (fn [stop-fn]
@@ -153,7 +153,7 @@
           example {:init      (fn [_] {})
                    :tick-rate 20
                    :on-mouse  (fn [s pos] (assoc s :last pos))
-                   :on-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])
+                   :on-draw   (fn [s] (swap! drawn conj s) [[:rect]])
                    :surface   [32 32]}]
       (-> (bb/start! example)
           (.then (fn [stop-fn]
@@ -203,7 +203,7 @@
     (let [fb (fresh-fake-browser!)]
       (-> (bb/start! {:init      (fn [_] {})
                       :tick-rate 20
-                      :on-draw   (fn [_s _a] [[:rect]])
+                      :on-draw   (fn [_s] [[:rect]])
                       :clear-mode :fade})
           (.then (fn [stop-fn]
                    (testing "fade 模式：不用 clearRect，用半透明 fillRect 覆盖"
@@ -234,7 +234,7 @@
                       :mount     "ex01"
                       :surface   [32 32]
                       :tick-rate 20
-                      :on-draw   (fn [_s _a] [[:rect]])})
+                      :on-draw   (fn [_s] [[:rect]])})
           (.then (fn [stop-fn]
                    (testing "契约 :mount 指定 id → 引擎按它查找挂载点"
                      (is (= ["ex01"] @(:mount-ids fb))))
@@ -248,7 +248,7 @@
       (-> (bb/start! {:init      (fn [_] {:x 5})
                       :surface   [32 32]
                       :tick-rate 20
-                      :on-draw   (fn [s _a c] (surface/rect! c (:x s) 0 1 1 {:fill "#f60"}))
+                      :on-draw   (fn [s c] (surface/rect! c (:x s) 0 1 1 {:fill "#f60"}))
                       :renderer  :immediate})
           (.then (fn [stop-fn]
                    (testing "命令式逃生口：:renderer :immediate + 3 参 :on-draw 直接落 ctx"
