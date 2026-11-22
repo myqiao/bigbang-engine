@@ -4,7 +4,6 @@
    覆盖：init 双形态、事件队列顺序消化、tick 对账、stop-when、
    stop 拆装、鼠标事件、fade 模式、渲染策略注入、:mount 挂载点接线。"
   (:require [cljs.test :refer [deftest is testing async]]
-            [clojure.string :as str]
             [bigbang.core :as bb]
             [bigbang.renderer :as r]))
 
@@ -97,7 +96,7 @@
 (deftest init-accepts-pure-data
   (testing ":init 纯数据形态：直接作为初始状态"
     (async done
-      (let [fb (fresh-fake-browser!)
+      (let [_fb (fresh-fake-browser!)   ; 只装假环境（本测试不消费记录器）
             drawn (atom [])]
         (-> (bb/start! {:init      {:n 42}
                         :tick-rate 20

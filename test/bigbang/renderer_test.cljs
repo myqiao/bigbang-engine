@@ -3,8 +3,7 @@
   (:require [cljs.test :refer [deftest is testing]]
             [bigbang.renderer :as r]
             [bigbang.graphics.surface :as surface]
-            [bigbang.graphics.surface.recorder :refer [recorder calls]]
-            [bigbang.graphics.command :as cmd]))
+            [bigbang.graphics.surface.recorder :refer [recorder calls]]))
 
 (deftest data-renderer-renders-to-draw-output
   (testing "数据式：to-draw 产图形值 → 解释器落到画布"

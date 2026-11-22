@@ -123,7 +123,7 @@
    返回 stop-fn（停止循环、拆除监听）。"
   [ex]
   (let [{:keys [init on-tick on-key on-mouse stop-when
-                tick-rate surface assets clear-mode mount]
+                tick-rate surface clear-mode mount]
          :or  {tick-rate default-tick-rate
                clear-mode :solid
                mount    default-mount}} ex
