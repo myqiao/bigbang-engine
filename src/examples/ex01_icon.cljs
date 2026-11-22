@@ -2,8 +2,9 @@
   "例 1：弹跳图标。
    32×32 的图标在居中的边框区域内每 tick 走 1px，碰边反弹。
    状态 = 纯 CLJS map；绘制 = 数据式（默认风格，:renderer 省略）——
-   on-draw 纯函数产命令树，node 可测可断言。"
-  (:require [bigbang.core :as bb]))
+   on-draw 纯函数产命令树（统一走 cmd 构造器拼写），node 可测可断言。"
+  (:require [bigbang.core :as bb]
+            [bigbang.graphics.command :as cmd]))
 
 (def frame       ; 640×480 画布里居中的 592×432 边框区域
   {:left 24 :top 24 :right 616 :bottom 456})
@@ -29,8 +30,8 @@
    未声明 :assets → 形参只写 state（引擎恒传 assets={}，用不上就省略）"
   [s]
   (let [{:keys [x y]} s]
-    [[:rect 24 24 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}]
-     [:rect x y icon-size icon-size {:fill "#f60"}]]))
+    [(cmd/rect 24 24 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2})
+     (cmd/rect x y icon-size icon-size {:fill "#f60"})]))
 
 (def example
   {:init      (fn [_rng] {:x 304 :y 224 :dx 1 :dy 1})  ; 从画布中心 (320,240) 出发
