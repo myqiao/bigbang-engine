@@ -11,7 +11,8 @@
 
 (def icon-size 32)
 
-(def panel (img/rect 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}))  ; 图 = 值，命名一次
+(def panel (img/at 24 24                                  ; 面板 = 位于 (24,24) 的图（位置焊死在 def 里）
+                   (img/rect 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2})))
 (def icon  (img/rect icon-size icon-size {:fill "#f60"}))
 
 (defn- bounce
@@ -30,12 +31,10 @@
     (assoc s :x (+ x dx) :y (+ y dy) :dx dx :dy dy)))
 
 (defn- on-draw
-  "名词派：这一帧 = 图标叠在面板上的组合图（纯函数）。
+  "名词派：这一帧 = 把图标画到面板图上（纯函数）。
    未声明 :assets → 形参只写 state（引擎恒传 assets={}，用不上就省略）"
   [{:keys [x y]}]
-  (img/place icon x y
-             (img/place panel 24 24
-                        img/empty-image)))
+  (img/place icon x y panel))
 
 ;; :mount 不设 → 默认挂载点 <div id="bigbang-app">（个别页面 id 不同才配置）
 (def example

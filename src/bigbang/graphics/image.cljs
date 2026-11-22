@@ -34,15 +34,22 @@
 
 ;; ---- 组合（关系写进函数名，产物仍是 IR 片段）----
 
+(defn at
+  "位于 (x,y) 的 img（外接框左上角对齐）——给一张图它自己的位置。
+   图静位动：静态图在 def 里用 at 焊死位置，动态位置走 place 参数。"
+  [x y img]
+  [[:translate x y img]])
+
 (def empty-image
-  "空图：组合的单位元——什么都没有的图。叠加从这里开始；
-   显式写出它 = 每个 place 都是完整的句子（\"放到谁上面\"有答案）。
-   清屏由 :clear-mode 负责，底板不画任何东西。"
+  "空图：组合的单位元——什么都没有的图。
+   罕用：有真实底图时 place 的 under 垫它；真的凭空画时 on-draw 直接返回
+   at/图元片段即可。清屏由 :clear-mode 负责，底板不画任何东西。"
   [])
 
 (defn place
-  "把 img 放到 (x,y)（外接框左上角对齐），垫在 under 之上（后画盖前画）。
-   under 必填——底板用 img/empty-image（单位元）。"
+  "把 img 叠到 under 这张图上，位置 (x,y) 相对整帧（外接框左上角对齐）。
+   under 是一张真实存在的图（at/组合的产物）——每个 place 的宾语都真实；
+   凭空画（无底图）不需要 place，直接 at。"
   [img x y under]
   (into (vec under)
         [[:translate x y img]]))
