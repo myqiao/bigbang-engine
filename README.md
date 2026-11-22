@@ -4,7 +4,7 @@
 
 核心是一个约 300 行的 **big-bang 内核**（复刻 HTDP `2htdp/universe` 模型）+
 一个**独立的命令式绘图库**。引擎负责时间与事件（事件队列 + 固定步长循环），
-每个例题只是一组**纯函数 handler**——`:init` + `:on-tick` + `:to-draw`（产出
+每个例题只是一组**纯函数 handler**——`:init` + `:on-tick` + `:renderer`（注入
 图形值，纯数据），状态不可变，逻辑与绘制全部无 DOM 可测。
 
 > 架构的完整设计与推导见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，
@@ -124,11 +124,10 @@ bigbang_engine/
    :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
    :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
    :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
-   :draw!     (fn [s assets surface] ...)      ; 命令式（默认）：直接用 Surface 画
-   :to-draw   (fn [s assets] 图形值)            ; 数据式（可选）：产命令向量 → 解释器
+   :renderer  (r/immediate-renderer draw-fn)   ; 绘制策略注入（命令式或数据式，二选一）
    :stop-when (fn [s] ...)                     ; 可选：返回 true 即停
    :clear-mode :solid                          ; :fade 为残影类例题（半透明覆盖）
-   :assets    {:hero "assets/hero.bmp"}})      ; 可选：素材 preload 后注入 :to-draw 第 2 参数
+   :assets    {:hero "assets/hero.bmp"}})      ; 可选：素材 preload 后注入绘制第 2 参数
 
 ;; 启动：返回 stop-fn
 (bigbang.core/start! example mount-el)
@@ -137,8 +136,7 @@ bigbang_engine/
 关键纪律：
 
 - **状态永远是纯 CLJS 数据**（map/vector/number），不可变更新 + 结构性共享
-- **绘制风格二选一，不混用**：`:draw!` 命令式（默认，拿到 Surface 直接画）/
-  `:to-draw` 数据式（产图形值，可断言）——引擎只调 Renderer 接口；
+- **绘制策略注入**：`:renderer` 直注策略对象（命令式 immediate-renderer / 数据式 data-renderer，二选一）——引擎只调 Renderer 接口；
   cmd/render! 不暴露给例题（引擎内部调用）
 - **事件即数据**：键盘/鼠标事件入队，每帧头按到达顺序消化——顺序确定，可回放
 - **固定步长循环**：逻辑每 `tick-rate` ms 固定走一步（纯函数 `accumulate`），
@@ -258,7 +256,7 @@ npx shadow-cljs release app
 
 - **CLJS 渠道**（主）：发布 `src/bigbang/` 源码包到 Clojars（或 Git 依赖），
   消费者 `(:require [bigbang.core :as bb] [bigbang.graphics.command :as cmd])`
-  → `(bb/start! ex mount)`，例题 `:to-draw` 产命令数据
+  → `(bb/start! ex mount)`，例题 `:renderer` 注入渲染策略
 - **JS 渠道**（可选）：shadow-cljs `:target :npm-module` 出 npm 包
 
 ---
@@ -272,20 +270,20 @@ npx shadow-cljs release app
 ```clojure
 (ns examples.exNN-xxx
   (:require [bigbang.core :as bb]
-            [bigbang.graphics.command :as cmd]
+            [bigbang.graphics.renderer :as r]
             [bigbang.graphics.surface :as surface]))
 
 (defn- on-tick [s] ...)          ; 纯函数，可 node 直测
 
 (defn- draw! [s _assets c]       ; 命令式：拿到 Surface 直接画
-  (cmd/rect! c (:x s) (:y s) 32 32 {:fill "#f60"}))
+  (surface/rect! c (:x s) (:y s) 32 32 {:fill "#f60"}))
 
 (def example
   {:init    (fn [_rng] {:x 320 :y 240})
    :surface [640 480]            ; 引擎代建主画布并挂载
    :tick-rate 20
    :on-tick  on-tick
-   :draw!    draw!})
+   :renderer (r/immediate-renderer draw!)})
 
 (defn main []                    ; 独立页面入口
   (bb/start! example (js/document.getElementById "app")))

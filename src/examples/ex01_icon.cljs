@@ -1,9 +1,9 @@
 (ns examples.ex01-icon
   "例 1：弹跳图标。
    32×32 的图标在居中的边框区域内每 tick 走 1px，碰边反弹。
-   状态 = 纯 CLJS map；:draw! 命令式绘制（拿到 Surface 直接画）。
-   绘制风格二选一：本例用命令式（不与数据式混用）。"
+   状态 = 纯 CLJS map；绘制策略：命令式（immediate-renderer 注入）。"
   (:require [bigbang.core :as bb]
+            [bigbang.graphics.renderer :as r]
             [bigbang.graphics.surface :as surface]))
 
 (def frame       ; 640×480 画布里居中的 592×432 边框区域
@@ -39,7 +39,7 @@
    :surface   [640 480]
    :tick-rate 20
    :on-tick   on-tick
-   :draw!     draw!})
+   :renderer  (r/immediate-renderer draw!)})
 
 ;; 独立页面入口：public/ex01.html 的 <div id="app">（shadow-cljs :init-fn 调用）
 (defn main []

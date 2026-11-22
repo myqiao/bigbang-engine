@@ -1,13 +1,12 @@
 (ns bigbang.wiring-test
-  "引擎接线测试（新架构）：事件队列 + 画布注入 + 数据式绘制。
+  "引擎接线测试（新架构）：事件队列 + 画布/渲染策略注入 + 数据式绘制。
    假浏览器桩（假 DOM/假 rAF/假时钟）node 直跑——
    覆盖：init 双形态、事件队列顺序消化、tick 对账、stop-when、
-   stop 拆装、鼠标事件、fade 模式。"
+   stop 拆装、鼠标事件、fade 模式、渲染策略注入。"
   (:require [cljs.test :refer [deftest is testing async]]
             [clojure.string :as str]
             [bigbang.core :as bb]
-            [bigbang.graphics.surface :as surface]
-            [bigbang.graphics.canvas :as canvas]))
+            [bigbang.graphics.renderer :as g]))
 
 ;; ---- 假浏览器桩 ----
 
@@ -58,7 +57,7 @@
     (cb @fake-time)))
 
 (defn- counter-example
-  "带绘制记录的测试例题：每 tick :n+1；to-draw 产出命令数据"
+  "带绘制记录的测试例题：每 tick :n+1；渲染策略 = 数据式（to-draw 产命令）"
   []
   (let [drawn (atom [])]
     {:drawn drawn
@@ -66,9 +65,10 @@
                :surface   [32 32]
                :tick-rate 20
                :on-tick   (fn [s] (update s :n inc))
-               :to-draw   (fn [s _assets]
-                            (swap! drawn conj s)
-                            [[:rect (:n s) 0 1 1 {:fill "#f60"}]])}}))
+               :renderer  (g/data-renderer
+                            (fn [s _a]
+                              (swap! drawn conj s)
+                              [[:rect (:n s) 0 1 1 {:fill "#f60"}]]))}}))
 
 (defn- safe-done [done]
   (fn [e]
@@ -101,7 +101,7 @@
         (-> (bb/start! {:init      {:n 42}
                         :tick-rate 20
                         :on-tick   (fn [s] (update s :n inc))
-                        :to-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])
+                        :renderer  (g/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
                         :surface   [32 32]}
                        (:mount fb))
             (.then (fn [stop-fn]
@@ -129,10 +129,10 @@
     (let [fb (fresh-fake-browser!)
           drawn (atom [])
           example {:init      (fn [_] {:count 0})
-                   :surface   [32 32]
                    :tick-rate 20
                    :on-key    (fn [s _k] (update s :count inc))
-                   :to-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])}]
+                   :renderer  (g/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
+                   :surface   [32 32]}]
       (-> (bb/start! example (:mount fb))
           (.then (fn [stop-fn]
                    (let [kd (get @(:win-events fb) "keydown")]
@@ -153,10 +153,10 @@
     (let [fb (fresh-fake-browser!)
           drawn (atom [])
           example {:init      (fn [_] {})
-                   :surface   [32 32]
                    :tick-rate 20
                    :on-mouse  (fn [s pos] (assoc s :last pos))
-                   :to-draw   (fn [s _a] (swap! drawn conj s) [[:rect]])}]
+                   :renderer  (g/data-renderer (fn [s _a] (swap! drawn conj s) [[:rect]]))
+                   :surface   [32 32]}]
       (-> (bb/start! example (:mount fb))
           (.then (fn [stop-fn]
                    (let [md (get @(:cnv-events fb) "mousedown")]
@@ -202,13 +202,12 @@
 
 (deftest fade-clear-mode-uses-alpha-fill
   (async done
-    (let [fb (fresh-fake-browser!)
-          example {:init      (fn [_] {})
-                   :surface   [32 32]
-                   :tick-rate 20
-                   :to-draw   (fn [_s _a] [[:rect]])
-                   :clear-mode :fade}]
-      (-> (bb/start! example (:mount fb))
+    (let [fb (fresh-fake-browser!)]
+      (-> (bb/start! {:init      (fn [_] {})
+                      :tick-rate 20
+                      :renderer  (g/data-renderer (fn [_s _a] [[:rect]]))
+                      :clear-mode :fade}
+                     (:mount fb))
           (.then (fn [stop-fn]
                    (testing "fade 模式：不用 clearRect，用半透明 fillRect 覆盖"
                      (is (some #(= "fillRect" (first %)) @(:ctx-calls fb)))
@@ -216,39 +215,3 @@
                    (stop-fn)
                    (done)))
           (.catch (safe-done done))))))
-
-(deftest draw-bang-receives-surface-and-draws
-  (testing ":draw! 命令式：拿到注入的 Surface 直接画（ctx 记录器断言）"
-    (async done
-      (let [fb (fresh-fake-browser!)
-            painted (atom [])]
-        (-> (bb/start! {:init      (fn [_] {})
-                        :tick-rate 20
-                        :draw!     (fn [_s _a c]
-                                     (surface/rect! c 0 0 1 1 {:fill "#fff"})
-                                     (swap! painted conj (canvas/ctx-of c)))
-                        :surface   [32 32]}
-                       (:mount fb))
-            (.then (fn [stop-fn]
-                     (is (= 1 (count @painted)))
-                     (is (some #(= "fillRect" (first %)) @(:ctx-calls fb))))
-                     (stop-fn)
-                     (done)))
-            (.catch (safe-done done)))))))
-
-(deftest data-and-immediate-order
-  (testing "双键同给：数据先（解释器）、命令后（直接画）"
-    (async done
-      (let [fb (fresh-fake-browser!)]
-        (-> (bb/start! {:init      (fn [_] {})
-                        :tick-rate 20
-                        :to-draw   (fn [_s _a] [[:rect 0 0 1 1 {:fill "#f60"}]])
-                        :draw!     (fn [_s _a c] (surface/rect! c 5 5 1 1 {:fill "#fff"}))
-                        :surface   [32 32]}
-                       (:mount fb))
-            (.then (fn [stop-fn]
-                     (let [fills (filter #(= "fillRect" (first %)) @(:ctx-calls fb))]
-                       (is (= [[0 0] [5 5]] (map #(subvec (vec %) 1 3) fills)))))
-                     (stop-fn)
-                     (done)))
-            (.catch (safe-done done)))))))

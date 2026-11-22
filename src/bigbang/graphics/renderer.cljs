@@ -1,13 +1,11 @@
 (ns bigbang.graphics.renderer
   "渲染策略：把\"世界\"画到\"画布\"上的可注入组件（策略模式，绘图子系统 L2 的引擎侧入口）。
    引擎只依赖 Renderer 接口——每帧一次 paint，怎么画由注入的实现决定。
-   两种实现（二选一，不混用）：
-   - DataRenderer      数据式：调例题 :to-draw 产图形值 → render! 解释器
-   - ImmediateRenderer 命令式：把 Surface 交给例题的 :draw! 直接画
-   例题契约的糖（coerce-renderer 归一化）：
-     :to-draw → DataRenderer；:draw! → ImmediateRenderer；
-     显式 :renderer（自有 Renderer 实现）优先；
-     二者都给 = 配置错误（抛错——风格不混用）。"
+   两种实现（例题二选一注入，不混用）：
+   - DataRenderer      数据式：调例题的 to-draw 纯函数产图形值 → render! 解释器
+   - ImmediateRenderer 命令式：把 Surface 交给例题的 draw! 直接画
+   例题契约：:renderer 注入策略对象（用 data-renderer / immediate-renderer
+   工厂构造，或自有实现）——例题代码不接触 render!。"
   (:require [bigbang.graphics.command :as cmd]))
 
 (defprotocol Renderer
@@ -40,17 +38,7 @@
   (ImmediateRenderer. draw-fn))
 
 (defn coerce-renderer
-  "例题契约 → Renderer（糖归一化）。
-   显式 :renderer（自有实现）优先；
-   否则按糖键包装：:to-draw → 数据式；:draw! → 命令式；
-   两个糖键都给 = 配置错误（风格不混用，抛错响亮失败）；
-   都没有 → 抛错（缺绘制策略）。"
-  [{:keys [renderer to-draw draw!] :as cfg}]
-  (if renderer
-    renderer
-    (if (and to-draw draw!)
-      (throw (ex-info "绘制风格二选一：:to-draw 与 :draw! 不能同时提供" cfg))
-      (cond
-        to-draw (data-renderer to-draw)
-        draw!   (immediate-renderer draw!)
-        :else   (throw (ex-info "缺少绘制策略：请提供 :renderer / :to-draw / :draw! 之一" {}))))))
+  "例题契约 → Renderer：校验并取出注入的渲染策略。"
+  [{:keys [renderer]}]
+  (or renderer
+      (throw (ex-info "缺少渲染策略：请在契约中提供 :renderer（data-renderer / immediate-renderer / 自有实现）" {}))))

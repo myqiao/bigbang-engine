@@ -105,9 +105,7 @@
       :on-tick   fn[state]→state'             时间推进（纯函数）
       :on-key    fn[state key]→state'         事件经队列，每帧头消化
       :on-mouse  fn[state pos]→state'         pos = {:x :y :kind}
-      :renderer  ISurface 风格的 Renderer 对象  显式注入绘制策略（可选）
-      :to-draw   fn[state assets]→图形值      数据式糖（自动包成 DataRenderer）
-      :draw!     fn[state assets surface]      命令式糖（自动包成 ImmediateRenderer）
+      :renderer  Renderer 对象（绘制策略注入）——用 graphics.renderer 的工厂构造
       :stop-when fn[state]→bool
       :clear-mode :solid | :fade              fade 为残影
       :assets    {:k \"路径\"}                 素材预加载}

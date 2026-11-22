@@ -1,5 +1,5 @@
 (ns bigbang.graphics.renderer-test
-  "渲染策略测试：Data/Immediate 两实现 + 糖归一化（node 直跑，记录器断言）。"
+  "渲染策略测试：Data/Immediate 实现 + :renderer 校验（node 直跑，记录器断言）。"
   (:require [cljs.test :refer [deftest is testing]]
             [bigbang.graphics.renderer :as r]
             [bigbang.graphics.surface :as surface]
@@ -20,17 +20,11 @@
       (r/paint r {:x 9} {} c)
       (is (= [[:rect 9 0 1 1 {}]] (calls c))))))
 
-(deftest coerce-renderer-sugar
-  (testing ":to-draw 糖 → DataRenderer"
-    (let [c (recorder 10 10)
-          r (r/coerce-renderer {:to-draw (fn [_w _a] [[:rect 0 0 1 1 {:fill "#f60"}]])})]
-      (r/paint r {} {} c)
-      (is (= [[:rect 0 0 1 1 {:fill "#f60"}]] (calls c)))))
-  (testing ":draw! 糖 → ImmediateRenderer"
-    (let [c (recorder 10 10)
-          r (r/coerce-renderer {:draw! (fn [_w _a s] (surface/rect! s 1 1 1 1 {}))})]
-      (r/paint r {} {} c)
-      (is (= [[:rect 1 1 1 1 {}]] (calls c))))))
-(deftest coerce-throws-without-strategy
-  (testing "没有任何绘制策略 → 响亮失败"
-    (is (thrown-with-msg? js/Error #"缺少绘制策略" (r/coerce-renderer {})))))
+(deftest coerce-renderer-returns-injected-strategy
+  (let [strategy (r/data-renderer (fn [_w _a] [[:rect 0 0 1 1 {:fill "#f60"}]]))]
+    (testing ":renderer 注入的对象原样返回"
+      (is (= strategy (r/coerce-renderer {:renderer strategy}))))))
+
+(deftest coerce-renderer-throws-without-strategy
+  (testing "没有 :renderer → 响亮失败"
+    (is (thrown-with-msg? js/Error #"缺少渲染策略" (r/coerce-renderer {})))))

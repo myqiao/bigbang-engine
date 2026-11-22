@@ -60,8 +60,7 @@
  :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
  :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
  :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
- :draw!     (fn [s assets surface] ...)      ; 命令式糖：直接用 Surface 画（默认书写风格）
- :to-draw   (fn [s assets] 图形值)            ; 数据式糖：产命令向量 → 自动包成 DataRenderer
+ :renderer  (r/immediate-renderer draw-fn)   ; 绘制策略注入（命令式或数据式，二选一）
  :stop-when (fn [s] ...)
  :clear-mode :solid                          ; 默认清屏；:fade 为残影类例题
  :assets    {:hero "assets/hero.bmp"}}       ; 可选：素材预加载
@@ -481,7 +480,7 @@ shadow-cljs.edn 加一行 module。
 | 5 | :canvas → :surface 字段改名 | 字段名与类型名一致 | ✅ 已实施 |
 | 6 | 画布模块改名 canvas → surface | 引擎侧与库侧术语统一（Surface = 画布对象） | ✅ 已实施 |
 | 7 | 前景/背景色作为画布属性 | **否决**——状态塞回画布对象 = 惊讶不是特性；def 常量/state 驱动零机制替代；演示实验证明了怪异 | ❌ 否决 |
-| 8 | :draw! 命令式为默认书写风格（immediate） | **反转**（初版否决）：作者体验优先；画面断言由接线层 ctx 记录器覆盖；数据式（:to-draw）保留为可选糖；**例题二选一不混用** | ✅ 反转已实施 |
+| 8 | :draw! 命令式为书写风格 | **反转**（初版否决）：作者体验优先；画面断言由接线层 ctx 记录器覆盖；数据式（:to-draw）保留为可选糖；**例题二选一不混用** | ✅ 已实施 |
 | 9 | 裸命令与组合子"混用" | 同一门命令语言的两种粒度（扁平 = 树的退化形态），解释器递归处理 | ✅ 设计定稿（组合子层未建） |
 | 10 | 命令与 ISurface 方法不必一一对应 | 不同契约：描述 vs 能力；映射在解释器（一条命令可调多次方法）；红线：命令无生命周期/逃生口 | ✅ 设计定稿 |
 | 11 | 离屏烘焙安放 | 静态底图=初始化烘一次；动态=默认每帧直产（书规模够）；脏检查为已知微小妥协 | ✅ 设计定稿 |
@@ -489,6 +488,7 @@ shadow-cljs.edn 加一行 module。
 | 13 | 颜色决策纯函数化 | pick-fill（显式 :fill > fg > 回落）曾被提议做画布属性缺省色——随 #7 一并否决 | ❌ 随 #7 否决 |
 | 14 | 渲染策略注入（Renderer 接口 + Data/Immediate 两实现 + 糖归一化） | 引擎零绘制知识；第三种渲染风格 = 加实现；混用已否决（ADR #15） | ✅ 已实施 |
 | 15 | 例题绘制风格二选一，不混用；cmd/render! 不暴露给业务端（引擎 DataRenderer 内部调用；独立使用绘图库的页面/工具除外） | 业务端混用两种笔迹 = 惊讶与不可测；引擎契约保持单一 | ✅ 已定稿 |
+| 16 | 移除 :to-draw/:draw! 糖键，契约统一为 :renderer 直注 | 不混用定稿后糖键失去存在意义；依赖注入统一（init/surface/renderer 三件套） | ✅ 已实施 |
 
 ---
 
@@ -510,7 +510,7 @@ shadow-cljs.edn 加一行 module。
 | 书里的 Delphi | big-bang 模型 |
 |---|---|
 | TTimer Interval=20 / OnTimer | `:tick-rate 20` + `:on-tick` |
-| Canvas 绘图 / Image 组件 | `:draw!`/`:to-draw` → Renderer 策略 → Surface（数据/命令双风格） |
+| Canvas 绘图 / Image 组件 | `:renderer` 注入渲染策略 → paint → Surface |
 | OnKeyDown / OnMouseDown | `:on-key` / `:on-mouse`（经事件队列） |
 | FormCreate 初始化 | `:init`（数据或 fn[rng]） |
 | 结束条件（如星星全陨落） | `:stop-when` |

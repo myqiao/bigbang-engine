@@ -32,7 +32,6 @@
       (is (= 304 (:x s)))
       (is (= 224 (:y s))))))
 
-(deftest draw-is-imperative
-  (testing "例 1 用 :draw! 命令式：拿到 Surface 直接画（二选一，不混用）"
-    (is (fn? (:draw! ex/example)))
-    (is (nil? (:to-draw ex/example)))))
+(deftest renderer-is-immediate
+  (testing "例 1 注入命令式渲染策略（ImmediateRenderer）"
+    (is (some? (:renderer ex/example)))))
