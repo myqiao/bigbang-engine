@@ -255,10 +255,10 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
           (cmd/rect (:x t) (:y t) 32 32 {:fill "#b5651d"}))))
 
 (def map-buf (g/bitmap 640 480))               ; 不挂载 = 离屏
-(cmd/render! map-buf (map-cmds tiles))         ; 烘焙：底图画一次，像素存进位图
+(interpreter/render! map-buf (map-cmds tiles))         ; 烘焙：底图画一次，像素存进位图
 
 ;; 每帧：把 map-buf 整块当图源盖到可见画布上，再画主角
-(cmd/render! view [(cmd/image map-buf 0 0)
+(interpreter/render! view [(cmd/image map-buf 0 0)
                    (cmd/image hero (:x s) (:y s))])
 ```
 
@@ -346,7 +346,7 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
   L0 平台 ctx
 ```
 
-- **公共面只有一个函数**：`render(命令, 画布)`——命令是数据，画布是目标，解释器是执行者
+- **公共面只有两个**：`cmd/*`（构造器，产数据）+ `interpreter/render!`（解释器，执行）——命令是数据，画布是目标，解释器是执行者
 - **换后端 = 加一个 ISurface 实现**（SVG/记录器已实现）；词汇表随例题生长（未知命令忽略）
 - **画布对象多实例独立**：挂载决定可见性，各画各的；离屏盖章 = 画布当图源传给 image 命令
 - **与引擎解耦双向成立**：绘图库不知道引擎（演示页独立运行）；引擎只是它的用户
@@ -365,7 +365,8 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 | `bigbang/graphics/surface/bitmap.cljs` | 位图实现：真画布（挂载 / 每帧渲染 / fade / raw-ctx 逃生口） | Image 组件、BitBlt |
 | `bigbang/graphics/surface/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
 | `bigbang/graphics/surface/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
-| `bigbang/graphics/command.cljs` | 命令语言：构造器（词汇表）+ `render!` 解释器（递归走树；换后端 = 加画布实现；`[:draw f]` 逃生） | ——（自建，超书） |
+| `bigbang/graphics/command.cljs` | 命令词汇表：纯数据构造器（名词侧，零依赖不碰画布） | ——（自建，超书） |
+| `bigbang/graphics/interpreter.cljs` | 命令解释器：`render!` 逐条落到 ISurface（动词侧，递归走树；换后端 = 加画布实现；`[:draw f]` 逃生） | ——（自建，超书） |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
 特效对照：
@@ -400,7 +401,8 @@ E:\coding\bigbang_engine\
 │  │  ├─ core.cljs          #    事件队列 + accumulator 调度 + 画布/挂载归一化 + 清单解释
 │  │  ├─ input.cljs         #    DOM 事件 → 数据事件入队
 │  │  ├─ graphics/          #    独立绘图库（与引擎零依赖）
-│  │  │  ├─ command.cljs    #      命令语言：构造器词汇表 + render! 解释器
+│  │  │  ├─ command.cljs    #      命令词汇表：纯数据构造器（名词侧）
+│  │  │  ├─ interpreter.cljs #     命令解释器：render! 逐条落画布（动词侧，唯一落笔点）
 │  │  │  └─ surface/        #      ISurface 接口 + bitmap/svg/recorder 三实现
 │  │  └─ math.cljs          #    （轨迹篇再加）
 │  └─ examples/
@@ -508,7 +510,7 @@ shadow-cljs.edn 加一行 module。
 | 12 | 粒子阶梯 | 几百常规 / 几千批处理命令+类型化数组 / 数万盖章累积 / WebGL 超纲 | ✅ 设计定稿 |
 | 13 | 颜色决策纯函数化 | pick-fill（显式 :fill > fg > 回落）曾被提议做画布属性缺省色——随 #7 一并否决 | ❌ 随 #7 否决 |
 | 14 | 渲染策略注入（Renderer 接口 + Data/Immediate 两实现 + 糖归一化） | 引擎零绘制知识；第三种渲染风格 = 加实现；混用已否决（ADR #15） | ✅ 已实施 |
-| 15 | 例题绘制风格二选一，不混用；cmd/render! 不暴露给业务端（引擎 DataRenderer 内部调用；独立使用绘图库的页面/工具除外） | 业务端混用两种笔迹 = 惊讶与不可测；引擎契约保持单一 | ♻️ 已由 #21 修订（单一数据路径，[:draw f] 为帧内逃生） |
+| 15 | 例题绘制风格二选一，不混用；interpreter/render! 不暴露给业务端（引擎 DataRenderer 内部调用；独立使用绘图库的页面/工具除外） | 业务端混用两种笔迹 = 惊讶与不可测；引擎契约保持单一 | ♻️ 已由 #21 修订（单一数据路径，[:draw f] 为帧内逃生） |
 | 16 | 移除 :to-draw/:draw! 糖键，契约统一为 :renderer 直注 | 不混用定稿后糖键失去存在意义；依赖注入统一（init/surface/renderer 三件套） | ♻️ 已由 #19 修订 |
 | 17 | Renderer 从 graphics 子树上移到引擎层（bigbang.renderer） | 策略驱动是引擎职责（何时画/画多少由引擎调度）；graphics 回归"纯落笔手段"，子树对引擎零依赖 | ♻️ 随 #21 删除（策略层消失） |
 | 18 | 挂载点入契约 :mount（元素 id，默认 "bigbang-app"，通常不设），start! 只收契约一个参数 | 页面接线属于例题配置而非调用姿势——与 :init/:surface/:renderer 同为注入项，契约自足；页面统一 bigbang-app div，个别 id 不同才配置；ISurface 注入时不查挂载点 | ✅ 已实施 |

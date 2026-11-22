@@ -1,129 +1,19 @@
 (ns bigbang.graphics.command-test
-  "绘图库独立测试：解释器用记录器/SVG 画布验证，零 DOM（node 直跑）。"
+  "命令词汇表测试：构造器产出即纯数据（不涉及解释器——render! 的测试在 interpreter_test）。"
   (:require [cljs.test :refer [deftest is testing]]
-            [clojure.string :as str]
-            [bigbang.graphics.surface :as surface]
-            [bigbang.graphics.surface.recorder :refer [recorder calls]]
-            [bigbang.graphics.surface.svg :refer [svg svg-str]]
             [bigbang.graphics.command :as cmd]))
 
-(deftest render-logs-commands-in-order
-  (let [c (recorder 100 100)]
-    (cmd/render! c [(cmd/rect 0 0 50 50 {:fill "#f60"})
-                    (cmd/circle 25 25 10 {:fill "#fff"})
-                    (cmd/text "hi" 10 10 {:fill "#ccc"})])
-    (testing "命令按顺序落到记录器（后画的盖前面）"
-      (is (= [[:rect 0 0 50 50 {:fill "#f60"}]
-              [:circle 25 25 10 {:fill "#fff"}]
-              [:text "hi" 10 10 {:fill "#ccc"}]]
-             (calls c))))))
-
-(deftest render-nil-is-noop
-  (let [c (recorder 100 100)]
-    (cmd/render! c nil)
-    (is (= [] (calls c)))))
-
-(deftest unknown-command-is-ignored
-  (testing "未知命令忽略：前向兼容，词汇表随例题生长"
-    (let [c (recorder 100 100)]
-      (cmd/render! c [[:foo 1 2 3]
-                      (cmd/rect 0 0 1 1 {})])
-      (is (= [[:rect 0 0 1 1 {}]] (calls c))))))
-
-(deftest translate-scopes-nested-commands
-  (let [c (recorder 100 100)]
-    (cmd/render! c [(cmd/translate 10 20 [(cmd/rect 0 0 5 5 {:fill "#fff"})])])
-    (is (= [[:save]
-            [:translate 10 20]
-            [:rect 0 0 5 5 {:fill "#fff"}]
-            [:restore]]
-           (calls c)))))
-
-(deftest render-returns-canvas-for-chaining
-  (let [c (recorder 100 100)]
-    (is (= c (cmd/render! c [])))))
-
-(deftest svg-backend-produces-markup
-  (let [c (svg 100 100)]
-    (cmd/render! c [(cmd/rect 1 2 30 40 {:fill "#f60"})
-                    (cmd/circle 50 50 10 {:stroke "#fff"})])
-    (let [s (svg-str c)]
-      (testing "SVG 头带显式尺寸 + viewBox（否则内联显示会撑满容器）"
-        (is (str/includes? s "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\" viewBox=\"0 0 100 100\">")))
-      (testing "无 fill 时 fill=none（对齐位图语义：不填色）"
-        (is (str/includes? s "<rect x=\"1\" y=\"2\" width=\"30\" height=\"40\" fill=\"#f60\"/>"))
-        (is (str/includes? s "<circle cx=\"50\" cy=\"50\" r=\"10\" fill=\"none\" stroke=\"#fff\"/>"))))))
-
-(deftest svg-clear-resets-content
-  (let [c (svg 100 100)]
-    (cmd/render! c [(cmd/rect 0 0 1 1 {:fill "#000"})])
-    (is (str/includes? (svg-str c) "<rect"))
-    (surface/clear! c)
-    (is (not (str/includes? (svg-str c) "<rect")))))
-
-(deftest svg-escapes-text
-  (let [c (svg 100 100)]
-    (cmd/render! c [(cmd/text "<b>&" 5 5 {})])
-    (is (str/includes? (svg-str c) "&lt;b&gt;&amp;"))))
-
-(deftest svg-translate-wraps-group
-  (let [c (svg 100 100)]
-    (cmd/render! c [(cmd/translate 10 20 [(cmd/circle 0 0 5 {:fill "#fff"})])])
-    (let [s (svg-str c)]
-      (is (str/includes? s "<g transform=\"translate(10,20)\">"))
-      (is (str/includes? s "</g>")))))
-
-(deftest stamping-canvas-onto-canvas
-  (testing "画布当图源：离屏/别的画布可以盖到当前画布上"
-    (let [src (recorder 80 60)
-          dst (recorder 100 100)]
-      (cmd/render! dst [(cmd/image src 10 20)])
-      (is (= [[:image src 10 20]] (calls dst))))))
-
-(deftest svg-mount-injects-live-snapshot
-  (testing "svg 可挂载：注入当前快照，之后绘制实时刷新宿主"
-    (let [c (svg 100 100)
-          host #js {}]
-      (surface/mount! c host)
-      (is (str/includes? (.-innerHTML host) "<svg"))
-      (cmd/render! c [(cmd/rect 1 2 30 40 {:fill "#f60"})])
-      (is (str/includes? (.-innerHTML host) "<rect x=\"1\" y=\"2\"")))))
-
-(deftest svg-unmount-detaches-but-keeps-content
-  (testing "unmount：撤下宿主显示，内容保留在对象里，可再挂载"
-    (let [c (svg 100 100)
-          host #js {}]
-      (surface/mount! c host)
-      (cmd/render! c [(cmd/rect 1 2 30 40 {:fill "#f60"})])
-      (surface/unmount! c)
-      (is (= "" (.-innerHTML host)))
-      (surface/mount! c host)
-      (is (str/includes? (.-innerHTML host) "<rect x=\"1\" y=\"2\"")))))
-
-(deftest image-unwraps-assets-entry
-  (testing "image 命令图源：assets 条目 {:img :w :h} 自动解包，裸元素/ISurface 直通"
-    (let [c (recorder 100 100)
-          el (js-obj "tag" "fake-img")]
-      (cmd/render! c [(cmd/image {:img el :w 16 :h 16} 5 6)
-                      (cmd/image el 7 8)])
-      (is (= [[:image el 5 6]
-              [:image el 7 8]]
-             (calls c))))))
-
-(deftest image-nil-source-throws-loud
-  (testing "图源为 nil（assets 忘声明/键名错）→ 解释器精确报错，而非 drawImage 神秘崩溃"
-    (let [c (recorder 100 100)]
-      (is (thrown-with-msg? js/Error #"图源为 nil"
-            (cmd/render! c [(cmd/image (:hero {}) 0 0)]))))))
-
-(deftest draw-command-runs-fn-with-surface-in-order
-  (testing "逃生口：[:draw f] 以 surface 执行 f，与前后命令保序"
-    (let [c (recorder 100 100)]
-      (cmd/render! c [(cmd/rect 0 0 10 10 {:fill "#fff"})
-                      (cmd/draw (fn [s] (surface/rect! s 5 5 20 20 {:fill "#f60"})))
-                      (cmd/rect 1 1 2 2 {:fill "#000"})])
-      (is (= [[:rect 0 0 10 10 {:fill "#fff"}]
-              [:rect 5 5 20 20 {:fill "#f60"}]
-              [:rect 1 1 2 2 {:fill "#000"}]]
-             (calls c))))))
-
+(deftest constructors-produce-plain-data
+  (testing "rect：opts 可省（双形态）"
+    (is (= [:rect 0 0 50 50 {}] (cmd/rect 0 0 50 50)))
+    (is (= [:rect 0 0 50 50 {:fill "#f60"}] (cmd/rect 0 0 50 50 {:fill "#f60"}))))
+  (testing "circle / text：同款双形态"
+    (is (= [:circle 25 25 10 {}] (cmd/circle 25 25 10)))
+    (is (= [:circle 25 25 10 {:fill "#fff"}] (cmd/circle 25 25 10 {:fill "#fff"})))
+    (is (= [:text "hi" 10 10 {}] (cmd/text "hi" 10 10)))
+    (is (= [:text "hi" 10 10 {:fill "#ccc"}] (cmd/text "hi" 10 10 {:fill "#ccc"}))))
+  (testing "image / translate / draw：单形态纯数据"
+    (is (= [:image :src 5 6] (cmd/image :src 5 6)))
+    (is (= [:translate 10 20 [[:rect 0 0 5 5 {}]]]
+           (cmd/translate 10 20 [(cmd/rect 0 0 5 5)])))
+    (is (= [:draw :f] (cmd/draw :f)))))

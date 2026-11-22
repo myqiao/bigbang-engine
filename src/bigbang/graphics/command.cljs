@@ -1,11 +1,10 @@
 (ns bigbang.graphics.command
-  "命令语言：\"画什么\"的数据表达 + 它的解释器（绘图子系统 L2）。
+  "命令语言：\"画什么\"的数据表达——纯数据词汇表（绘图子系统 L2）。
    - 构造器（rect/circle/text/…）：纯函数，产出命令数据——\"画什么\"是一等值，
      可断言、可序列化、构建时与画布无关；
-   - render!：唯一副作用出口——消费命令，调用画布对象（ISurface）执行。
-   词汇表与解释器在同一命名空间：加一种命令只改这一处。
-   未知命令被忽略（前向兼容，词汇随例题生长）。"
-  (:require [bigbang.graphics.surface :as surface]))
+   - 本 ns 是纯名词侧：零依赖、不碰画布；执行侧在 interpreter.cljs
+     （render! 解释器消费这里的产出）——词汇与执行分离。
+   命令为向量：[:关键词 参数 ...]；未知命令被解释器忽略（前向兼容，词汇随例题生长）。")
 
 ;; ---- 词汇表（命令构造器，纯函数）----
 
@@ -40,33 +39,3 @@
    fn 只用 ISurface 方法则后端无关，抓 raw-ctx 则 bitmap-only（自担代价）。"
   [f]
   [:draw f])
-
-;; ---- 解释器（命令 → 画布对象）----
-
-(defn render!
-  "把命令画到 surface 上（surface 为 ISurface 任意实现）。返回 surface（便于链式）。
-   命令为 nil/空时不做任何事；未知命令忽略（前向兼容）。"
-  [surface cmds]
-  (doseq [c cmds]
-    (case (first c)
-      :rect      (let [[_ x y w h opts] c]
-                   (surface/rect! surface x y w h opts))
-      :circle    (let [[_ cx cy r opts] c]
-                   (surface/circle! surface cx cy r opts))
-      :text      (let [[_ s x y opts] c]
-                   (surface/text! surface s x y opts))
-      :image     (let [[_ src x y] c]
-                   (when (nil? src)                     ; assets 忘声明/键名写错 → 精确报错
-                     (throw (ex-info "image 命令的图源为 nil——检查 :assets 是否声明、键名是否正确" {})))
-                   (surface/image! surface
-                                   (if (map? src) (:img src) src)  ; assets 条目 {:img :w :h} 解包
-                                   x y))
-      :translate (let [[_ dx dy sub] c]
-                   (surface/save! surface)
-                   (surface/translate! surface dx dy)
-                   (render! surface sub)          ; 递归：嵌套命令树
-                   (surface/restore! surface))
-      :draw      (let [[_ f] c]                   ; 逃生口：临时直绘（罕见）
-                   (f surface))
-      nil))
-  surface)

@@ -79,7 +79,8 @@ bigbang_engine/
 │  │  ├─ core.cljs             #    事件队列消化 + accumulator 循环 + 画布/挂载归一化 + 清单解释 + 素材 preload
 │  │  ├─ input.cljs            #    DOM 事件 → 数据事件入队（[:key k] / [:mouse pos]）
 │  │  ├─ graphics/             #    独立绘图库（与引擎零依赖，可独立使用）
-│  │  │  ├─ command.cljs       #      命令语言：构造器（词汇表）+ render! 解释器
+│  │  │  ├─ command.cljs       #      命令词汇表：纯数据构造器（名词侧）
+│  │  │  ├─ interpreter.cljs   #      命令解释器：render! 逐条落画布（动词侧，唯一落笔点）
 │  │  │  ├─ surface.cljs       #      ISurface 接口（契约）
 │  │  │  ├─ surface/bitmap.cljs #      位图实现（真画布，可挂载，每帧渲染）
 │  │  │  ├─ surface/svg.cljs    #      SVG 实现（挂载实时显示 / svg-str 导出）
@@ -92,7 +93,8 @@ bigbang_engine/
    │  ├─ core_test.cljs        #    循环数学纯函数测试（accumulate/cap-dt）
    │  ├─ wiring_test.cljs      #    fake-browser 接线测试（假 DOM/假 rAF/假时钟）
    │  └─ graphics/
-   │     ├─ command_test.cljs  #    绘图库测试（解释器 + SVG 断言，node 直跑）
+   │     ├─ command_test.cljs  #    词汇表测试（构造器产纯数据，node 直跑）
+   │     ├─ interpreter_test.cljs #  解释器测试（清单逐条落地 + SVG 断言，node 直跑）
    │     └─ surface_test.cljs  #    画布实现测试（svg/recorder 生命周期与语义）
    └─ examples/
       └─ ex01_icon_test.cljs   #    例题纯逻辑测试
@@ -139,7 +141,7 @@ bigbang_engine/
 
 - **状态永远是纯 CLJS 数据**（map/vector/number），不可变更新 + 结构性共享
 - **绘制唯一路径**：`:on-draw` 产命令清单（形参按需声明，纯函数，node 可测），
-  引擎 `render!` 解释——cmd/render! 不暴露给例题；
+  引擎 `interpreter/render!` 解释——不暴露给例题；
   逃生 = 清单里的 `(cmd/draw (fn [c] ...))` 临时直绘（罕见）
 - **命令拼写**：例题统一走 `cmd/*` 构造器（词汇表官方入口）；
   裸向量保留合法（测试断言/调试打印）

@@ -3,7 +3,7 @@
 
    用法：
      (def c (recorder 100 100))
-     (cmd/render! c cmds)
+     (interpreter/render! c cmds)
      (is (= [[:rect 0 0 1 1 {:fill \"#f60\"}]] (calls c)))  ; 调用序列可 == 断言
    mount!/unmount! no-op 且不污染记录；raw-ctx 恒为 nil（没有真 ctx）。"
   (:require [bigbang.graphics.surface :refer [ISurface]]))

@@ -8,7 +8,7 @@
      全项目唯一副作用出口；逃生 = 清单里的 [:draw f] 命令（临时直绘，罕见）；
    - accumulate 固定步长（纯函数）+ dt 上限（死亡螺旋保护）。
    契约与设计详见 ARCHITECTURE.md。"
-  (:require [bigbang.graphics.command :as cmd]
+  (:require [bigbang.graphics.interpreter :as interpreter]
             [bigbang.graphics.surface :as surface]
             [bigbang.graphics.surface.bitmap :refer [bitmap]]
             [bigbang.input :as input]))
@@ -145,7 +145,7 @@
                                        (case clear-mode
                                          :fade (surface/fade! main fade-alpha)
                                          (surface/clear! main))
-                                       (cmd/render! main (on-draw state assets)))
+                                       (interpreter/render! main (on-draw state assets)))
                        handle-ev (fn [state event]
                                    (case (first event)
                                      :key   (if-let [f on-key]   (f state (second event)) state)

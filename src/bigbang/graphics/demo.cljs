@@ -2,7 +2,8 @@
   "绘图库独立演示（与游戏引擎无关）：
    两块位图画布挂载到页面、各画各的；SVG 画布把产物打印成字符串。
    命令是数据——同一份命令喂给不同画布实现，产出不同后端。"
-  (:require [bigbang.graphics.surface :as surface]
+  (:require [bigbang.graphics.interpreter :as interpreter]
+            [bigbang.graphics.surface :as surface]
             [bigbang.graphics.surface.bitmap :refer [bitmap]]
             [bigbang.graphics.surface.svg :refer [svg svg-str]]
             [bigbang.graphics.command :as cmd]))
@@ -25,16 +26,16 @@
   (when-let [host-a (.getElementById js/document "demo-a")]
     (doto (bitmap 640 480)
       (surface/mount! host-a)
-      (cmd/render! scene-cmds)))
+      (interpreter/render! scene-cmds)))
   ;; 画布 B：面板（同一套命令语言，独立实例）
   (when-let [host-b (.getElementById js/document "demo-b")]
     (doto (bitmap 320 240)
       (surface/mount! host-b)
-      (cmd/render! panel-cmds)))
+      (interpreter/render! panel-cmds)))
   ;; SVG：同一份 panel 命令喂给 SVG 实现 → 挂载实时显示 + 字符串产物
   (when-let [host (.getElementById js/document "demo-svg")]
     (doto (svg 320 240)
       (surface/mount! host)
-      (cmd/render! panel-cmds))
+      (interpreter/render! panel-cmds))
     (when-let [pre (.getElementById js/document "demo-svg-src")]
       (set! (.-textContent pre) (svg-str svg)))))
