@@ -109,7 +109,7 @@
 (defn start!
   "启动一个世界。ex 契约（唯一参数）：
      {:init      初始状态（纯数据）或 fn[rng]→state
-      :mount     挂载元素 id（默认 \"bigbang-app\"；仅 :surface 为 [w h] 时使用）
+      :mount     挂载元素 id（默认 \"bigbang-app\"，通常不设；仅 :surface 为 [w h] 时使用）
       :surface   [w h]（引擎代建+挂载）或 ISurface 对象（页面创建并挂载）
       :tick-rate 固定步长 ms（默认 20）
       :on-tick   fn[state]→state'             时间推进（纯函数）

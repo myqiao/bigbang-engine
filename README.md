@@ -121,7 +121,6 @@ bigbang_engine/
 ```clojure
 (def example
   {:init      "red"                              ; 双形态：纯数据 或 fn[rng]→state
-   :mount     "app"                              ; 挂载元素 id（默认 "bigbang-app"，[w h] 代建时用）
    :surface   [640 480]                          ; 双形态：[w h]（引擎代建）或 ISurface 对象
    :tick-rate 20                               ; 逻辑步长 ms（对应书里 TTimer.Interval=20）
    :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
@@ -134,6 +133,7 @@ bigbang_engine/
 
 ;; 启动：契约一个参数，返回 stop-fn
 (bigbang.core/start! example)
+;; 挂载点：页面 <div id="bigbang-app">（:mount 通常不设；个别页面 id 不同才配置）
 ```
 
 关键纪律：
@@ -283,8 +283,7 @@ npx shadow-cljs release app
 
 (def example
   {:init    (fn [_rng] {:x 320 :y 240})
-   :mount   "exNN"               ; 挂载元素 id（缺省 bigbang-app）
-   :surface [640 480]            ; 引擎代建主画布并挂到 :mount 元素下
+   :surface [640 480]            ; 引擎代建主画布，挂到默认 <div id="bigbang-app">
    :tick-rate 20
    :on-tick  on-tick
    :renderer (r/immediate-renderer draw!)})

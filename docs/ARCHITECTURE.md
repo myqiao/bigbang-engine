@@ -55,7 +55,6 @@
 ```clojure
 ;; 例题的全部（一个 map）：
 {:init      "red"                              ; 双形态：纯数据 或 fn[rng]→state
- :mount     "app"                              ; 挂载元素 id（默认 "bigbang-app"，仅 [w h] 代建时用）
  :surface   [640 480]                          ; 双形态：[w h]（引擎代建+挂载）
                                                ; 或 ISurface 对象（页面创建并挂载）
  :tick-rate 20                               ; 固定步长 ms（默认 20）
@@ -78,9 +77,10 @@
 - **`:surface` 双形态**：`[w h]`（引擎代建 Surface 并挂到 `:mount` 元素下，快速上手）
   或 ISurface 对象（页面用绘图库创建/挂载——多画布、双视图的进阶用法，
   此时引擎完全不碰挂载点）。判定一行：`(satisfies? ISurface v)`。
-- **`:mount` 挂载点入契约**：页面接线属于例题配置而非调用姿势——
-  `start!` 收契约单参数，挂载元素 id 缺省 `bigbang-app`，按 id 查找，
-  找不到响亮失败（见 ADR #18）。
+- **`:mount` 挂载点入契约（通常不设）**：页面接线属于例题配置而非调用姿势——
+  `start!` 收契约单参数，挂载元素 id 缺省 `bigbang-app`，页面统一
+  `<div id="bigbang-app">`；个别页面 id 不同才配置 `:mount`。
+  按 id 查找，找不到响亮失败（见 ADR #18）。
 - **绘制策略注入（Renderer 接口，策略模式）**：`:renderer` 直注（数据式
   data-renderer / 命令式 immediate-renderer，二选一，不混用）；
   cmd/render! 不暴露给例题（引擎内部调用）。Renderer 位于引擎层
@@ -503,7 +503,7 @@ shadow-cljs.edn 加一行 module。
 | 15 | 例题绘制风格二选一，不混用；cmd/render! 不暴露给业务端（引擎 DataRenderer 内部调用；独立使用绘图库的页面/工具除外） | 业务端混用两种笔迹 = 惊讶与不可测；引擎契约保持单一 | ✅ 已定稿 |
 | 16 | 移除 :to-draw/:draw! 糖键，契约统一为 :renderer 直注 | 不混用定稿后糖键失去存在意义；依赖注入统一（init/surface/renderer 三件套） | ✅ 已实施 |
 | 17 | Renderer 从 graphics 子树上移到引擎层（bigbang.renderer） | 策略驱动是引擎职责（何时画/画多少由引擎调度）；graphics 回归"纯落笔手段"，子树对引擎零依赖 | ✅ 已实施 |
-| 18 | 挂载点入契约 :mount（元素 id，默认 "bigbang-app"），start! 只收契约一个参数 | 页面接线属于例题配置而非调用姿势——与 :init/:surface/:renderer 同为注入项，契约自足；ISurface 注入时不查挂载点 | ✅ 已实施 |
+| 18 | 挂载点入契约 :mount（元素 id，默认 "bigbang-app"，通常不设），start! 只收契约一个参数 | 页面接线属于例题配置而非调用姿势——与 :init/:surface/:renderer 同为注入项，契约自足；页面统一 bigbang-app div，个别 id 不同才配置；ISurface 注入时不查挂载点 | ✅ 已实施 |
 
 ---
 

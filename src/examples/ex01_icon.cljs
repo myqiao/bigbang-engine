@@ -36,12 +36,12 @@
 
 (def example
   {:init      (fn [_rng] {:x 304 :y 224 :dx 1 :dy 1})  ; 从画布中心 (320,240) 出发
-   :mount     "app"         ; 挂载点 <div id="app">（缺省为 bigbang-app）
    :surface   [640 480]
    :tick-rate 20
    :on-tick   on-tick
    :renderer  (r/immediate-renderer draw!)})
+   ;; :mount 不设 → 默认挂载点 <div id="bigbang-app">（个别页面 id 不同才配置）
 
-;; 独立页面入口：public/ex01.html 的 <div id="app">（shadow-cljs :init-fn 调用）
+;; 独立页面入口：public/ex01.html 的 <div id="bigbang-app">（shadow-cljs :init-fn 调用）
 (defn main []
   (bb/start! example))
