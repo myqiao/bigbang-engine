@@ -32,8 +32,17 @@
       (is (= 304 (:x s)))
       (is (= 224 (:y s))))))
 
-(deftest draw-style-is-immediate-opt-in
-  (testing "例 1 命令式逃生口：:renderer :immediate 显式声明（缺省是数据式）"
-    (is (= :immediate (:renderer ex/example))))
+(deftest draw-style-is-data-default
+  (testing "例 1 数据式默认：:renderer 省略（能用数据式的练习都用数据式）"
+    (is (nil? (:renderer ex/example))))
   (testing "绘图函数已 handler 化入契约"
     (is (fn? (:on-draw ex/example)))))
+
+(deftest on-draw-produces-command-tree
+  (testing "数据式红利：on-draw 纯函数 → 命令树结构相等断言，零 DOM"
+    (is (= [[:rect 24 24 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}]
+            [:rect 100 200 32 32 {:fill "#f60"}]]
+           ((:on-draw ex/example) {:x 100 :y 200} nil)))
+    (testing "纯函数：同样状态得到同样命令树"
+      (is (= ((:on-draw ex/example) {:x 100 :y 200} nil)
+             ((:on-draw ex/example) {:x 100 :y 200} nil))))))

@@ -3,9 +3,10 @@
 用 ClojureScript 练习《Delphi 经典游戏程序设计 40 例》的练习场。
 
 核心是一个约 300 行的 **big-bang 内核**（复刻 HTDP `2htdp/universe` 模型）+
-一个**独立的命令式绘图库**。引擎负责时间与事件（事件队列 + 固定步长循环），
-每个例题只是一组**纯函数 handler**——`:init` + `:on-tick` + `:renderer`（注入
-图形值，纯数据），状态不可变，逻辑与绘制全部无 DOM 可测。
+一个**独立的绘图库**（命令数据 + 解释器 + Surface 三实现）。引擎负责时间与事件
+（事件队列 + 固定步长循环），每个例题只是一组**纯函数 handler**——`:init` +
+`:on-tick` + `:on-draw`（产图形值，纯数据，默认绘制风格），状态不可变，逻辑与
+绘制全部无 DOM 可测。
 
 > 架构的完整设计与推导见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，
 > 画布接口逐个讲解见 [docs/graphics-surface.md](docs/graphics-surface.md)。
