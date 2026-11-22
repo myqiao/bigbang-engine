@@ -79,7 +79,6 @@ bigbang_engine/
 │  │  ├─ core.cljs             #    事件队列消化 + accumulator 循环 + 画布/挂载归一化 + 清单解释 + 素材 preload
 │  │  ├─ input.cljs            #    DOM 事件 → 数据事件入队（[:key k] / [:mouse pos]）
 │  │  ├─ graphics/             #    独立绘图库（与引擎零依赖，可独立使用）
-│  │  │  ├─ command.cljs       #      命令词汇表：纯数据构造器（数据侧）
 │  │  │  ├─ image.cljs         #      名词组合层：Image = 命令树片段 + place 组合（ADR #22）
 │  │  │  ├─ interpreter.cljs   #      命令解释器：render! 逐条落画布（执行侧，唯一落笔点）
 │  │  │  ├─ surface.cljs       #      ISurface 接口（契约）
@@ -94,7 +93,6 @@ bigbang_engine/
    │  ├─ core_test.cljs        #    循环数学纯函数测试（accumulate/cap-dt）
    │  ├─ wiring_test.cljs      #    fake-browser 接线测试（假 DOM/假 rAF/假时钟）
    │  └─ graphics/
-   │     ├─ command_test.cljs  #    词汇表测试（构造器产纯数据，node 直跑）
    │     ├─ interpreter_test.cljs #  解释器测试（清单逐条落地 + SVG 断言，node 直跑）
    │     └─ surface_test.cljs  #    画布实现测试（svg/recorder 生命周期与语义）
    └─ examples/
@@ -128,7 +126,7 @@ bigbang_engine/
    :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
    :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
    :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
-   :on-draw   (fn [s] [:rect ...])             ; 绘图 handler（唯一路径）；用素材才写 fn[s a]
+   :on-draw   (fn [s] (img/place ...))         ; 绘图 handler（唯一路径）：名词组合产清单；用素材才写 fn[s a]
    :stop-when (fn [s] ...)                     ; 可选：返回 true 即停
    :clear-mode :solid                          ; :fade 为残影类例题（半透明覆盖）
    :assets    {:hero "assets/hero.bmp"}})      ; 可选：素材 preload 后注入绘制第 2 参数
@@ -143,9 +141,9 @@ bigbang_engine/
 - **状态永远是纯 CLJS 数据**（map/vector/number），不可变更新 + 结构性共享
 - **绘制唯一路径**：`:on-draw` 产命令清单（形参按需声明，纯函数，node 可测），
   引擎 `interpreter/render!` 解释——不暴露给例题；
-  逃生 = 清单里的 `(cmd/draw (fn [c] ...))` 临时直绘（罕见）
-- **命令拼写**：例题统一走 `cmd/*` 构造器（词汇表官方入口）；
-  裸向量保留合法（测试断言/调试打印）
+  逃生 = 清单里的 `[:draw (fn [c] ...)]` 临时直绘（罕见）
+- **书写纪律**：名词为主（`img/*` 组合层），动词直写穿插（inline asm）；
+  词汇规范 = 解释器 case 表 + ARCHITECTURE §5.1 词汇规范表（ADR #23）
 - **事件即数据**：键盘/鼠标事件入队，每帧头按到达顺序消化——顺序确定，可回放
 - **固定步长循环**：逻辑每 `tick-rate` ms 固定走一步（纯函数 `accumulate`），
   渲染每帧都跑；dt 上限 100ms 防切后台死亡螺旋
@@ -277,19 +275,22 @@ npx shadow-cljs release app
 
 ```clojure
 (ns examples.exNN-xxx
-  (:require [bigbang.core :as bb]))
+  (:require [bigbang.core :as bb]
+            [bigbang.graphics.image :as img]))
 
 (defn- on-tick [s] ...)          ; 纯函数，可 node 直测
 
-(defn- on-draw [s]               ; 数据式（默认）：纯函数产命令树（assets 用不上就省略形参）
-  [[:rect (:x s) (:y s) 32 32 {:fill "#f60"}]])
+(def sprite (img/rect 32 32 {:fill "#f60"}))   ; 图 = 值，命名一次
+
+(defn- on-draw [s]               ; 名词派（书写纪律默认）：组合产清单（assets 用不上就省略形参）
+  (img/place sprite (:x s) (:y s) []))
 
 (def example
   {:init    {:x 320 :y 240}      ; 纯数据形态（常量初值）；随机初值才用 fn[rng]→state
    :surface [640 480]            ; 引擎代建主画布，挂到默认 <div id="bigbang-app">
    :tick-rate 20
    :on-tick  on-tick
-   :on-draw  on-draw})           ; 清单里可放 (cmd/draw (fn [c] ...)) 临时直绘（逃生口）
+   :on-draw  on-draw})           ; 动词穿插 = 清单里直写 IR；[:draw (fn [c] ...)] 临时直绘（逃生口）
 
 (defn main []                    ; 独立页面入口（契约一个参数）
   (bb/start! example))

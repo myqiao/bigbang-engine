@@ -5,7 +5,6 @@
    stop 拆装、鼠标事件、fade 模式、:on-draw 唯一绘制路径 + [:draw] 直绘逃生、:mount 挂载点接线。"
   (:require [cljs.test :refer [deftest is testing async]]
             [bigbang.core :as bb]
-            [bigbang.graphics.command :as cmd]
             [bigbang.graphics.surface :as surface]))
 
 ;; ---- 假浏览器桩 ----
@@ -249,7 +248,7 @@
       (-> (bb/start! {:init      (fn [_] {:x 5})
                       :surface   [32 32]
                       :tick-rate 20
-                      :on-draw   (fn [s] [(cmd/draw (fn [c] (surface/rect! c (:x s) 0 1 1 {:fill "#f60"})))])})
+                      :on-draw   (fn [s] [[:draw (fn [c] (surface/rect! c (:x s) 0 1 1 {:fill "#f60"}))]])})
           (.then (fn [stop-fn]
                    (testing "逃生口：[:draw f] 把画布交给 f 直绘，动作落 ctx"
                      (is (some #(= ["fillRect" 5 0 1 1] %) @(:ctx-calls fb))))

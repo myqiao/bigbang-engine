@@ -36,15 +36,18 @@
 1. **surface = 画布 + 笔**——"板+笔焊死"的对象：element + ctx + 尺寸 + 方法。
    三个后端：bitmap（真画布，每帧渲染）/ svg（矢量导出、挂载实时显示）/
    recorder（记录调用，测试断言）。
-2. **command = 纯数据词汇表（数据侧）**——`cmd/rect` 等构造器产出命令向量，
+2. **清单 = 纯数据 IR（动词表）**——条目是 `[:关键词 参数 …]` 向量（数据侧），
    零依赖、不碰画布；语义读法是动词派（元素 = 要执行的动作，后画盖前画）。
+   书写纪律：**名词派为主**（image.cljs 组合层，ADR #23），动词直写穿插
+   （inline asm）；IR 是多方消费的交接面（断言/回放/换后端/优化/名词层产物），
+   规范权威 = 解释器 case 表 + §5.1 词汇规范表。
 3. **引擎自动注入画布；`:on-draw` 回调生成绘制命令**——`:surface [w h]` 时
    引擎代建并挂载（缺省 `<div id="bigbang-app">`，个别页面才配 `:mount`）；
    on-draw 纯函数，形参按需声明（`fn[s]`，用素材才写 `fn[s assets]`）。
 4. **绘制时引擎调用 `interpreter/render!`**——每帧顺序：①消化事件队列 →
    ②固定步长 accumulate（on-tick）→ ③清屏/fade → ④render! 一条一条解释
    清单（逐条映射为 Surface 方法调用）。
-5. **清单中可插入 `cmd/draw` 临时直绘（唯一逃生口，罕见）**——它**也是
+5. **清单中可插入 `[:draw f]` 临时直绘（唯一逃生口，罕见）**——它**也是
    数据式命令**：立即绘制并没有当场发生，动作被封装进函数对象（`[:draw f]`），
    解释器解释到它的时候才执行。逃生口同样遵守"先收集、后执行"——
    函数即指令，只是这条指令是延迟引爆的；代价：该条目不可断言/不可序列化。
@@ -202,38 +205,57 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 
 ## 5. 绘图（命令数据 + 解释器 + Surface）
 
-### 5.1 图形值：绘图命令数据化
+### 5.1 图形值：绘图命令数据化（= IR）
 
-`:on-draw` 产出**图形值**——一份命令列表，纯数据：
+`:on-draw` 产出**图形值**——一份命令清单，纯数据（动词表/IR，ADR #23）。
+书写纪律：**名词派为主**（bigbang.graphics.image），动词直写穿插（inline asm）：
 
 ```clojure
 :on-draw (fn [s assets]
-  [(cmd/rect 0 0 640 480 {:fill "#101018"})                    ; 命令：矩形
-   (cmd/rect 24 24 592 432 {:stroke "#4a9" :line-width 2})     ; 命令：边框
-   (cmd/circle (:x s) (:y s) 32 {:fill "#f60"})                ; 命令：圆
-   (cmd/image (:hero assets) (:x s) (:y s))                    ; 命令：贴图
-   (cmd/text "HELLO" 320 330 {:fill "#ccc" :align "center"})]) ; 命令：文本
+  (img/place (img/image (:hero assets)) (:x s) (:y s)   ; 名词：精灵贴 (x,y)
+             (img/rect 640 480 {:fill "#101018"})))     ; 名词：底板图
 ```
 
-- **命令构造器不画任何东西**——只返回数据。整帧画面 = 一份可打印、
+- **组合函数不画任何东西**——只产数据。整帧画面 = 一份可打印、
   可断言（结构相等）、可序列化的值。
-- **拼写约定**：例题统一走 `cmd/*` 构造器——词汇表官方入口（可发现、可
-  补全、形状演化时构造器吸收变化）；裸向量保留合法，用于测试断言、调试
-  打印、REPL 临时拼命令（构造器的产物就是这个向量，二者同物异名）。
 - **副作用出口 = 解释器 render!**（引擎每帧调一次，唯一落笔点）：清单逐条
   解释为 Surface 方法调用（可换后端）；清单里的 `[:draw f]` 是受控逃生。
 - **图形值 = 命令树**：扁平列表是树的无嵌套特例；作用域命令
-  （`[:translate dx dy [子命令]]`，将来 `[:clip]`/`[:composite]`）形成嵌套。
-  裸命令、嵌套子树、组合子产物（image 层，按需建）**同语言、可混排**——
-  解释器递归处理，粒度随便。
-- **命令集随例题生长**：未知命令被解释器忽略（前向兼容）。
-  现有：rect/circle/text/image/translate。轨迹篇加 translate 相机用法，
+  （`[:translate dx dy [子清单]]`，将来 `[:clip]`/`[:composite]`）形成嵌套。
+  名词片段、动词直写**同语言、可混排**——解释器递归处理，粒度随便。
+- **命令集随例题生长**：未知命令忽略（前向兼容）+ 开发期警告兜底 typo
+  （ADR #23）。现有：rect/circle/text/image/translate。
   特效篇加 composite（XOR）/clip。
 - **清屏不在命令里**——`:clear-mode` 是引擎帧协议（每帧 render! 前执行）。
 
+**词汇规范表**（人读版；可执行规范 = interpreter 的 case 表，二者同源）：
+
+| 命令（IR 形状） | 语义 | 落到 Surface |
+|---|---|---|
+| `[:rect x y w h opts]` | 矩形 | `rect!` |
+| `[:circle cx cy r opts]` | 圆 | `circle!` |
+| `[:text s x y opts]` | 文本 | `text!` |
+| `[:image src x y]` | 贴图（src 自动解包 assets 条目） | `image!` |
+| `[:translate dx dy 子清单]` | 作用域：save→translate→递归→restore | `save!`/`translate!`/`restore!` |
+| `[:draw f]` | 逃生：fn[surface] 即时执行 | 调用 f |
+
+**IR 视角（清单为什么值得成为值）**：清单就是编译器意义上的 IR——
+"先收集、后执行"的**交接面**。它有五个消费者，解释器只是最大的一个：
+
+| 消费者 | 用 IR 做什么 |
+|---|---|
+| 测试断言 | 结构相等（数据对数据，与解释器无关） |
+| 回放（例 23） | IR 可序列化 → (事件, tick) 序列重放成像素 |
+| 换后端 | 同一份清单喂 bitmap/svg/recorder |
+| 优化窗口 | 裁剪/批处理发生在"解释之前"的窗口期 |
+| 名词层产物 | image 组合函数的输出就是清单片段 |
+
+立即绘制并非"没有 IR"，而是"IR 画完即焚"——持有它的成本 ≈ 帧预算 0.2%
+（§5.6 粒子阶梯），买到的是上表全部。这正是 ADR #1"绘制动作数据化"的贯彻。
+
 ### 5.2 命令与 ISurface 方法**不必一致**——故意不一致
 
-| | 命令词汇表（command 数据） | ISurface 接口（surface 方法） |
+| | 命令清单（IR 数据） | ISurface 接口（surface 方法） |
 |---|---|---|
 | 是什么 | 例题"能说的话"（数据格式） | 画布对象"能做的事"（能力面） |
 | 消费者 | 解释器 render! | 解释器 + 引擎 + 页面 |
@@ -268,16 +290,16 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 ```clojure
 ;; map-cmds 是例题自己写的纯函数（不是库函数）：tiles 数据 → 底图命令
 (defn map-cmds [tiles]
-  (into [(cmd/rect 0 0 640 480 {:fill "#2a5"})]
+  (into [[:rect 0 0 640 480 {:fill "#2a5"}]]
         (for [t tiles]
-          (cmd/rect (:x t) (:y t) 32 32 {:fill "#b5651d"}))))
+          [:rect (:x t) (:y t) 32 32 {:fill "#b5651d"}])))
 
 (def map-buf (g/bitmap 640 480))               ; 不挂载 = 离屏
 (interpreter/render! map-buf (map-cmds tiles))         ; 烘焙：底图画一次，像素存进位图
 
 ;; 每帧：把 map-buf 整块当图源盖到可见画布上，再画主角
-(interpreter/render! view [(cmd/image map-buf 0 0)
-                   (cmd/image hero (:x s) (:y s))])
+(interpreter/render! view [[:image map-buf 0 0]
+                   [:image hero (:x s) (:y s)]])
 ```
 
 **烘焙的安放（副作用位置）**——`:on-draw` 是纯函数，副作用放两处：
@@ -390,7 +412,7 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
   L0 平台 ctx
 ```
 
-- **公共面只有两个**：`cmd/*`（构造器，产数据）+ `interpreter/render!`（解释器，执行）——命令是数据，画布是目标，解释器是执行者
+- **公共面只有两个**：`img/*`（名词组合，产清单）+ `interpreter/render!`（解释器，执行）——清单是数据，画布是目标，解释器是执行者；词汇规范 = 解释器 case 表 + §5.1 词汇规范表
 - **换后端 = 加一个 ISurface 实现**（SVG/记录器已实现）；词汇表随例题生长（未知命令忽略）
 - **画布对象多实例独立**：挂载决定可见性，各画各的；离屏盖章 = 画布当图源传给 image 命令
 - **与引擎解耦双向成立**：绘图库不知道引擎（演示页独立运行）；引擎只是它的用户
@@ -409,7 +431,6 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 | `bigbang/graphics/surface/bitmap.cljs` | 位图实现：真画布（挂载 / 每帧渲染 / fade / raw-ctx 逃生口） | Image 组件、BitBlt |
 | `bigbang/graphics/surface/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
 | `bigbang/graphics/surface/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
-| `bigbang/graphics/command.cljs` | 命令词汇表：纯数据构造器（数据侧，零依赖不碰画布） | ——（自建，超书） |
 | `bigbang/graphics/image.cljs` | 名词组合层：Image = 命令树片段，图元 + place 组合（名词派拼写，ADR #22） | ——（自建，超书） |
 | `bigbang/graphics/interpreter.cljs` | 命令解释器：`render!` 逐条落到 ISurface（执行侧，递归走树；换后端 = 加画布实现；`[:draw f]` 逃生） | ——（自建，超书） |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
@@ -446,7 +467,6 @@ E:\coding\bigbang_engine\
 │  │  ├─ core.cljs          #    事件队列 + accumulator 调度 + 画布/挂载归一化 + 清单解释
 │  │  ├─ input.cljs         #    DOM 事件 → 数据事件入队
 │  │  ├─ graphics/          #    独立绘图库（与引擎零依赖）
-│  │  │  ├─ command.cljs    #      命令词汇表：纯数据构造器（数据侧）
 │  │  │  ├─ image.cljs      #      名词组合层：Image = 命令树片段 + place 组合（ADR #22）
 │  │  │  ├─ interpreter.cljs #     命令解释器：render! 逐条落画布（执行侧，唯一落笔点）
 │  │  │  └─ surface/        #      ISurface 接口 + bitmap/svg/recorder 三实现
@@ -564,6 +584,7 @@ shadow-cljs.edn 加一行 module。
 | 20 | `:on-draw` 形参按需声明：引擎恒传满尾参（未声明 `:assets` 时 `{}`），**必需参数在前，assets 永远尾随**——数据式 fn[s]/fn[s assets]，命令式 fn[s surface]/fn[s surface assets] | 大多数例题无素材——`fn[state]` 成常态书写；assets 尾随使省略即尾参省略，零分派机制；忘声明 :assets 由 image 命令图源 nil 响亮报错兜底；拒绝 ambient 取值函数（状态指针复辟，破纯度/多世界/回放） | ♻️ 命令式形态已由 #21 收编为 [:draw] |
 | 21 | 删除 ImmediateRenderer/Renderer 协议/`:renderer` 风格开关——**绘制唯一路径 = on-draw 产清单 → render! 解释**；逃生收编为命令词汇 `[:draw f]`（把画布交给 fn[surface] 即时执行，帧内临时直绘） | 数据式覆盖全部例题（ADR #19 论断），性能出口是批处理/烘焙（仍是数据）；[:draw f] 是 ImmediateRenderer 的严格泛化（整例立即 ≈ 一条包住全部的 [:draw]），还给出帧内混合粒度；函数即指令——该条目不可断言/不可序列化，fn 只用接口方法则后端无关；修订 #10 红线（逃生口受控例外）、#15（不再二选一）、#19（开关消失） | ✅ 已实施 |
 | 22 | 名词组合层开张（bigbang.graphics.image 首版）：**Image = 命令树片段**（透明数据），图元 rect/circle（外接框左上角锚定）+ 组合 place（平移包装拼接）；解释器零改动，与动词派逐行混排 | 三层管线确认：名词（图是什么）→ 动词表（IR）→ 绘制函数——image 层是纯函数编译器，零引擎耦合、试错成本趋近零；锚定沿用左上角（对齐 canvas/Delphi，有意偏离 2htdp 中心对齐）；overlay/beside 等尺寸感知组合需 Image 带边界元数据——等例题逼出来；[:draw f] 不可定位，进不了名词层 | ✅ 首版已实施 |
+| 23 | **书写纪律：名词为主，动词穿插**（手写 IR，inline asm）；**词汇层（cmd 构造器）解散**——command.cljs 删除，IR 规范唯一权威 = 解释器 case 表（可执行）+ §5.1 词汇规范表（人读）；未知命令忽略 + 开发期警告兜底 typo | IR 是多方消费的公共交接面（断言/回放/换后端/优化窗口/名词层产物——见 §5.1），不该被任何一方"拥有"；构造器是动词派时代的入口，#22 入口上移后失去顾客；删掉后加词从两处变一处（解释器一处）；贯彻 ADR #1"绘制动作数据化"到底。拼写约定（c525b24 走 cmd/*）随之反转 | ✅ 已实施 |
 
 ---
 

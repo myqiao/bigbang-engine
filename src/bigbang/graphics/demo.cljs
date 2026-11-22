@@ -5,21 +5,20 @@
   (:require [bigbang.graphics.interpreter :as interpreter]
             [bigbang.graphics.surface :as surface]
             [bigbang.graphics.surface.bitmap :refer [bitmap]]
-            [bigbang.graphics.surface.svg :refer [svg svg-str]]
-            [bigbang.graphics.command :as cmd]))
+            [bigbang.graphics.surface.svg :refer [svg svg-str]]))
 
 (def scene-cmds
   "640×480 主场景：边框 + 圆 + 一行字"
-  [(cmd/rect 0 0 640 480 {:fill "#101018"})
-   (cmd/rect 24 24 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2})
-   (cmd/circle 320 240 60 {:fill "#f60"})
-   (cmd/text "graphics lib · 独立于引擎" 320 330 {:fill "#ccc" :align "center"})])
+  [[:rect 0 0 640 480 {:fill "#101018"}]
+   [:rect 24 24 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}]
+   [:circle 320 240 60 {:fill "#f60"}]
+   [:text "graphics lib · 独立于引擎" 320 330 {:fill "#ccc" :align "center"}]])
 
 (def panel-cmds
   "320×240 小画布：方块上叠圆、圆上叠字（列表顺序 = 层级）"
-  [(cmd/rect 0 0 320 240 {:fill "#1f6feb"})
-   (cmd/circle 160 120 60 {:fill "#e5484d"})
-   (cmd/text "HELLO" 160 120 {:fill "white" :align "center" :baseline "middle"})])
+  [[:rect 0 0 320 240 {:fill "#1f6feb"}]
+   [:circle 160 120 60 {:fill "#e5484d"}]
+   [:text "HELLO" 160 120 {:fill "white" :align "center" :baseline "middle"}]])
 
 (defn ^:export main []
   ;; 画布 A：主场景

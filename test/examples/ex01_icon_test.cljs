@@ -37,9 +37,9 @@
     (is (fn? (:on-draw ex/example)))))
 
 (deftest on-draw-produces-command-tree
-  (testing "数据式红利：on-draw 纯函数 → 命令树结构相等断言，零 DOM"
-    (is (= [[:rect 24 24 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}]
-            [:rect 100 200 32 32 {:fill "#f60"}]]
+  (testing "名词派红利：on-draw 纯函数 → 命令树结构相等断言，零 DOM"
+    (is (= [[:translate 24 24 [[:rect 0 0 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}]]]
+            [:translate 100 200 [[:rect 0 0 32 32 {:fill "#f60"}]]]]
            ((:on-draw ex/example) {:x 100 :y 200} nil)))
     (testing "纯函数：同样状态得到同样命令树"
       (is (= ((:on-draw ex/example) {:x 100 :y 200} nil)

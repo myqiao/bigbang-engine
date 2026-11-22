@@ -1,15 +1,17 @@
 (ns bigbang.graphics.interpreter
-  "命令解释器：把命令清单逐条落到 ISurface 上（\"怎么落\"的动词，全项目唯一落笔点）。
-   词汇表在 command.cljs（纯数据构造器）；本 ns 只执行——
+  "命令解释器：把命令清单（IR）逐条落到 ISurface 上（\"怎么落\"的动词，全项目唯一落笔点）。
+   IR 是多方消费的公共交接面（断言/回放/换后端/优化窗口/名词层产物），本 ns 只是最大的消费者。
+   词汇规范：本 ns 的 case 表 = 可执行规范（权威）；ARCHITECTURE §5.1 = 人读版。
+   命令为 [:关键词 参数 ...] 向量，由名词层（image.cljs）或动词直写产生——
    - 一条命令可调多次接口方法（映射在解释器，见 ADR #10）
-   - 递归处理嵌套（[:translate dx dy [子命令]]）
-   - 未知命令忽略（前向兼容，词汇随例题生长）
+   - 递归处理嵌套（[:translate dx dy [子清单]]）
+   - 未知命令忽略（前向兼容，词汇随例题生长）+ 开发期警告兜底 typo（ADR #23）
    - [:draw f]：逃生口——临时直绘（ADR #21）"
   (:require [bigbang.graphics.surface :as surface]))
 
 (defn render!
   "把命令画到 surface 上（surface 为 ISurface 任意实现）。返回 surface（便于链式）。
-   命令为 nil/空时不做任何事；未知命令忽略（前向兼容）。"
+   命令为 nil/空时不做任何事；未知命令忽略 + 开发期警告。"
   [surface cmds]
   (doseq [c cmds]
     (case (first c)
@@ -32,5 +34,6 @@
                    (surface/restore! surface))
       :draw      (let [[_ f] c]                   ; 逃生口：临时直绘（罕见）
                    (f surface))
-      nil))
+      ;; 未知命令：忽略（前向兼容）+ 警告兜底 typo（旧数据兼容靠忽略，代码 typo 靠警告可见）
+      (js/console.warn "bigbang: 未知命令已忽略——" (pr-str c))))
   surface)

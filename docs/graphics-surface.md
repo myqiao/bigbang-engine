@@ -35,8 +35,8 @@
 
 ;; 3b. 或经解释器喂命令数据（推荐——可断言、可换后端）
 (interpreter/render! c
-  [(cmd/rect 24 24 592 432 {:stroke "#4a9"})
-   (cmd/text "HELLO" 320 330 {:fill "#ccc" :align "center"})])
+  [[:rect 24 24 592 432 {:stroke "#4a9"}]
+   [:text "HELLO" 320 330 {:fill "#ccc" :align "center"}]])
 ```
 
 ## 三、接口逐个讲解
@@ -115,7 +115,7 @@ opts 约定：**不给 fill 就不填色**（svg 侧对齐该语义：`fill="non
 ```
 
 - 同一份命令喂给 bitmap → 像素；喂给 svg → 字符串；喂给 recorder → 记录（断言）
-- 词汇表见 `bigbang.graphics.command`（纯数据构造器）；解释器见 `bigbang.graphics.interpreter`（render!，词汇与执行分离）
+- 词汇规范 = 解释器 case 表（`bigbang.graphics.interpreter`）+ ARCHITECTURE §5.1 词汇规范表；名词组合层见 `bigbang.graphics.image`（书写默认）
 
 ## 五、常见配方
 
@@ -125,16 +125,16 @@ opts 约定：**不给 fill 就不填色**（svg 侧对齐该语义：`fill="non
 ;; map-cmds 是例题自己写的纯函数（不是库函数）：
 ;; "地图数据 tiles → 底图命令列表"——名字随意，职责就是这一层翻译
 (defn map-cmds [tiles]
-  (into [(cmd/rect 0 0 640 480 {:fill "#2a5"})]        ; 先铺背景
+  (into [[:rect 0 0 640 480 {:fill "#2a5"}]]        ; 先铺背景
         (for [t tiles]                                  ; 每个 tile 产一条命令
-          (cmd/rect (:x t) (:y t) 32 32 {:fill "#b5651d"}))))
+          [:rect (:x t) (:y t) 32 32 {:fill "#b5651d"}])))
 
 (def map-buf (bitmap 640 480))                ; 不挂载 = 离屏（看不见的内存画布）
 (interpreter/render! map-buf (map-cmds tiles))       ; 烘焙：底图画一次，像素存进 map-buf
 
 ;; 每帧：把 map-buf 整块当图源盖到可见画布上，再画主角
-(interpreter/render! view [(cmd/image map-buf 0 0)
-                   (cmd/image hero (:x s) (:y s))])
+(interpreter/render! view [[:image map-buf 0 0]
+                   [:image hero (:x s) (:y s)]])
 ;; tiles 变了才重新烘焙；平时每帧只跑上面最后一个 render!
 ```
 
@@ -157,7 +157,7 @@ opts 约定：**不给 fill 就不填色**（svg 侧对齐该语义：`fill="non
 
 ```clojure
 (let [c (recorder 100 100)]
-  (interpreter/render! c [(cmd/rect 0 0 1 1 {:fill "#f60"})])
+  (interpreter/render! c [[:rect 0 0 1 1 {:fill "#f60"}]])
   (is (= [[:rect 0 0 1 1 {:fill "#f60"}]] (recorder/calls c))))
 ```
 
