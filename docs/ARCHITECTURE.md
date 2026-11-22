@@ -285,7 +285,7 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
 
 ```
 引擎每帧 ──paint(world, assets, surface)──→ Renderer 接口
-   ├─ ImmediateRenderer 命令式：把 Surface 交给 :draw! 直接画
+   ├─ ImmediateRenderer 命令式：把 Surface 交给例题的 draw 函数直接画
    └─ DataRenderer      数据式：调 :to-draw 产图形值 → render! 解释器
 ```
 
@@ -313,7 +313,7 @@ tiles，变了才重烘）——数据模式契约的已知微小妥协，注释
 ## 6. 独立绘图库（bigbang.graphics.*，已落地并接入引擎）
 
 ```
-例题   :draw! 命令式（默认）      :to-draw 数据式（可选）
+例题   :draw! 命令式（默认书写风格）   :to-draw 数据式（可选）
           │直接用 Surface 画           │产出图形值（命令树）
           ▼                            ▼
   Renderer 策略（注入）：ImmediateRenderer      DataRenderer
