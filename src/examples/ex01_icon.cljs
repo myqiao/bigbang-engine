@@ -34,7 +34,7 @@
    未声明 :assets → 形参只写 state（引擎恒传 assets={}，用不上就省略）"
   [{:keys [x y]}]
   (img/place icon x y
-             (img/place panel 24 24 [])))
+             (img/place panel 24 24)))
 
 ;; :mount 不设 → 默认挂载点 <div id="bigbang-app">（个别页面 id 不同才配置）
 (def example

@@ -36,7 +36,9 @@
 
 (defn place
   "把 img 放到 (x,y)（外接框左上角对齐），垫在 under 之上（后画盖前画）。
-   under 为另一个 Image 片段（空片段 [] = 底板；清屏由 :clear-mode 负责）。"
-  [img x y under]
-  (into (vec under)
-        [[:translate x y img]]))
+   under 可省——省略即垫在空片段上（组合的单位元：什么都没有的图；
+   清屏由 :clear-mode 负责）。"
+  ([img x y] (place img x y []))
+  ([img x y under]
+   (into (vec under)
+         [[:translate x y img]])))
