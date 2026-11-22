@@ -34,11 +34,15 @@
 
 ;; ---- 组合（关系写进函数名，产物仍是 IR 片段）----
 
+(def empty-image
+  "空图：组合的单位元——什么都没有的图。叠加从这里开始；
+   显式写出它 = 每个 place 都是完整的句子（\"放到谁上面\"有答案）。
+   清屏由 :clear-mode 负责，底板不画任何东西。"
+  [])
+
 (defn place
   "把 img 放到 (x,y)（外接框左上角对齐），垫在 under 之上（后画盖前画）。
-   under 可省——省略即垫在空片段上（组合的单位元：什么都没有的图；
-   清屏由 :clear-mode 负责）。"
-  ([img x y] (place img x y []))
-  ([img x y under]
-   (into (vec under)
-         [[:translate x y img]])))
+   under 必填——底板用 img/empty-image（单位元）。"
+  [img x y under]
+  (into (vec under)
+        [[:translate x y img]]))
