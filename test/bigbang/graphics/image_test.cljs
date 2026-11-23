@@ -64,10 +64,32 @@
                   [:translate 10 10 [[:rect 0 0 10 10 {:fill "#a"}]]]]
                  (img/overlay a b c)))))))
 
+(deftest overlay-xy-anchors-first-image-to-second-center
+  (testing "2htdp overlay/xy 语义：img1 左上角锚于 img2 中心的 (dx,dy) 偏移，img1 在上层")
+  (let [blue (img/rect 20 20 {:fill "blue"})
+        red  (img/rect 100 100 {:fill "red"})]
+    (testing "Racket 文档例：(overlay/xy blue 50 50 red) → 蓝左上落 (100,100)，并集 120×120"
+      (let [out (img/overlay-xy blue 50 50 red)]
+        (is (= {:width 120 :height 120} (meta out)))
+        (is (= [[:translate 0 0 [[:rect 0 0 100 100 {:fill "red"}]]]
+                [:translate 100 100 [[:rect 0 0 20 20 {:fill "blue"}]]]]
+               out))))
+    (testing "负偏移向包围盒外扩展：(overlay-xy blue -60 0 red) → 并集 110×100，红右移 10"
+      (let [out (img/overlay-xy blue -60 0 red)]
+        (is (= {:width 110 :height 100} (meta out)))
+        (is (= [[:translate 10 0 [[:rect 0 0 100 100 {:fill "red"}]]]
+                [:translate 0 50 [[:rect 0 0 20 20 {:fill "blue"}]]]]
+               out))))
+    (testing "产物可继续组合（携带尺寸元数据）"
+      (is (= 120 (:width (meta (img/overlay (img/rect 10 10 {})
+                                            (img/overlay-xy blue 50 50 red)))))))))
+
 (deftest overlay-requires-known-size
   (testing "text（无尺寸元数据）→ 响亮报错"
     (is (thrown-with-msg? js/Error #"尺寸已知"
-          (img/overlay (img/rect 10 10 {}) (img/text "hi")))))
+          (img/overlay (img/rect 10 10 {}) (img/text "hi"))))
+    (is (thrown-with-msg? js/Error #"尺寸已知"
+          (img/overlay-xy (img/text "hi") 0 0 (img/rect 10 10 {})))))
   (testing "空参数 → 响亮报错"
     (is (thrown-with-msg? js/Error #"至少需要一个图" (img/overlay)))))
 

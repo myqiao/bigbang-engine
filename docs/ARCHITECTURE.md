@@ -403,8 +403,9 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
   别读成 HTML 的"子元素相对父元素"；容器级坐标系（滚动镜头等）是
   `[:translate]` 作用域嵌套的活，名词层现在不做
 - 首发词汇：`rect`/`circle`/`text`/`draw-image`（图元，命名对齐 HTML5 接口）+
-  `empty-scene`（舞台）+ `place`/`overlay`（组合）/`scene`（场景批量）。
-  overlay（ADR #26）已兑现尺寸感知组合：图元 meta 携带尺寸；
+  `empty-scene`（舞台）+ `place`/`overlay`/`overlay-xy`（组合）/`scene`（场景批量）。
+  overlay/overlay-xy（ADR #26）已兑现尺寸感知组合：图元 meta 携带尺寸；
+  overlay-xy = 2htdp overlay/xy 等价实现（Clojure 名称不允许含 /，取短横线）；
   beside 等后续组合同路线再加
 - `[:draw f]` 进不了名词层：直绘爆发不可定位/不可变换（叶子级旁路，与
   raw-ctx 同规则）

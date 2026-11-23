@@ -60,12 +60,12 @@
   "世界程序配置。"
   (let [x (- (/ w 2) (/ icon-size 2))
         y (- (/ h 2) (/ icon-size 2))]
-  {:init      {:x x :y y   ; 初始位置：面板中心
-               :dx 1 :dy 1}    ; 初始方向：右下
-   :surface   [w h "#000" "#fff"]  ; 画布尺寸与背景颜色
-   :tick-rate 20                       ; 时间推进间隔（毫秒）
-   :on-tick   on-tick                  ; 时间推进处理
-   :on-draw   on-draw}))               ; 画面渲染处理
+    {:init      {:x x :y y   ; 初始位置：面板中心
+                 :dx 1 :dy 1}    ; 初始方向：右下
+     :surface   [w h "#000" "#fff"]  ; 画布尺寸与背景颜色
+     :tick-rate 20                       ; 时间推进间隔（毫秒）
+     :on-tick   on-tick                  ; 时间推进处理
+     :on-draw   on-draw}))               ; 画面渲染处理
 
 (defn main
   "程序入口。"
