@@ -129,6 +129,7 @@
   {:init      {:map :map1}                        ; 初始显示 Ptmap1（一维）
    :surface   [640 480 "#000" "#fff"]
    :tick-rate 20
+   :assets    {:pat "assets/Pat_Sample.bmp"}      ; 图样表（256×256，16×16 网格）
    :on-key    on-key
    :on-draw   on-draw})
 

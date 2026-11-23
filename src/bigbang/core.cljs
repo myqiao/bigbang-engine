@@ -106,6 +106,21 @@
 
 ;; ---- 启动 ----
 
+(def frame-error-installed (atom false))
+
+(defn- install-frame-error-reporter!
+  "开发期错误可见性：帧循环里的异常（rAF 回调）是 uncaught——静默死循环、
+   画面停在半路。装一次全局监听：错误打到 console 并写进页面标题（一眼可见）。"
+  []
+  (when-not @frame-error-installed
+    (reset! frame-error-installed true)
+    (js/window.addEventListener
+     "error"
+     (fn [e]
+       (let [msg (str "bigbang 帧异常: " (.-message e))]
+         (js/console.error msg (.-error e))
+         (set! (.. js/document -title) msg))))))
+
 (defn start!
   "启动一个世界。ex 契约（唯一参数）：
      {:init      初始状态（纯数据）或 fn[rng]→state
@@ -136,6 +151,7 @@
         _       (when page-bg
                   (set! (.. js/document -body -style -background) page-bg))
         tick-ms  (or tick-rate default-tick-rate)
+        _       (install-frame-error-reporter!)
         main     (coerce-surface surface mount)]
     (-> (load-assets (:assets ex))
         (.then (fn [assets]
