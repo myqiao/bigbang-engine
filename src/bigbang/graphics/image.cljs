@@ -69,8 +69,10 @@
 
 (defn scene
   "舞台 w×h 上叠加一组定位图——游戏场景的标准名词书写。
-   placed = [[img x y] …]，顺序 = z-order（后者在上）；底板 = empty-scene。
+   placed = [[img x y] …]，顺序 = z-order（后者在上）；底板 = empty-scene，
+   fill 可指定（默认 #000，例 5 天蓝舞台）。
    例 2 的 tile 世界：placed 由地图数据循环生成（数据 → 图值）。"
-  [w h placed]
-  (into (empty-scene w h)
-        (map (fn [[img x y]] [:translate x y img]) placed)))
+  ([w h placed] (scene w h "#000" placed))
+  ([w h fill placed]
+   (into (empty-scene w h {:fill fill})
+         (map (fn [[img x y]] [:translate x y img]) placed)))

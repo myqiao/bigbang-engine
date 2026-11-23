@@ -22,6 +22,9 @@
                      :ex04           {:entries    [examples.ex04-scroll]
                                       :depends-on #{:bigbang-engine}
                                       :init-fn    examples.ex04-scroll/main}
+                     :ex05           {:entries    [examples.ex05-composite-chars]
+                                      :depends-on #{:bigbang-engine}
+                                      :init-fn    examples.ex05-composite-chars/main}
                      :demo           {:entries    [bigbang.graphics.demo]
                                       :depends-on #{:bigbang-engine}
                                       :init-fn    bigbang.graphics.demo/main}}}
