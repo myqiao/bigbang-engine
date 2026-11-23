@@ -13,6 +13,9 @@
                      :ex01           {:entries    [examples.ex01-icon]
                                       :depends-on #{:bigbang-engine}
                                       :init-fn    examples.ex01-icon/main}
+                     :ex02           {:entries    [examples.ex02-tiles]
+                                      :depends-on #{:bigbang-engine}
+                                      :init-fn    examples.ex02-tiles/main}
                      :demo           {:entries    [bigbang.graphics.demo]
                                       :depends-on #{:bigbang-engine}
                                       :init-fn    bigbang.graphics.demo/main}}}

@@ -95,9 +95,11 @@
      svg 侧以 text-anchor / dominant-baseline 近似对齐语义。")
 
   (image!
-    [this src x y]
+    [this src x y opts]
     "贴图到 (x,y)。src：HTMLImageElement / canvas 元素 / 另一个 ISurface
-     （盖章：位图实现取其 element，svg 实现取快照/源地址）。")
+     （盖章：位图实现取其 element，svg 实现取快照/源地址）。
+     opts 可为 nil，或 {:sx :sy :sw :sh}——源裁剪（从 src 的 (sx,sy) 起
+     取 sw×sh 贴到 (x,y)，例 2 的图样贴图）。")
 
   (raw-ctx
     [this]

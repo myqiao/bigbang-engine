@@ -82,12 +82,22 @@
                    ">" (esc s) "</text>"))
     (refresh this)
     this)
-  (image!     [this src x y]
+  (image!     [this src x y {:keys [sx sy sw sh] :as opts}]
     (let [href (cond
                  (satisfies? ISurface src) (when-let [el (element src)] (.toDataURL el))
                  :else (.-src src))]
       (when href
-        (set! buf (str buf "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>"))
+        (set! buf
+              (if opts
+                ;; 源裁剪：嵌套 svg 用 viewBox 开一个 (sx,sy,sw,sh) 的窗，
+                ;; 内层 image 负偏移把源图拖回窗内——窗落在 (x,y)，尺寸 sw×sh
+                (str buf
+                     "<svg x=\"" x "\" y=\"" y "\" width=\"" sw "\" height=\"" sh
+                     "\" viewBox=\"" sx " " sy " " sw " " sh "\">"
+                     "<image href=\"" href "\" x=\"" (- sx) "\" y=\"" (- sy)
+                     "\" width=\"" (.-naturalWidth src) "\" height=\"" (.-naturalHeight src) "\"/>"
+                     "</svg>")
+                (str buf "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>")))
         (refresh this)))
     this)
   (raw-ctx    [_] nil))

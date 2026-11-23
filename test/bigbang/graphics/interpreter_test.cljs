@@ -116,6 +116,15 @@
       (is (thrown-with-msg? js/Error #"图源为 nil"
             (render! c [[:image (:hero {}) 0 0]]))))))
 
+(deftest image-with-crop-passes-opts-to-surface
+  (testing "源裁剪：[:image src x y opts] 透传 opts；无 opts 记录三参形态（兼容）"
+    (let [c (recorder 100 100)]
+      (render! c [[:image :img 5 6 {:sx 16 :sy 32 :sw 16 :sh 16}]
+                  [:image :img 7 8]])
+      (is (= [[:image :img 5 6 {:sx 16 :sy 32 :sw 16 :sh 16}]
+              [:image :img 7 8]]
+             (calls c))))))
+
 (deftest draw-command-runs-fn-with-surface-in-order
   (testing "逃生口：[:draw f] 以 surface 执行 f，与前后命令保序"
     (let [c (recorder 100 100)]

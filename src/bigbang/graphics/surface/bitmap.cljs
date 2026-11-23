@@ -42,8 +42,11 @@
     (when align (set! (.-textAlign ctx) align))
     (when baseline (set! (.-textBaseline ctx) baseline))
     (.fillText ctx s x y))
-  (image!     [_ src x y]
-    (.drawImage ctx (if (satisfies? ISurface src) (element src) src) x y))
+  (image!     [_ src x y {:keys [sx sy sw sh] :as opts}]
+    (let [img (if (satisfies? ISurface src) (element src) src)]
+      (if opts
+        (.drawImage ctx img sx sy sw sh x y sw sh)   ; 源裁剪（例 2 图样贴图）
+        (.drawImage ctx img x y))))
   (raw-ctx    [_] ctx))
 
 (defn bitmap
