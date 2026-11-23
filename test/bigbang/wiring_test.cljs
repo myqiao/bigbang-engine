@@ -214,17 +214,19 @@
                    (done)))
           (.catch (safe-done done))))))
 
-(deftest background-sets-page-color
+(deftest surface-tuple-configures-fill-and-page-bg
   (async done
-    (let [_fb (fresh-fake-browser!)]
+    (let [fb (fresh-fake-browser!)]
       (-> (bb/start! {:init      (fn [_] {})
                       :on-draw   (fn [_s] [])
                       :tick-rate 20
-                      :surface   [32 32]
-                      :background "#0a0a12"})
+                      :surface   [32 32 "#101018" "#0a0a12"]})
           (.then (fn [stop-fn]
-                   (testing ":background → 启动时设 body 背景（画布之外的区域）"
+                   (testing "四元组第 4 项 → 启动时设 body 页面底色"
                      (is (= "#0a0a12" (.. js/document -body -style -background))))
+                   (testing "四元组第 3 项 → solid 清屏铺底色（fillRect 覆盖上一帧，不再透明擦除）"
+                     (is (some #(= ["fillRect" 0 0 32 32] %) @(:ctx-calls fb)))
+                     (is (not-any? #(= "clearRect" (first %)) @(:ctx-calls fb))))
                    (stop-fn)
                    (done)))
           (.catch (safe-done done))))))

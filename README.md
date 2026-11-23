@@ -121,14 +121,13 @@ bigbang_engine/
 ```clojure
 (def example
   {:init      "red"                              ; 双形态：纯数据 或 fn[rng]→state
-   :surface   [640 480]                          ; 双形态：[w h]（引擎代建）或 ISurface 对象
+   :surface   [640 480 "#000" "#fff"]            ; 画布四元组：宽、高、清屏底色、页面底色（[w h] 亦可）
    :tick-rate 20                               ; 逻辑步长 ms（对应书里 TTimer.Interval=20）
    :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
    :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
    :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
    :on-draw   (fn [s] (img/place ...))         ; 绘图 handler（唯一路径）：名词组合产清单；用素材才写 fn[s a]
    :stop-when (fn [s] ...)                     ; 可选：返回 true 即停
-   :background "#0a0a12"                       ; 可选：页面底色（画布之外的区域）
    :clear-mode :solid                          ; :fade 为残影类例题（半透明覆盖）
    :assets    {:hero "assets/hero.bmp"}})      ; 可选：素材 preload 后注入绘制第 2 参数
 
@@ -212,7 +211,7 @@ dev 依赖**只有** `shadow-cljs`（`^2.28.0`）。不需要 reagent/re-frame/p
 <script src="/js/exNN.js"></script>            <!-- 例题自己的 chunk -->
 ```
 
-页面底色：契约 `:background` 设置（引擎启动时设 body 背景，覆盖模板 CSS）。
+页面底色：`:surface` 四元组第 4 项（引擎启动时设 body 背景，覆盖模板 CSS）。
 模板的居中 CSS 与 Gleam 版 gen_html.mjs 同款（body 满视口 flex 双居中）。
 ```
 

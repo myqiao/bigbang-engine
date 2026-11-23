@@ -75,8 +75,8 @@
 ```clojure
 ;; 例题的全部（一个 map）：
 {:init      "red"                              ; 双形态：纯数据 或 fn[rng]→state
- :surface   [640 480]                          ; 双形态：[w h]（引擎代建+挂载）
-                                               ; 或 ISurface 对象（页面创建并挂载）
+ :surface   [640 480 "#000" "#fff"]            ; 画布四元组：宽、高、清屏底色、页面底色
+                                               ; （[w h] 二元组亦可；或 ISurface 对象）
  :tick-rate 20                               ; 固定步长 ms（默认 20）
  :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
  :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
@@ -84,8 +84,7 @@
  :on-draw   (fn [s] [:rect ...])             ; 绘图 handler（唯一绘制路径）：产命令树
                                                ; 形参按需声明（ADR #20）；清单里可放 [:draw f] 逃生
  :stop-when (fn [s] ...)
- :background "#0a0a12"                       ; 可选：页面底色（画布之外的区域）
- :clear-mode :solid                          ; 默认清屏；:fade 为残影类例题
+ :clear-mode :solid                          ; 默认清屏（surface 有 fill 时铺底色）；:fade 为残影
  :assets    {:hero "assets/hero.bmp"}}       ; 可选：素材预加载
 ```
 
@@ -96,9 +95,10 @@
 - **`:init` 双形态**：纯数据（常量初始状态）或 `fn[rng]→state`（随机/计算初值）。
   引擎归一化一行：`(if (fn? init) (init rng) init)`。HTDP 的 big-bang 本来就传值；
   函数形态保留 rng 注入能力（例 7 固定种子复现）。
-- **`:surface` 双形态**：`[w h]`（引擎代建 Surface 并挂到 `:mount` 元素下，快速上手）
-  或 ISurface 对象（页面用绘图库创建/挂载——多画布、双视图的进阶用法，
-  此时引擎完全不碰挂载点）。判定一行：`(satisfies? ISurface v)`。
+- **`:surface` 画布四元组（ADR #24）**：`[w h fill page-bg]`——宽、高、
+  solid 清屏铺的底色（防透明洞）、页面底色（body）。后两项可省（`[w h]`
+  二元组 = 透明擦除、不动页面）。或 ISurface 对象（页面创建并挂载——
+  多画布/双视图进阶用法，底色页面色页面自管）。判定一行：`(satisfies? ISurface v)`。
 - **`:mount` 挂载点入契约（通常不设）**：页面接线属于例题配置而非调用姿势——
   `start!` 收契约单参数，挂载元素 id 缺省 `bigbang-app`，页面统一
   `<div id="bigbang-app">`；个别页面 id 不同才配置 `:mount`。
@@ -596,6 +596,7 @@ shadow-cljs.edn 加一行 module。
 | 21 | 删除 ImmediateRenderer/Renderer 协议/`:renderer` 风格开关——**绘制唯一路径 = on-draw 产清单 → render! 解释**；逃生收编为命令词汇 `[:draw f]`（把画布交给 fn[surface] 即时执行，帧内临时直绘） | 数据式覆盖全部例题（ADR #19 论断），性能出口是批处理/烘焙（仍是数据）；[:draw f] 是 ImmediateRenderer 的严格泛化（整例立即 ≈ 一条包住全部的 [:draw]），还给出帧内混合粒度；函数即指令——该条目不可断言/不可序列化，fn 只用接口方法则后端无关；修订 #10 红线（逃生口受控例外）、#15（不再二选一）、#19（开关消失） | ✅ 已实施 |
 | 22 | 名词组合层开张（bigbang.graphics.image 首版）：**Image = 命令树片段**（透明数据），图元 rect/circle（外接框左上角锚定）+ 组合 place（平移包装拼接）；解释器零改动，与动词派逐行混排 | 三层管线确认：名词（图是什么）→ 动词表（IR）→ 绘制函数——image 层是纯函数编译器，零引擎耦合、试错成本趋近零；锚定沿用左上角（对齐 canvas/Delphi，有意偏离 2htdp 中心对齐）；overlay/beside 等尺寸感知组合需 Image 带边界元数据——等例题逼出来；[:draw f] 不可定位，进不了名词层 | ✅ 首版已实施 |
 | 23 | **书写纪律：名词为主，动词穿插**（手写 IR，inline asm）；**词汇层（cmd 构造器）解散**——command.cljs 删除，IR 规范唯一权威 = 解释器 case 表（可执行）+ §5.1 词汇规范表（人读）；未知命令忽略 + 开发期警告兜底 typo | IR 是多方消费的公共交接面（断言/回放/换后端/优化窗口/名词层产物——见 §5.1），不该被任何一方"拥有"；构造器是动词派时代的入口，#22 入口上移后失去顾客；删掉后加词从两处变一处（解释器一处）；贯彻 ADR #1"绘制动作数据化"到底。拼写约定（c525b24 走 cmd/*）随之反转 | ✅ 已实施 |
+| 24 | `:surface` 升为画布四元组 `[w h fill page-bg]`（后两项可省）：fill = solid 清屏铺的底色（不再透明擦除），page-bg = body 页面底色；**吸收并删除 `:background` 独立契约键**（参照 Gleam 版 background 子句后的一天内再收敛） | 画布的视觉环境（尺寸/底色/页面色）聚在一处——契约减一个独立字段；fill 从协议层根除透明洞（experiment 61aafdb 前后：无舞台层时 panel 外 24px 透白）；fade 分支不铺色（拖尾语义不变）；舞台底板矩形仍在清单里（数据自足/导出不受影响，fill 只是清屏兜底） | ✅ 已实施 |
 
 ---
 

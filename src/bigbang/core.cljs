@@ -109,31 +109,33 @@
 (defn start!
   "启动一个世界。ex 契约（唯一参数）：
      {:init      初始状态（纯数据）或 fn[rng]→state
-      :mount     挂载元素 id（默认 \"bigbang-app\"，通常不设；仅 :surface 为 [w h] 时使用）
-      :surface   [w h]（引擎代建+挂载）或 ISurface 对象（页面创建并挂载）
+      :mount     挂载元素 id（默认 \"bigbang-app\"，通常不设；仅 :surface 为向量时使用）
+      :surface   [w h]                          引擎代建+挂载（solid 清屏=透明擦除）
+                 [w h fill page-bg]             四元组（ADR #24）：fill=solid 清屏铺的底色
+                                                （防透明洞），page-bg=body 页面底色；
+                 或 ISurface 对象（页面创建并挂载，页面自管底色）
       :tick-rate 固定步长 ms（默认 20）
       :on-tick   fn[state]→state'             时间推进（纯函数）
       :on-key    fn[state key]→state'         事件经队列，每帧头消化
       :on-mouse  fn[state pos]→state'         pos = {:x :y :kind}
-      :on-draw   绘图 handler（唯一绘制路径）：fn[state]→命令树（纯函数）
+      :on-draw   绘图 handler（唯一绘制路径）：fn[state]→命令清单（纯函数）
                  形参按需声明，assets 永远尾随：用素材才写 fn[state assets]；
                  清单里可放 [:draw f] 命令临时直绘（逃生口，罕见）
-      :background 页面底色（可选）——启动时设 body 背景（画布之外的区域）
       :stop-when fn[state]→bool
-      :clear-mode :solid | :fade              fade 为残影
+      :clear-mode :solid | :fade              fade 为残影（铺底色只属 solid，fade 忽略 fill）
       :assets    {:k \"路径\"}                 素材预加载}
-   注入 ISurface 时页面自管挂载，:mount 不使用。
    返回 stop-fn（停止循环、拆除监听）。"
   [ex]
   (let [{:keys [init on-tick on-key on-mouse on-draw stop-when
-                tick-rate surface clear-mode mount background]
+                tick-rate surface clear-mode mount]
          :or  {tick-rate default-tick-rate
                clear-mode :solid
                mount    default-mount}} ex
-        _       (or on-draw (throw (ex-info "缺 :on-draw——绘图 handler 为 fn[state]→命令树（清单里可放 [:draw f] 临时直绘）" {})))
+        _       (or on-draw (throw (ex-info "缺 :on-draw——绘图 handler 为 fn[state]→命令清单（清单里可放 [:draw f] 临时直绘）" {})))
+        [sw sh fill page-bg] (if (vector? surface) surface [nil nil nil nil])
+        _       (when page-bg
+                  (set! (.. js/document -body -style -background) page-bg))
         tick-ms  (or tick-rate default-tick-rate)
-        _       (when background
-                  (set! (.. js/document -body -style -background) background))
         main     (coerce-surface surface mount)]
     (-> (load-assets (:assets ex))
         (.then (fn [assets]
@@ -147,7 +149,10 @@
                        render-frame! (fn [state]
                                        (case clear-mode
                                          :fade (surface/fade! main fade-alpha)
-                                         (surface/clear! main))
+                                         ;; solid：有 fill 铺底色（覆盖上一帧，防透明洞），无 fill 透明擦除
+                                         (if fill
+                                           (surface/rect! main 0 0 sw sh {:fill fill})
+                                           (surface/clear! main)))
                                        (interpreter/render! main (on-draw state assets)))
                        handle-ev (fn [state event]
                                    (case (first event)

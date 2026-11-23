@@ -40,11 +40,10 @@
 ;; :mount 不设 → 默认挂载点 <div id="bigbang-app">（个别页面 id 不同才配置）
 (def example
   {:init      {:x 304 :y 224 :dx 1 :dy 1}   ; 纯数据形态（初值是常量）；随机初值才用 fn[rng]（例 7）
-   :surface   [640 480]                     ; 引擎代建并挂载
+   :surface   [640 480 "#000" "#fff"]       ; 画布四元组：宽、高、清屏底色、页面底色
    :tick-rate 20
    :on-tick   on-tick
-   :on-draw   on-draw                       ; 名词派清单 → 引擎 render! 解释
-   :background "#fff"})                     ; 页面底色（画布之外，与黑色舞台反差）
+   :on-draw   on-draw})                     ; 名词派清单 → 引擎 render! 解释
 
 ;; 独立页面入口：public/ex01.html 的 <div id="bigbang-app">（shadow-cljs :init-fn 调用）
 (defn main []
