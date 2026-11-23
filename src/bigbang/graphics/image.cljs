@@ -28,8 +28,9 @@
    [[:text s 0 0 opts]]))
 
 (defn image
-  "图：贴图（锚在 (0,0)）。src：HTMLImageElement / ISurface / assets 条目 {:img …}。
-   opts 可选：{:sx :sy :sw :sh} 源裁剪（从 src 取 sw×sh——图样表贴图，ADR #25）。"
+  "图：外部图像（锚在 (0,0)）——内容来自现成像素（区别于 rect 等程序生成）。
+   src：HTMLImageElement / ISurface / assets 条目 {:img …}。
+   opts 可选：{:sx :sy :sw :sh} 源裁剪（取源图 (sx,sy) 起 sw×sh 一块——图样表场景，ADR #25）。"
   ([src] (image src nil))
   ([src opts]
    [[:image src 0 0 opts]]))

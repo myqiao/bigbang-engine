@@ -236,7 +236,7 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 | `[:rect x y w h opts]` | 矩形 | `rect!` |
 | `[:circle cx cy r opts]` | 圆 | `circle!` |
 | `[:text s x y opts]` | 文本 | `text!` |
-| `[:image src x y opts?]` | 贴图；opts {:sx :sy :sw :sh} 源裁剪（例 2 图样贴图），src 自动解包 assets 条目 | `image!` |
+| `[:image src x y opts?]` | 外部图像；opts {:sx :sy :sw :sh} 源裁剪（例 2 图样表），src 自动解包 assets 条目 | `image!` |
 | `[:translate dx dy 子清单]` | 作用域：save→translate→递归→restore | `save!`/`translate!`/`restore!` |
 | `[:draw f]` | 逃生：fn[surface] 即时执行 | 调用 f |
 
