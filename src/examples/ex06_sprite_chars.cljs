@@ -106,9 +106,9 @@
 (defn- tile-img
   "编号 t 的图样 → 带源裁剪的图值。"
   [pat t]
-  (img/draw-image pat {:sx (* (mod t 16) tile-size)
-                       :sy (* (quot t 16) tile-size)
-                       :sw tile-size :sh tile-size}))
+  (img/image pat {:x (* (mod t 16) tile-size)
+                       :y (* (quot t 16) tile-size)
+                       :w tile-size :h tile-size}))
 
 (defn- placed-tiles
   "通用逐格放置：img-fn(x,y) → 图值，遍历 cols×rows。"
@@ -127,12 +127,12 @@
         :let [{:keys [w tiles]} (get sprites sban)]
         i (range (count tiles))
         :let [t (nth tiles i)
-              crop {:sx (* (mod t 16) tile-size)
-                    :sy (* (quot t 16) tile-size)
-                    :sw tile-size :sh tile-size}
+              crop {:x (* (mod t 16) tile-size)
+                    :y (* (quot t 16) tile-size)
+                    :w tile-size :h tile-size}
               tx (+ x (* (mod i w) tile-size))
               ty (+ y (* (quot i w) tile-size))]]
-    [(into (img/composite "lighter" (img/draw-image xpat crop))
+    [(into (img/composite "lighter" (img/image xpat crop))
            (img/composite "multiply" (tile-img pat t)))
      tx ty]))
 

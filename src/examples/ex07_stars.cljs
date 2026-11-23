@@ -92,9 +92,9 @@
         :let [{:keys [tiles]} (get sprites sban)
               t (first tiles)]
         :when (not= t 0)]
-    [(img/draw-image pat {:sx (* (mod t 16) 16)
-                          :sy (* (quot t 16) 16)
-                          :sw 16 :sh 16})
+    [(img/image pat {:x (* (mod t 16) 16)
+                          :y (* (quot t 16) 16)
+                          :w 16 :h 16})
      x y]))
 
 (defn- on-draw

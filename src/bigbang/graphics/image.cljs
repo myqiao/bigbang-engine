@@ -55,17 +55,22 @@
   ([s opts]
    [[:text s 0 0 opts]]))
 
-(defn draw-image
+(defn image
   "图：外部图像（锚在 (0,0)）——内容来自现成像素（区别于 rect 等程序生成）。
-   命名对齐 HTML5 drawImage。参数 image：HTMLImageElement / ISurface /
-   assets 条目 {:img …}。
-   opts 可选：{:sx :sy :sw :sh} 源裁剪（取源图 (sx,sy) 起 sw×sh 一块——
-   对应 drawImage 的九参形式；图样表场景，ADR #25）。"
-  ([image] (draw-image image nil))
-  ([image opts]
-   (let [[w h] (image-size image)]
-     (sized (or (:sw opts) w) (or (:sh opts) h)
-            [[:draw-image image 0 0 opts]]))))
+   img：HTMLImageElement / ISurface / assets 条目 {:img …}。
+   crop 可选：{:x y w h}——取源图 (x,y) 处 w×h 一块（源裁剪；图样表场景，
+   ADR #25）。构造为 IR 条目 [:draw-image … {:sx :sy :sw :sh}]——
+   IR 是动词表，目标位 (x,y) 与源区 (sx,sy) 双参照系需 s 前缀区分。"
+  ([img] (image img nil))
+  ([img crop]
+   (let [[w h] (image-size img)
+         sx (:x crop)
+         sy (:y crop)
+         sw (:w crop)
+         sh (:h crop)]
+     (sized (or sw w) (or sh h)
+            [[:draw-image img 0 0
+              (when crop {:sx sx :sy sy :sw sw :sh sh})]]))))
 
 ;; ---- 舞台（组合的起点，2htdp empty-scene 同名同角色）----
 

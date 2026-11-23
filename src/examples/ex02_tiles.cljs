@@ -93,9 +93,9 @@
 (defn- tile
   "图：编号 p 的图样（带源裁剪的图值，位置无关）。"
   [pat p]
-  (img/draw-image pat {:sx (* (mod p 16) tile-size)
-                  :sy (* (quot p 16) tile-size)
-                  :sw tile-size :sh tile-size}))
+  (img/image pat {:x (* (mod p 16) tile-size)
+                  :y (* (quot p 16) tile-size)
+                  :w tile-size :h tile-size}))
 
 (defn- placed-tiles
   "地图数据 → 定位图序列 [[tile x*16 y*16] …]（0 号格 = 不显示，跳过）。"
@@ -127,7 +127,7 @@
 
 (def example
   {:init      {:map :map1}                        ; 初始显示 Ptmap1（一维）
-   :surface   [640 480 "#000" "#fff"]
+   :surface   [(* yoko tile-size) (* tate tile-size) "#000" "#fff"]
    :tick-rate 20
    :assets    {:pat "assets/Pat_Sample.bmp"}      ; 图样表（256×256，16×16 网格）
    :on-key    on-key

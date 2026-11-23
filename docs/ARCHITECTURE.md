@@ -213,7 +213,7 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 
 ```clojure
 :on-draw (fn [s assets]
-  (img/place (img/draw-image (:hero assets)) (:x s) (:y s)   ; 名词：精灵贴 (x,y)
+  (img/place (img/image (:hero assets)) (:x s) (:y s)   ; 名词：精灵贴 (x,y)
              (img/empty-scene 640 480)))                ; 舞台（默认底色 = 默认背景色）
 ```
 
@@ -402,8 +402,11 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
   展开后是平级的兄弟条目（各自独立 translate，锚点都是画板原点）。
   别读成 HTML 的"子元素相对父元素"；容器级坐标系（滚动镜头等）是
   `[:translate]` 作用域嵌套的活，名词层现在不做
-- 首发词汇：`rect`/`circle`/`text`/`draw-image`（图元，命名对齐 HTML5 接口）+
-  `empty-scene`（舞台）+ `place`/`overlay`/`overlay-xy`（组合）/`scene`（场景批量）。
+- 首发词汇：`rect`/`circle`/`text`/`image`（图元）+
+  （名词层用名词：crop 参数 {:x y w h}；IR 动词表键仍 :draw-image
+  {:sx :sy :sw :sh}，执行侧接口 draw-image!——三层命名各司其职）+
+  `empty-scene`（舞台）+ `place`/`overlay`/`overlay-xy`/`underlay`/`underlay-xy`
+  （组合）/`scene`（场景批量）。
   overlay/overlay-xy（ADR #26）已兑现尺寸感知组合：图元 meta 携带尺寸；
   overlay-xy = 2htdp overlay/xy 等价实现（Clojure 名称不允许含 /，取短横线）；
   beside 等后续组合同路线再加

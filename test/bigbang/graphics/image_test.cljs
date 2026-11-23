@@ -40,7 +40,7 @@
     (is (= {:width 20 :height 20} (meta (img/circle 10 {:fill "#fff"}))))
     (is (= {:width 592 :height 432} (meta (img/empty-scene 592 432))))
     (is (nil? (meta (img/text "hi"))))                            ; text 不携带
-    (is (= {:width 16 :height 16} (meta (img/draw-image {:img :fake :w 256 :h 256} {:sx 0 :sy 0 :sw 16 :sh 16}))))
+    (is (= {:width 16 :height 16} (meta (img/image {:img :fake :w 256 :h 256} {:x 0 :y 0 :w 16 :h 16}))))
     (testing "结构相等不受 meta 影响"
       (is (= [[:rect 0 0 32 32 {:fill "#f60"}]] (img/rect 32 32 {:fill "#f60"}))))))
 

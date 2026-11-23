@@ -75,9 +75,9 @@
           x (range 0 38)
           :let [p (world-tile (mod (+ gx x) world-size)
                               (mod (+ gy y) world-size))]]
-      [(img/draw-image pat {:sx (* (mod p 16) tile-size)
-                            :sy (* (quot p 16) tile-size)
-                            :sw tile-size :sh tile-size})
+      [(img/image pat {:x (* (mod p 16) tile-size)
+                            :y (* (quot p 16) tile-size)
+                            :w tile-size :h tile-size})
        (+ (* x tile-size) ox)
        (+ (* y tile-size) oy)])))
 

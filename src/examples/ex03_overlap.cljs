@@ -147,11 +147,11 @@
 (defn- sprite
   "前景精灵：mask(OR) + 图样(AND) 两步合成的组合图（位置无关的 IR 片段）。"
   [pat xpat p]
-  (let [crop {:sx (* (mod p 16) tile-size)
-              :sy (* (quot p 16) tile-size)
-              :sw tile-size :sh tile-size}]
-    (into (img/composite "lighter" (img/draw-image xpat crop))
-          (img/composite "multiply" (img/draw-image pat crop)))))
+  (let [crop {:x (* (mod p 16) tile-size)
+              :y (* (quot p 16) tile-size)
+              :w tile-size :h tile-size}]
+    (into (img/composite "lighter" (img/image xpat crop))
+          (img/composite "multiply" (img/image pat crop)))))
 
 (defn- placed-layer
   "一层地图 → 定位图序列。draw-fn(x,y) 返回该格的图值或 nil（0 号跳过）。"
@@ -170,16 +170,16 @@
         background (placed-layer
                     (fn [x y] (let [p (get-in ptmap1 [x y])]
                                 (when (not= p 0)
-                                  (img/draw-image pat {:sx (* (mod p 16) tile-size)
-                                                       :sy (* (quot p 16) tile-size)
-                                                       :sw tile-size :sh tile-size})))))
+                                  (img/image pat {:x (* (mod p 16) tile-size)
+                                                       :y (* (quot p 16) tile-size)
+                                                       :w tile-size :h tile-size})))))
         sprites (placed-layer
                  (fn [x y] (let [p (get-in ptmap2 [x y])]
                              (when (not= p 0)
                                (sprite pat xpat p)))))
         world (into background sprites)]
     (case view
-      :xpat (img/place (img/draw-image xpat) 24 24
+      :xpat (img/place (img/image xpat) 24 24
                        (img/empty-scene 640 480 {:fill "#000"}))
       (img/scene (* yoko tile-size) (* tate tile-size) world))))
 

@@ -56,9 +56,9 @@
   (map-indexed (fn [i t]
                  (let [tx (mod i w)
                        ty (quot i w)]
-                   [(img/draw-image pat {:sx (* (mod t 16) tile-size)
-                                         :sy (* (quot t 16) tile-size)
-                                         :sw tile-size :sh tile-size})
+                   [(img/image pat {:x (* (mod t 16) tile-size)
+                                         :y (* (quot t 16) tile-size)
+                                         :w tile-size :h tile-size})
                     (+ x (* tx tile-size))
                     (+ y (* ty tile-size))]))
                tiles))
