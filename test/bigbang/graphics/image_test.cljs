@@ -25,6 +25,15 @@
              (img/place icon 100 200
                         (img/place panel 24 24 (img/empty-scene 640 480 {:fill "#000"}))))))))
 
+(deftest scene-stacks-placed-images-over-stage
+  (testing "scene：舞台 + 定位图序列（顺序 = z-order，后者在上）——游戏场景的标准名词书写"
+    (let [placed [[(img/rect 592 432 {:fill "#101018"}) 24 24]
+                  [(img/rect 32 32 {:fill "#f60"}) 100 200]]]
+      (is (= [[:rect 0 0 592 432 {:fill "#000"}]
+              [:translate 24 24 [[:rect 0 0 592 432 {:fill "#101018"}]]]
+              [:translate 100 200 [[:rect 0 0 32 32 {:fill "#f60"}]]]]
+             (img/scene 592 432 placed))))))
+
 (deftest fragments-mix-with-verbs
   (testing "同语言可混排：名词片段与动词直写用 into 拼接（ADR #9）"
     (is (= [[:rect 0 0 640 480 {:fill "#000"}]             ; 舞台底板（名词片段首条）

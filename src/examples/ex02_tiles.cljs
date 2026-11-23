@@ -4,10 +4,11 @@
    0 号 = 不显示）；两张 37×27 地图（592×432，原书 Make_Bmap 尺寸）——
    Ptmap1 一维数组、Ptmap2 二维数组（原书教学点：两种数据形态）。
    交互：键盘 1/2 切换两张地图（原书为两个按钮，对应我们的键盘事件模型）。
-   绘制：地图数据 → 循环直写 IR（每格一条 [:image 源裁剪]）——
-   数据到数据的翻译；性能不够时上离屏烘焙（ADR #11 预留）。
+   绘制：名词派（ADR #23）——tile = 带源裁剪的图值，地图数据循环生成
+   定位图序列，img/scene 一次叠上舞台；性能不够时上离屏烘焙（ADR #11 预留）。
    图样数据 1:1 提取自原书源码 REI_02.PAS。"
-  (:require [bigbang.core :as bb]))
+  (:require [bigbang.core :as bb]
+            [bigbang.graphics.image :as img]))
 
 ;; ---- 常量 ----
 
@@ -87,19 +88,17 @@
   [ 2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2 12 12]
   [ 2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2 12 12]])
 
-;; ---- 图样贴图 ----
+;; ---- 图样贴图（名词派）----
 
-(defn- tile-cmd
-  "一个格子 → 一条 [:image 源裁剪] 命令（0 号 = 不显示）。"
-  [pat x y p]
-  (let [sx (* (mod p 16) tile-size)
-        sy (* (quot p 16) tile-size)]
-    [:image pat (* x tile-size) (* y tile-size)
-            {:sx sx :sy sy :sw tile-size :sh tile-size}]))
+(defn- tile
+  "图：编号 p 的图样（带源裁剪的图值，位置无关）。"
+  [pat p]
+  (img/image pat {:sx (* (mod p 16) tile-size)
+                  :sy (* (quot p 16) tile-size)
+                  :sw tile-size :sh tile-size}))
 
-(defn- map->cmds
-  "地图 → IR 清单。m-key :map1 一维（行主序索引）/ :map2 二维（[x][y] 索引）。
-   pat 为 assets 条目 {:img … :w :h}（解释器解包）。"
+(defn- placed-tiles
+  "地图数据 → 定位图序列 [[tile x*16 y*16] …]（0 号格 = 不显示，跳过）。"
   [m-key pat]
   (let [cell (case m-key
                :map1 (fn [x y] (nth ptmap1 (+ (* y yoko) x)))
@@ -108,7 +107,7 @@
           x (range yoko)
           :let [p (cell x y)]
           :when (not= p 0)]
-      (tile-cmd pat x y p))))
+      [(tile pat p) (* x tile-size) (* y tile-size)])))
 
 ;; ---- 世界程序 ----
 
@@ -121,9 +120,10 @@
     s))
 
 (defn- on-draw
-  "地图 → 命令清单。用素材 → 双参形态（ADR #20）。"
+  "名词派：592×432 舞台上放整幅 tile 世界（用素材 → 双参形态，ADR #20）。"
   [{:keys [map] :or {map :map1}} assets]
-  (map->cmds map (:pat assets)))
+  (img/scene (* yoko tile-size) (* tate tile-size)
+             (placed-tiles map (:pat assets))))
 
 (def example
   {:init      {:map :map1}                        ; 初始显示 Ptmap1（一维）

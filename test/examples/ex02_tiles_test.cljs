@@ -12,21 +12,24 @@
       (is (= #{1 7 8 9 10 11} (set ex/ptmap1)))
       (is (= #{2 3 4 5 6 12} (set (flatten ex/ptmap2)))))))
 
-(deftest map->cmds-translates-nonzero-tiles
-  (testing "tile→IR：每格一条 [:image 源裁剪]，0 号跳过"
+(deftest on-draw-builds-tile-scene
+  (testing "名词派：on-draw = 舞台 + 999 个定位图样（每格一条 [:translate]）"
     (let [pat {:img :fake :w 256 :h 256}
           cmds ((:on-draw ex/example) {:map :map1} {:pat pat})]
-      (testing "非零格数 = 清单长度"
-        (is (= (count (remove zero? ex/ptmap1)) (count cmds))))
-      (testing "首条命令：tile 7 → 源裁剪 (112,0) 16×16，目标格 (0,0)"
-        (is (= [:image pat 0 0 {:sx 112 :sy 0 :sw 16 :sh 16}] (first cmds)))))))
+      (testing "首条 = 舞台底板（592×432，默认底色）"
+        (is (= [[:rect 0 0 592 432 {:fill "#000"}]] (take 1 cmds))))
+      (testing "tile 7 在格 (0,0) → translate 包装 + 源裁剪 (112,0) 16×16"
+        (is (= [:translate 0 0 [[:image pat 0 0 {:sx 112 :sy 0 :sw 16 :sh 16}]]]
+               (second cmds))))
+      (testing "非零格数 = translate 条数（+1 条底板）"
+        (is (= (inc (count (remove zero? ex/ptmap1))) (count cmds)))))))
 
 (deftest map2-uses-column-major-indexing
   (testing "二维地图按 [x][y] 索引（原书列主序）"
-    ;; ptmap2[0][0] 是图 2 的第 1 项 = 2 → 目标格 (0,0)，源裁剪 (2 mod 16)*16=32, (quot 2 16)*16=0
+    ;; ptmap2[0][0] = 2 → 格 (0,0)，源裁剪 (2 mod 16)*16=32, (quot 2 16)*16=0
     (let [cmds ((:on-draw ex/example) {:map :map2} {:pat {:img :fake :w 256 :h 256}})]
-      (is (= [:image {:img :fake :w 256 :h 256} 0 0 {:sx 32 :sy 0 :sw 16 :sh 16}]
-             (first cmds))))))
+      (is (= [:translate 0 0 [[:image {:img :fake :w 256 :h 256} 0 0 {:sx 32 :sy 0 :sw 16 :sh 16}]]]
+             (second cmds))))))
 
 (deftest on-key-switches-maps
   (testing "1/2 切换地图；其余键不动（经契约取 handler——defn- 私有）"

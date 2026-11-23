@@ -28,9 +28,11 @@
    [[:text s 0 0 opts]]))
 
 (defn image
-  "图：贴图（锚在 (0,0)）。src：HTMLImageElement / ISurface / assets 条目 {:img …}。"
-  [src]
-  [[:image src 0 0]])
+  "图：贴图（锚在 (0,0)）。src：HTMLImageElement / ISurface / assets 条目 {:img …}。
+   opts 可选：{:sx :sy :sw :sh} 源裁剪（从 src 取 sw×sh——图样表贴图，ADR #25）。"
+  ([src] (image src nil))
+  ([src opts]
+   [[:image src 0 0 opts]]))
 
 ;; ---- 舞台（组合的起点，2htdp empty-scene 同名同角色）----
 
@@ -55,3 +57,11 @@
   [img x y under]
   (into (vec under)
         [[:translate x y img]]))
+
+(defn scene
+  "舞台 w×h 上叠加一组定位图——游戏场景的标准名词书写。
+   placed = [[img x y] …]，顺序 = z-order（后者在上）；底板 = empty-scene。
+   例 2 的 tile 世界：placed 由地图数据循环生成（数据 → 图值）。"
+  [w h placed]
+  (into (empty-scene w h)
+        (map (fn [[img x y]] [:translate x y img]) placed)))
