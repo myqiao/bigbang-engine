@@ -75,4 +75,4 @@
   ([w h placed] (scene w h "#000" placed))
   ([w h fill placed]
    (into (empty-scene w h {:fill fill})
-         (map (fn [[img x y]] [:translate x y img]) placed)))
+         (map (fn [[img x y]] [:translate x y img]) placed))))

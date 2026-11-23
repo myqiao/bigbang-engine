@@ -68,7 +68,7 @@
   [{:keys [chrs] :or {chrs init-chrs}} assets]
   (let [pat (:pat assets)]
     (img/scene stage-w stage-h sky
-               (mapcat #(chr-placed pat %) chrs)))))
+               (mapcat #(chr-placed pat %) chrs))))
 
 (def example
   {:init      {:chrs init-chrs :tick 0}
