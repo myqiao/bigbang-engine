@@ -1,20 +1,34 @@
 (ns examples.ex01-icon
   "例 1：弹跳图标。
-   32×32 的图标在面板区域内移动，每帧走 1px，碰边反弹。"
+   一个 32×32 的图标在面板区域内移动，每帧移动 1 像素，
+   到达面板边界时反向。构成：黑色背景、面板、弹跳图标。"
   (:require [bigbang.core :as bb]
             [bigbang.graphics.image :as img]))
 
 (def frame
-  "面板区域（图标的活动边界）"
-  {:left 24 :top 24 :right 616 :bottom 456})
+  "面板区域，即图标的运动边界。取值为像素坐标。"
+  {:left 24
+   :top 24
+   :right 616
+   :bottom 456})
 
-(def icon-size 32)
+(def icon-size
+  "图标的边长（像素），图标为正方形。"
+  32)
 
-(def panel (img/rect 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}))
-(def icon  (img/rect icon-size icon-size {:fill "#f60"}))
+(def panel
+  "面板图像：592×432 深色底、浅色边框。"
+  (img/rect 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}))
+
+(def icon
+  "图标图像：32×32 橙色方块。"
+  (img/rect icon-size icon-size {:fill "#f60"}))
 
 (defn- bounce
-  "到边界时换向，否则保持当前方向。"
+  "计算移动一步后的运动方向。
+   pos 为当前位置；cur 为当前方向（1 正向 / -1 反向）；
+   low 与 high 为边界范围；size 为物体边长。
+   返回 1 或 -1。"
   [pos cur low high size]
   (cond
     (<= pos low) 1
@@ -22,7 +36,8 @@
     :else cur))
 
 (defn- on-tick
-  "图标走一步，碰面板边反弹。"
+  "时间推进：图标沿当前方向移动一步，到达面板边界时反向。
+   接收当前状态，返回新状态。"
   [{:keys [x y dx dy] :as s}]
   (let [{:keys [left right top bottom]} frame
         dx (bounce x dx left right icon-size)
@@ -30,18 +45,22 @@
     (assoc s :x (+ x dx) :y (+ y dy) :dx dx :dy dy)))
 
 (defn- on-draw
-  "这一帧：黑背景 + 面板 + 图标。"
+  "渲染当前画面：黑色背景、面板、以及处于当前位置的图标。"
   [{:keys [x y]}]
   (img/place icon x y
              (img/place panel 24 24
                         (img/empty-scene 640 480 {:fill "#000"}))))
 
 (def example
-  {:init      {:x 304 :y 224 :dx 1 :dy 1}   ; 从面板中心出发，向右下
-   :surface   [640 480 "#000" "#fff"]
-   :tick-rate 20
-   :on-tick   on-tick
-   :on-draw   on-draw})
+  "世界程序配置。"
+  {:init      {:x 304 :y 224   ; 初始位置：面板中心
+               :dx 1 :dy 1}    ; 初始方向：右下
+   :surface   [640 480 "#000" "#fff"]  ; 画布尺寸与背景颜色
+   :tick-rate 20                       ; 时间推进间隔（毫秒）
+   :on-tick   on-tick                  ; 时间推进处理
+   :on-draw   on-draw})                ; 画面渲染处理
 
-(defn main []
+(defn main
+  "程序入口。"
+  []
   (bb/start! example))
