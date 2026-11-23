@@ -103,14 +103,14 @@
 (deftest svg-image-with-html-image-uses-src
   (let [c (svg 100 100)
         img #js {:src "hero.png"}]
-    (render! c [[:image img 5 6]])
+    (render! c [[:draw-image img 5 6]])
     (is (str/includes? (svg-str c) "<image href=\"hero.png\" x=\"5\" y=\"6\"/>"))))
 
 (deftest svg-image-with-abstract-canvas-without-bitmap-is-ignored
   (testing "ISurface 源没有位图元素（如记录器）→ 跳过，不崩溃"
     (let [c (svg 100 100)
           r (recorder 50 50)]
-      (render! c [[:image r 5 6]])
+      (render! c [[:draw-image r 5 6]])
       (is (not (str/includes? (svg-str c) "<image"))))))
 
 ;; ---- recorder 实现 ----

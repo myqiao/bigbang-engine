@@ -82,7 +82,7 @@
                    ">" (esc s) "</text>"))
     (refresh this)
     this)
-  (image!     [this src x y {:keys [sx sy sw sh] :as opts}]
+  (draw-image!     [this src x y {:keys [sx sy sw sh] :as opts}]
     (let [href (cond
                  (satisfies? ISurface src) (when-let [el (element src)] (.toDataURL el))
                  :else (.-src src))]

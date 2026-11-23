@@ -22,7 +22,7 @@
   (rect!      [this x y w h opts] (set! calls (conj calls [:rect x y w h opts])) this)
   (circle!    [this cx cy r opts] (set! calls (conj calls [:circle cx cy r opts])) this)
   (text!      [this s x y opts] (set! calls (conj calls [:text s x y opts])) this)
-  (image!     [this src x y opts] (set! calls (conj calls (if opts [:image src x y opts] [:image src x y]))) this)
+  (draw-image!     [this src x y opts] (set! calls (conj calls (if opts [:draw-image src x y opts] [:draw-image src x y]))) this)
   (raw-ctx    [_] nil))
 
 (defn recorder

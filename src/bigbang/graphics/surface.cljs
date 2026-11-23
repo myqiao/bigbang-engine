@@ -94,7 +94,7 @@
     "文本（x,y 为文本起点）。opts: {:font :fill :align :baseline}。
      svg 侧以 text-anchor / dominant-baseline 近似对齐语义。")
 
-  (image!
+  (draw-image!
     [this src x y opts]
     "绘制图像到 (x,y)。src：HTMLImageElement / canvas 元素 / 另一个 ISurface
      （盖章：位图实现取其 element，svg 实现取快照/源地址）。

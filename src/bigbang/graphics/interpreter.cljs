@@ -21,10 +21,10 @@
                    (surface/circle! surface cx cy r opts))
       :text      (let [[_ s x y opts] c]
                    (surface/text! surface s x y opts))
-      :image     (let [[_ src x y opts] c]
+      :draw-image (let [[_ src x y opts] c]
                    (when (nil? src)                     ; assets 忘声明/键名写错 → 精确报错
-                     (throw (ex-info "image 命令的图源为 nil——检查 :assets 是否声明、键名是否正确" {})))
-                   (surface/image! surface
+                     (throw (ex-info "draw-image 命令的图源为 nil——检查 :assets 是否声明、键名是否正确" {})))
+                   (surface/draw-image! surface
                                    (if (map? src) (:img src) src)  ; assets 条目 {:img :w :h} 解包
                                    x y opts))
       :translate (let [[_ dx dy sub] c]

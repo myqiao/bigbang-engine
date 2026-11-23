@@ -81,7 +81,7 @@
 
 成对使用（save! ↔ restore!）。svg 实现无状态栈：translate! 开 `<g transform>`、restore! 闭合。
 
-### 内容：`clear!` / `rect!` / `circle!` / `text!` / `image!`
+### 内容：`clear!` / `rect!` / `circle!` / `text!` / `draw-image!`
 
 ```clojure
 (surface/clear! c)                                ; 清空（画布原地变空白）
@@ -90,8 +90,8 @@
 (surface/circle! c cx cy r {:fill "#e5484d"})
 (surface/text!   c "HELLO" x y {:font "24px monospace" :fill "#fff"
                                :align "center" :baseline "middle"})
-(surface/image!  c img-el x y)                    ; 贴 HTMLImage
-(surface/image!  c another-canvas x y)            ; 盖章：把别的画布当图源
+(surface/draw-image!  c img-el x y)                    ; 贴 HTMLImage
+(surface/draw-image!  c another-canvas x y)            ; 盖章：把别的画布当图源
 ```
 
 opts 约定：**不给 fill 就不填色**（svg 侧对齐该语义：`fill="none"`）；`align` ∈ `"left"|"center"|"right"`，`baseline` ∈ `"top"|"middle"|"hanging"` 等。
@@ -133,8 +133,8 @@ opts 约定：**不给 fill 就不填色**（svg 侧对齐该语义：`fill="non
 (interpreter/render! map-buf (map-cmds tiles))       ; 烘焙：底图画一次，像素存进 map-buf
 
 ;; 每帧：把 map-buf 整块当图源盖到可见画布上，再画主角
-(interpreter/render! view [[:image map-buf 0 0]
-                   [:image hero (:x s) (:y s)]])
+(interpreter/render! view [[:draw-image map-buf 0 0]
+                   [:draw-image hero (:x s) (:y s)]])
 ;; tiles 变了才重新烘焙；平时每帧只跑上面最后一个 render!
 ```
 

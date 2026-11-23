@@ -35,7 +35,7 @@
    对应 drawImage 的九参形式；图样表场景，ADR #25）。"
   ([image] (draw-image image nil))
   ([image opts]
-   [[:image image 0 0 opts]]))
+   [[:draw-image image 0 0 opts]]))
 
 ;; ---- 舞台（组合的起点，2htdp empty-scene 同名同角色）----
 

@@ -19,7 +19,7 @@
       (testing "首条 = 舞台底板（592×432，默认底色）"
         (is (= [[:rect 0 0 592 432 {:fill "#000"}]] (take 1 cmds))))
       (testing "tile 7 在格 (0,0) → translate 包装 + 源裁剪 (112,0) 16×16"
-        (is (= [:translate 0 0 [[:image pat 0 0 {:sx 112 :sy 0 :sw 16 :sh 16}]]]
+        (is (= [:translate 0 0 [[:draw-image pat 0 0 {:sx 112 :sy 0 :sw 16 :sh 16}]]]
                (second cmds))))
       (testing "非零格数 = translate 条数（+1 条底板）"
         (is (= (inc (count (remove zero? ex/ptmap1))) (count cmds)))))))
@@ -28,7 +28,7 @@
   (testing "二维地图按 [x][y] 索引（原书列主序）"
     ;; ptmap2[0][0] = 2 → 格 (0,0)，源裁剪 (2 mod 16)*16=32, (quot 2 16)*16=0
     (let [cmds ((:on-draw ex/example) {:map :map2} {:pat {:img :fake :w 256 :h 256}})]
-      (is (= [:translate 0 0 [[:image {:img :fake :w 256 :h 256} 0 0 {:sx 32 :sy 0 :sw 16 :sh 16}]]]
+      (is (= [:translate 0 0 [[:draw-image {:img :fake :w 256 :h 256} 0 0 {:sx 32 :sy 0 :sw 16 :sh 16}]]]
              (second cmds))))))
 
 (deftest on-key-switches-maps

@@ -77,8 +77,8 @@
   (testing "画布当图源：离屏/别的画布可以盖到当前画布上"
     (let [src (recorder 80 60)
           dst (recorder 100 100)]
-      (render! dst [[:image src 10 20]])
-      (is (= [[:image src 10 20]] (calls dst))))))
+      (render! dst [[:draw-image src 10 20]])
+      (is (= [[:draw-image src 10 20]] (calls dst))))))
 
 (deftest svg-mount-injects-live-snapshot
   (testing "svg 可挂载：注入当前快照，之后绘制实时刷新宿主"
@@ -104,25 +104,25 @@
   (testing "image 命令图源：assets 条目 {:img :w :h} 自动解包，裸元素/ISurface 直通"
     (let [c (recorder 100 100)
           el (js-obj "tag" "fake-img")]
-      (render! c [[:image {:img el :w 16 :h 16} 5 6]
-                  [:image el 7 8]])
-      (is (= [[:image el 5 6]
-              [:image el 7 8]]
+      (render! c [[:draw-image {:img el :w 16 :h 16} 5 6]
+                  [:draw-image el 7 8]])
+      (is (= [[:draw-image el 5 6]
+              [:draw-image el 7 8]]
              (calls c))))))
 
 (deftest image-nil-source-throws-loud
   (testing "图源为 nil（assets 忘声明/键名错）→ 解释器精确报错，而非 drawImage 神秘崩溃"
     (let [c (recorder 100 100)]
       (is (thrown-with-msg? js/Error #"图源为 nil"
-            (render! c [[:image (:hero {}) 0 0]]))))))
+            (render! c [[:draw-image (:hero {}) 0 0]]))))))
 
 (deftest image-with-crop-passes-opts-to-surface
-  (testing "源裁剪：[:image src x y opts] 透传 opts；无 opts 记录三参形态（兼容）"
+  (testing "源裁剪：[:draw-image src x y opts] 透传 opts；无 opts 记录三参形态（兼容）"
     (let [c (recorder 100 100)]
-      (render! c [[:image :img 5 6 {:sx 16 :sy 32 :sw 16 :sh 16}]
-                  [:image :img 7 8]])
-      (is (= [[:image :img 5 6 {:sx 16 :sy 32 :sw 16 :sh 16}]
-              [:image :img 7 8]]
+      (render! c [[:draw-image :img 5 6 {:sx 16 :sy 32 :sw 16 :sh 16}]
+                  [:draw-image :img 7 8]])
+      (is (= [[:draw-image :img 5 6 {:sx 16 :sy 32 :sw 16 :sh 16}]
+              [:draw-image :img 7 8]]
              (calls c))))))
 
 (deftest draw-command-runs-fn-with-surface-in-order

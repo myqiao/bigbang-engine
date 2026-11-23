@@ -236,7 +236,7 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 | `[:rect x y w h opts]` | 矩形 | `rect!` |
 | `[:circle cx cy r opts]` | 圆 | `circle!` |
 | `[:text s x y opts]` | 文本 | `text!` |
-| `[:image src x y opts?]` | 外部图像；opts {:sx :sy :sw :sh} 源裁剪（例 2 图样表），src 自动解包 assets 条目 | `image!` |
+| `[:draw-image src x y opts?]` | 外部图像；opts {:sx :sy :sw :sh} 源裁剪（例 2 图样表），src 自动解包 assets 条目 | `draw-image!` |
 | `[:translate dx dy 子清单]` | 作用域：save→translate→递归→restore | `save!`/`translate!`/`restore!` |
 | `[:draw f]` | 逃生：fn[surface] 即时执行 | 调用 f |
 
@@ -275,7 +275,7 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 ```
 
 - 持有自己的位图元素、专属 ctx 和尺寸；多实例独立位图，各画各的
-- **接口方法**（ICanvas）：绘制原语（rect!/circle!/text!/image!）、
+- **接口方法**（ICanvas）：绘制原语（rect!/circle!/text!/draw-image!）、
   生命周期（mount!/unmount!）、状态作用域（save!/restore!/translate!）、
   查询（element/size/colors）、逃生口（raw-ctx）——详见 docs/graphics-surface.md
 - **三实现**：bitmap（每帧渲染）/ svg（导出/实时显示）/ recorder（测试断言）——
@@ -299,8 +299,8 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 (interpreter/render! map-buf (map-cmds tiles))         ; 烘焙：底图画一次，像素存进位图
 
 ;; 每帧：把 map-buf 整块当图源盖到可见画布上，再画主角
-(interpreter/render! view [[:image map-buf 0 0]
-                   [:image hero (:x s) (:y s)]])
+(interpreter/render! view [[:draw-image map-buf 0 0]
+                   [:draw-image hero (:x s) (:y s)]])
 ```
 
 **烘焙的安放（副作用位置）**——`:on-draw` 是纯函数，副作用放两处：
@@ -597,7 +597,7 @@ shadow-cljs.edn 加一行 module。
 | 21 | 删除 ImmediateRenderer/Renderer 协议/`:renderer` 风格开关——**绘制唯一路径 = on-draw 产清单 → render! 解释**；逃生收编为命令词汇 `[:draw f]`（把画布交给 fn[surface] 即时执行，帧内临时直绘） | 数据式覆盖全部例题（ADR #19 论断），性能出口是批处理/烘焙（仍是数据）；[:draw f] 是 ImmediateRenderer 的严格泛化（整例立即 ≈ 一条包住全部的 [:draw]），还给出帧内混合粒度；函数即指令——该条目不可断言/不可序列化，fn 只用接口方法则后端无关；修订 #10 红线（逃生口受控例外）、#15（不再二选一）、#19（开关消失） | ✅ 已实施 |
 | 22 | 名词组合层开张（bigbang.graphics.image 首版）：**Image = 命令树片段**（透明数据），图元 rect/circle（外接框左上角锚定）+ 组合 place（平移包装拼接）；解释器零改动，与动词派逐行混排 | 三层管线确认：名词（图是什么）→ 动词表（IR）→ 绘制函数——image 层是纯函数编译器，零引擎耦合、试错成本趋近零；锚定沿用左上角（对齐 canvas/Delphi，有意偏离 2htdp 中心对齐）；overlay/beside 等尺寸感知组合需 Image 带边界元数据——等例题逼出来；[:draw f] 不可定位，进不了名词层 | ✅ 首版已实施 |
 | 23 | **书写纪律：名词为主，动词穿插**（手写 IR = inline asm，仅表达力缺口时用）；**IR 直写默认禁止——IR 是机器友好（生成/断言/解释）对人类不友好，例题永远名词派**（用户裁定，例 2 曾违规已返工）；**词汇层（cmd 构造器）解散**——command.cljs 删除，IR 规范唯一权威 = 解释器 case 表（可执行）+ §5.1 词汇规范表（人读）；未知命令忽略 + 开发期警告兜底 typo | IR 是多方消费的公共交接面（断言/回放/换后端/优化窗口/名词层产物——见 §5.1），不该被任何一方"拥有"；构造器是动词派时代的入口，#22 入口上移后失去顾客；删掉后加词从两处变一处（解释器一处）；贯彻 ADR #1"绘制动作数据化"到底。拼写约定（c525b24 走 cmd/*）随之反转 | ✅ 已实施 |
-| 25 | `[:image]` 命令长出源裁剪：`[:image src x y {:sx :sy :sw :sh}]`——三后端 image! 同步加 opts 参数（bitmap 九参 drawImage / svg 嵌套 svg viewBox 开窗 / recorder 记录完整形状） | 例 2 逼出：图样贴图需要从 256×256 图样表裁 16×16（原书 CopyRect 手法）；正是"词汇随例题生长"（ADR #1）的第一个真实案例；无 opts 兼容旧三参形态 | ✅ 已实施 |
+| 25 | `[:draw-image]` 命令长出源裁剪：`[:draw-image src x y {:sx :sy :sw :sh}]`——三后端 draw-image! 同步加 opts 参数（bitmap 九参 drawImage / svg 嵌套 svg viewBox 开窗 / recorder 记录完整形状） | 例 2 逼出：图样贴图需要从 256×256 图样表裁 16×16（原书 CopyRect 手法）；正是"词汇随例题生长"（ADR #1）的第一个真实案例；无 opts 兼容旧三参形态 | ✅ 已实施 |
 | 24 | `:surface` 升为画布四元组 `[w h fill page-bg]`（后两项可省）：fill = solid 清屏铺的底色（不再透明擦除），page-bg = body 页面底色；**吸收并删除 `:background` 独立契约键**（参照 Gleam 版 background 子句后的一天内再收敛） | 画布的视觉环境（尺寸/底色/页面色）聚在一处——契约减一个独立字段；fill 从协议层根除透明洞（experiment 61aafdb 前后：无舞台层时 panel 外 24px 透白）；fade 分支不铺色（拖尾语义不变）；舞台底板矩形仍在清单里（数据自足/导出不受影响，fill 只是清屏兜底） | ✅ 已实施 |
 
 ---
