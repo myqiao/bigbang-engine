@@ -1,21 +1,20 @@
 (ns examples.ex01-icon
   "例 1：弹跳图标。
-   32×32 的图标在居中的边框区域内每 tick 走 1px，碰边反弹。
-   状态 = 纯 CLJS map；绘制 = 名词派（书写纪律默认，ADR #23）——
-   图是命名一次的值，on-draw 用 place 声明关系，产命令清单（IR）。"
+   32×32 的图标在面板区域内移动，每帧走 1px，碰边反弹。"
   (:require [bigbang.core :as bb]
             [bigbang.graphics.image :as img]))
 
-(def frame       ; 640×480 画布里居中的 592×432 边框区域
+(def frame
+  "面板区域（图标的活动边界）"
   {:left 24 :top 24 :right 616 :bottom 456})
 
 (def icon-size 32)
 
-(def panel (img/rect 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}))  ; 图 = 值，命名一次
+(def panel (img/rect 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}))
 (def icon  (img/rect icon-size icon-size {:fill "#f60"}))
 
 (defn- bounce
-  "位置 pos 到达边界时给新方向，否则保持当前方向 cur。"
+  "到边界时换向，否则保持当前方向。"
   [pos cur low high size]
   (cond
     (<= pos low) 1
@@ -23,6 +22,7 @@
     :else cur))
 
 (defn- on-tick
+  "图标走一步，碰面板边反弹。"
   [{:keys [x y dx dy] :as s}]
   (let [{:keys [left right top bottom]} frame
         dx (bounce x dx left right icon-size)
@@ -30,21 +30,18 @@
     (assoc s :x (+ x dx) :y (+ y dy) :dx dx :dy dy)))
 
 (defn- on-draw
-  "名词派：这一帧 = 图标与面板在舞台上的组合（纯函数）。
-   未声明 :assets → 形参只写 state（引擎恒传 assets={}，用不上就省略）"
+  "这一帧：黑背景 + 面板 + 图标。"
   [{:keys [x y]}]
   (img/place icon x y
              (img/place panel 24 24
-                        (img/empty-scene 640 480))))
+                        (img/empty-scene 640 480 {:fill "#000"}))))
 
-;; :mount 不设 → 默认挂载点 <div id="bigbang-app">（个别页面 id 不同才配置）
 (def example
-  {:init      {:x 304 :y 224 :dx 1 :dy 1}   ; 纯数据形态（初值是常量）；随机初值才用 fn[rng]（例 7）
-   :surface   [640 480 "#000" "#fff"]       ; 画布四元组：宽、高、清屏底色、页面底色
+  {:init      {:x 304 :y 224 :dx 1 :dy 1}   ; 从面板中心出发，向右下
+   :surface   [640 480 "#000" "#fff"]
    :tick-rate 20
    :on-tick   on-tick
-   :on-draw   on-draw})                     ; 名词派清单 → 引擎 render! 解释
+   :on-draw   on-draw})
 
-;; 独立页面入口：public/ex01.html 的 <div id="bigbang-app">（shadow-cljs :init-fn 调用）
 (defn main []
   (bb/start! example))

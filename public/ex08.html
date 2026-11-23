@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>例 8 · 多重滚动</title>
+  <style>
+    body   { background: #fff; color: #333; font-family: monospace; margin: 0;
+             min-height: 100vh; display: flex; flex-direction: column;
+             align-items: center; justify-content: center; gap: 12px; }
+    canvas { image-rendering: pixelated; }
+    h2     { font-size: 16px; margin: 0; }
+    p      { font-size: 13px; margin: 0; color: #666; }
+  </style>
+</head>
+<body>
+  <h2>例 8 · 多重滚动</h2>
+  <div id="bigbang-app"></div>
+  <p>虚拟视差：四个横块以不同速度循环滚动（上 4 / 中 2 / 下 1 / 底 0）</p>
+  <script src="/js/bigbang-engine.js"></script>
+  <script src="/js/ex08.js"></script>
+</body>
+</html>

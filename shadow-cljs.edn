@@ -31,6 +31,9 @@
                      :ex07           {:entries    [examples.ex07-stars]
                                       :depends-on #{:bigbang-engine}
                                       :init-fn    examples.ex07-stars/main}
+                     :ex08           {:entries    [examples.ex08-multi-scroll]
+                                      :depends-on #{:bigbang-engine}
+                                      :init-fn    examples.ex08-multi-scroll/main}
                      :demo           {:entries    [bigbang.graphics.demo]
                                       :depends-on #{:bigbang-engine}
                                       :init-fn    bigbang.graphics.demo/main}}}
