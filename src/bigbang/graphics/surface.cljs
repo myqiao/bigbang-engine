@@ -101,6 +101,13 @@
      opts 可为 nil，或 {:sx :sy :sw :sh}——源裁剪（从 src 的 (sx,sy) 起
      取 sw×sh 贴到 (x,y)，例 2 的图样贴图）。")
 
+  (composite!
+    [this mode]
+    "进入混合模式（canvas globalCompositeOperation 语义：multiply=位 AND
+     近似、lighter=位 OR 近似——配合二值 mask 手法精确等效，例 3）。
+     与 save!/restore! 配对使用（解释器保证）：位图设置 gCO；svg 输出
+     <g style=\"mix-blend-mode…\">（restore! 的 </g> 闭合）。")
+
   (raw-ctx
     [this]
     "逃生口：原始 ctx。仅位图实现返回——XOR、逐像素等命令表达不了的效果

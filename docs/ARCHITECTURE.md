@@ -238,6 +238,7 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 | `[:text s x y opts]` | 文本 | `text!` |
 | `[:draw-image src x y opts?]` | 外部图像；opts {:sx :sy :sw :sh} 源裁剪（例 2 图样表），src 自动解包 assets 条目 | `draw-image!` |
 | `[:translate dx dy 子清单]` | 作用域：save→translate→递归→restore | `save!`/`translate!`/`restore!` |
+| `[:composite mode 子清单]` | 混合模式作用域（multiply≈位 AND、lighter≈位 OR——mask 手法精确等效） | `save!`/`composite!`/递归/`restore!` |
 | `[:draw f]` | 逃生：fn[surface] 即时执行 | 调用 f |
 
 **IR 视角（清单为什么值得成为值）**：清单就是编译器意义上的 IR——

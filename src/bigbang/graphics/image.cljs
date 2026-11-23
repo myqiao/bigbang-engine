@@ -61,6 +61,12 @@
   (into (vec under)
         [[:translate x y img]]))
 
+(defn composite
+  "图：混合模式作用域包装的子图（mode：multiply≈位 AND、lighter≈位 OR——
+   配合 mask 图精确等效，例 3 的软件 sprite）。执行时由解释器 save/composite/restore 配对。"
+  [mode img]
+  [[:composite mode img]])
+
 (defn scene
   "舞台 w×h 上叠加一组定位图——游戏场景的标准名词书写。
    placed = [[img x y] …]，顺序 = z-order（后者在上）；底板 = empty-scene。

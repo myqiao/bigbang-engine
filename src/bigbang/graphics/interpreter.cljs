@@ -6,6 +6,7 @@
    - 一条命令可调多次接口方法（映射在解释器，见 ADR #10）
    - 递归处理嵌套（[:translate dx dy [子清单]]）
    - 未知命令忽略（前向兼容，词汇随例题生长）+ 开发期警告兜底 typo（ADR #23）
+   - [:composite mode 子清单]：混合模式作用域（multiply≈AND、lighter≈OR）
    - [:draw f]：逃生口——临时直绘（ADR #21）"
   (:require [bigbang.graphics.surface :as surface]))
 
@@ -31,6 +32,11 @@
                    (surface/save! surface)
                    (surface/translate! surface dx dy)
                    (render! surface sub)          ; 递归：嵌套命令树
+                   (surface/restore! surface))
+      :composite (let [[_ mode sub] c]            ; 混合模式作用域（例 3 AND/OR 合成）
+                   (surface/save! surface)
+                   (surface/composite! surface mode)
+                   (render! surface sub)          ; 递归：子清单在混合模式下渲染
                    (surface/restore! surface))
       :draw      (let [[_ f] c]                   ; 逃生口：临时直绘（罕见）
                    (f surface))

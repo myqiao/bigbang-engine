@@ -47,6 +47,8 @@
       (if opts
         (.drawImage ctx img sx sy sw sh x y sw sh)   ; 源裁剪（例 2 图样贴图）
         (.drawImage ctx img x y))))
+  (composite! [_ mode]
+    (set! (.-globalCompositeOperation ctx) mode))
   (raw-ctx    [_] ctx))
 
 (defn bitmap

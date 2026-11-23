@@ -100,6 +100,12 @@
                 (str buf "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>")))
         (refresh this)))
     this)
+  (composite! [this mode]
+    ;; blend 开标签——由下一个 restore! 的 </g> 闭合（解释器保证配对）。
+    ;; canvas gCO 名映射到 CSS blend：lighter → plus-lighter（位 OR 近似）
+    (let [css (case mode "lighter" "plus-lighter" mode)]
+      (set! buf (str buf "<g style=\"mix-blend-mode:" css "\">"))
+      this))
   (raw-ctx    [_] nil))
 
 (defn svg

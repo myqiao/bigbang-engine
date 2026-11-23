@@ -16,6 +16,9 @@
                      :ex02           {:entries    [examples.ex02-tiles]
                                       :depends-on #{:bigbang-engine}
                                       :init-fn    examples.ex02-tiles/main}
+                     :ex03           {:entries    [examples.ex03-overlap]
+                                      :depends-on #{:bigbang-engine}
+                                      :init-fn    examples.ex03-overlap/main}
                      :demo           {:entries    [bigbang.graphics.demo]
                                       :depends-on #{:bigbang-engine}
                                       :init-fn    bigbang.graphics.demo/main}}}
