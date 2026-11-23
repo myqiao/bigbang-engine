@@ -115,22 +115,34 @@
 (defn overlay-xy
   "i1 叠加到 i2 之上构造新图（2htdp image 库 overlay/xy 的等价实现——
    Clojure 函数名不允许含 /，以短横线拼写）：
-   两图起初左上角对齐，然后将 i1 向右移动 x 像素、向下移动 y 像素；
-   i1 绘制在顶层。产物 = 两图并集包围盒（可向四个方向扩展），
-   原点归一到包围盒左上角；产物携带尺寸元数据，可继续参与组合。
-   与 (underlay-xy i2 (- x) (- y) i1) 等价。
-   注意参照系：偏移相对 i2 的**左上角**（相对中心的是 overlay-offset，未实现）。"
+   两图起初左上角对齐，然后将 **i2** 向右移动 x 像素、向下移动 y 像素；
+   i1 在顶层（i1 留在锚位不动，i2 被平移）。
+   产物 = 两图并集包围盒（可向四个方向扩展），原点归一到包围盒左上角；
+   产物携带尺寸元数据，可继续参与组合。
+   官方等价式：与 (underlay-xy i2 (- x) (- y) i1) 相同。"
   [i1 x y i2]
   (let [m1    (require-dims i1)
         m2    (require-dims i2)
         min-x (min 0 x)
         min-y (min 0 y)
-        max-x (max (:width m2) (+ x (:width m1)))
-        max-y (max (:height m2) (+ y (:height m1)))]
+        max-x (max (:width m1) (+ x (:width m2)))
+        max-y (max (:height m1) (+ y (:height m2)))]
     (sized (- max-x min-x) (- max-y min-y)
-           ;; 绘制顺序：i2 先（底层），i1 后（顶层）
-           [[:translate (- 0 min-x) (- 0 min-y) i2]
-            [:translate (- x min-x) (- y min-y) i1]])))
+           ;; 绘制顺序：i2 先（底层，位于 (x,y)），i1 后（顶层，锚位原点）
+           [[:translate (- x min-x) (- y min-y) i2]
+            [:translate (- 0 min-x) (- 0 min-y) i1]])))
+
+(defn underlay-xy
+  "i1 垫到 i2 之下构造新图（2htdp image 库 underlay/xy 的等价实现）：
+   overlay-xy 的反函数（z-order 反转）。按官方等价式实现——
+   (underlay-xy i1 x y i2) = (overlay-xy i2 (- x) (- y) i1)。"
+  [i1 x y i2]
+  (overlay-xy i2 (- x) (- y) i1))
+
+(defn underlay
+  "i1 垫在 i2 之下（2htdp underlay = (overlay i2 i1)）：中心对齐，i1 在底层。"
+  [i1 i2]
+  (overlay i2 i1))
 
 (defn composite
   "图：混合模式作用域包装的子图（mode：multiply≈位 AND、lighter≈位 OR——

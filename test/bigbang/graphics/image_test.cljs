@@ -64,31 +64,38 @@
                   [:translate 10 10 [[:rect 0 0 10 10 {:fill "#a"}]]]]
                  (img/overlay a b c)))))))
 
-(deftest overlay-xy-aligns-top-left-then-shifts-i1
-  (testing "2htdp overlay/xy 官方语义：左上角对齐后 i1 右移 x、下移 y；i1 在顶层")
+(deftest overlay-xy-shifts-i2-keeping-i1-at-anchor
+  (testing "官方定义：左上角对齐后 i2 右移 x、下移 y；i1 在顶层留在锚位")
   (let [blue (img/rect 20 20 {:fill "blue"})
         red  (img/rect 100 100 {:fill "red"})]
-    (testing "正偏移且 i1 全在内：(overlay-xy blue 50 50 red) → 并集不变 100×100，蓝 (50,50)"
+    (testing "(overlay-xy blue 50 50 red)：红移到 (50,50)，蓝在原点，并集 150×150"
       (let [out (img/overlay-xy blue 50 50 red)]
+        (is (= {:width 150 :height 150} (meta out)))
+        (is (= [[:translate 50 50 [[:rect 0 0 100 100 {:fill "red"}]]]
+                [:translate 0 0 [[:rect 0 0 20 20 {:fill "blue"}]]]]
+               out))))
+    (testing "负偏移向左扩展包围盒并归一：(overlay-xy blue -60 0 red) → 100×100，红 (0,0) 蓝 (60,0)"
+      (let [out (img/overlay-xy blue -60 0 red)]
         (is (= {:width 100 :height 100} (meta out)))
         (is (= [[:translate 0 0 [[:rect 0 0 100 100 {:fill "red"}]]]
-                [:translate 50 50 [[:rect 0 0 20 20 {:fill "blue"}]]]]
-               out))))
-    (testing "负偏移向左扩展包围盒：(overlay-xy blue -60 0 red) → 160×100，红右移 60"
-      (let [out (img/overlay-xy blue -60 0 red)]
-        (is (= {:width 160 :height 100} (meta out)))
-        (is (= [[:translate 60 0 [[:rect 0 0 100 100 {:fill "red"}]]]
-                [:translate 0 0 [[:rect 0 0 20 20 {:fill "blue"}]]]]
-               out))))
-    (testing "向上偏移扩展：(overlay-xy blue 0 -30 red) → 100×130，红下移 30"
-      (let [out (img/overlay-xy blue 0 -30 red)]
-        (is (= {:width 100 :height 130} (meta out)))
-        (is (= [[:translate 0 30 [[:rect 0 0 100 100 {:fill "red"}]]]
-                [:translate 0 0 [[:rect 0 0 20 20 {:fill "blue"}]]]]
-               out))))
-    (testing "产物可继续组合（携带尺寸元数据）"
-      (is (= 100 (:width (meta (img/overlay (img/rect 10 10 {})
-                                            (img/overlay-xy blue 50 50 red)))))))))
+                [:translate 60 0 [[:rect 0 0 20 20 {:fill "blue"}]]]]
+               out))))))
+
+(deftest underlay-xy-and-underlay-are-inverses
+  (testing "官方等价式：(underlay-xy i1 x y i2) = (overlay-xy i2 (- x) (- y) i1)——逐条相等"
+    (let [blue (img/rect 20 20 {:fill "blue"})
+          red  (img/rect 100 100 {:fill "red"})]
+      (is (= (img/overlay-xy red -50 -50 blue)
+             (img/underlay-xy blue 50 50 red)))))
+  (testing "underlay = (overlay i2 i1)：i1 垫在 i2 之下"
+    (let [blue (img/rect 20 20 {:fill "blue"})
+          red  (img/rect 100 100 {:fill "red"})]
+      (is (= (img/overlay red blue)
+             (img/underlay blue red)))
+      (testing "underlay 清单：蓝（i1）先画在底层，红后画在上层"
+        (is (= [[:translate 40 40 [[:rect 0 0 20 20 {:fill "blue"}]]]
+                [:translate 0 0 [[:rect 0 0 100 100 {:fill "red"}]]]]
+               (img/underlay blue red)))))))
 
 (deftest overlay-requires-known-size
   (testing "text（无尺寸元数据）→ 响亮报错"
