@@ -84,6 +84,7 @@
  :on-draw   (fn [s] [:rect ...])             ; 绘图 handler（唯一绘制路径）：产命令树
                                                ; 形参按需声明（ADR #20）；清单里可放 [:draw f] 逃生
  :stop-when (fn [s] ...)
+ :background "#0a0a12"                       ; 可选：页面底色（画布之外的区域）
  :clear-mode :solid                          ; 默认清屏；:fade 为残影类例题
  :assets    {:hero "assets/hero.bmp"}}       ; 可选：素材预加载
 ```

@@ -128,6 +128,7 @@ bigbang_engine/
    :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
    :on-draw   (fn [s] (img/place ...))         ; 绘图 handler（唯一路径）：名词组合产清单；用素材才写 fn[s a]
    :stop-when (fn [s] ...)                     ; 可选：返回 true 即停
+   :background "#0a0a12"                       ; 可选：页面底色（画布之外的区域）
    :clear-mode :solid                          ; :fade 为残影类例题（半透明覆盖）
    :assets    {:hero "assets/hero.bmp"}})      ; 可选：素材 preload 后注入绘制第 2 参数
 
@@ -200,10 +201,19 @@ dev 依赖**只有** `shadow-cljs`（`^2.28.0`）。不需要 reagent/re-frame/p
 目录页 `index.html` 是纯静态 HTML（零 JS）；例题页面模板固定为：
 
 ```html
+```html
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+         align-items: center; justify-content: center; gap: 12px; }  <!-- 画布居中 -->
+</style>
 <h2>例 N · 标题</h2>
-<div id="app"></div>                      <!-- 引擎把画布挂载到这里 -->
+<div id="bigbang-app"></div>              <!-- 引擎把画布挂载到这里 -->
 <script src="/js/bigbang-engine.js"></script>  <!-- 共享 chunk（运行时+引擎） -->
 <script src="/js/exNN.js"></script>            <!-- 例题自己的 chunk -->
+```
+
+页面底色：契约 `:background` 设置（引擎启动时设 body 背景，覆盖模板 CSS）。
+模板的居中 CSS 与 Gleam 版 gen_html.mjs 同款（body 满视口 flex 双居中）。
 ```
 
 ---

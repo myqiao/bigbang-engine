@@ -118,6 +118,7 @@
       :on-draw   绘图 handler（唯一绘制路径）：fn[state]→命令树（纯函数）
                  形参按需声明，assets 永远尾随：用素材才写 fn[state assets]；
                  清单里可放 [:draw f] 命令临时直绘（逃生口，罕见）
+      :background 页面底色（可选）——启动时设 body 背景（画布之外的区域）
       :stop-when fn[state]→bool
       :clear-mode :solid | :fade              fade 为残影
       :assets    {:k \"路径\"}                 素材预加载}
@@ -125,12 +126,14 @@
    返回 stop-fn（停止循环、拆除监听）。"
   [ex]
   (let [{:keys [init on-tick on-key on-mouse on-draw stop-when
-                tick-rate surface clear-mode mount]
+                tick-rate surface clear-mode mount background]
          :or  {tick-rate default-tick-rate
                clear-mode :solid
                mount    default-mount}} ex
         _       (or on-draw (throw (ex-info "缺 :on-draw——绘图 handler 为 fn[state]→命令树（清单里可放 [:draw f] 临时直绘）" {})))
         tick-ms  (or tick-rate default-tick-rate)
+        _       (when background
+                  (set! (.. js/document -body -style -background) background))
         main     (coerce-surface surface mount)]
     (-> (load-assets (:assets ex))
         (.then (fn [assets]

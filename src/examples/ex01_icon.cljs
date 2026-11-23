@@ -43,7 +43,8 @@
    :surface   [640 480]                     ; 引擎代建并挂载
    :tick-rate 20
    :on-tick   on-tick
-   :on-draw   on-draw})                     ; 名词派清单 → 引擎 render! 解释
+   :on-draw   on-draw                       ; 名词派清单 → 引擎 render! 解释
+   :background "#0a0a12"})                  ; 页面底色（画布之外的区域）
 
 ;; 独立页面入口：public/ex01.html 的 <div id="bigbang-app">（shadow-cljs :init-fn 调用）
 (defn main []

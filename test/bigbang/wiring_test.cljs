@@ -42,7 +42,8 @@
     (aset js/globalThis "removeEventListener" (fn [ev _f] (swap! win-removed conj ev)))
     (aset js/globalThis "performance" #js {:now (fn [] @fake-time)})
     (aset js/globalThis "requestAnimationFrame" (fn [cb] (swap! raf-q conj cb)))
-    (aset js/globalThis "document" #js {:createElement (fn [_] canvas)
+    (aset js/globalThis "document" #js {:body #js {:style #js {}}
+                                        :createElement (fn [_] canvas)
                                         :getElementById (fn [id] (swap! mount-ids conj id) mount)})
     {:fake-time fake-time :raf-q raf-q :win-events win-events
      :win-removed win-removed :cnv-events cnv-events
@@ -209,6 +210,21 @@
                    (testing "fade 模式：不用 clearRect，用半透明 fillRect 覆盖"
                      (is (some #(= "fillRect" (first %)) @(:ctx-calls fb)))
                      (is (not-any? #(= "clearRect" (first %)) @(:ctx-calls fb))))
+                   (stop-fn)
+                   (done)))
+          (.catch (safe-done done))))))
+
+(deftest background-sets-page-color
+  (async done
+    (let [_fb (fresh-fake-browser!)]
+      (-> (bb/start! {:init      (fn [_] {})
+                      :on-draw   (fn [_s] [])
+                      :tick-rate 20
+                      :surface   [32 32]
+                      :background "#0a0a12"})
+          (.then (fn [stop-fn]
+                   (testing ":background → 启动时设 body 背景（画布之外的区域）"
+                     (is (= "#0a0a12" (.. js/document -body -style -background))))
                    (stop-fn)
                    (done)))
           (.catch (safe-done done))))))
