@@ -25,6 +25,9 @@
                      :ex05           {:entries    [examples.ex05-composite-chars]
                                       :depends-on #{:bigbang-engine}
                                       :init-fn    examples.ex05-composite-chars/main}
+                     :ex06           {:entries    [examples.ex06-sprite-chars]
+                                      :depends-on #{:bigbang-engine}
+                                      :init-fn    examples.ex06-sprite-chars/main}
                      :demo           {:entries    [bigbang.graphics.demo]
                                       :depends-on #{:bigbang-engine}
                                       :init-fn    bigbang.graphics.demo/main}}}
