@@ -54,7 +54,7 @@
 (defn- on-draw
   "渲染当前画面：黑色背景、面板、以及处于当前位置的图标。"
   [{:keys [x y]}]
-  (img/place icon x y bg-with-frame))
+  (img/overlay-xy icon x y bg-with-frame))
 
 (def example
   "世界程序配置。"

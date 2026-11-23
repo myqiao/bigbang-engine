@@ -64,24 +64,30 @@
                   [:translate 10 10 [[:rect 0 0 10 10 {:fill "#a"}]]]]
                  (img/overlay a b c)))))))
 
-(deftest overlay-xy-anchors-first-image-to-second-center
-  (testing "2htdp overlay/xy 语义：img1 左上角锚于 img2 中心的 (dx,dy) 偏移，img1 在上层")
+(deftest overlay-xy-aligns-top-left-then-shifts-i1
+  (testing "2htdp overlay/xy 官方语义：左上角对齐后 i1 右移 x、下移 y；i1 在顶层")
   (let [blue (img/rect 20 20 {:fill "blue"})
         red  (img/rect 100 100 {:fill "red"})]
-    (testing "Racket 文档例：(overlay/xy blue 50 50 red) → 蓝左上落 (100,100)，并集 120×120"
+    (testing "正偏移且 i1 全在内：(overlay-xy blue 50 50 red) → 并集不变 100×100，蓝 (50,50)"
       (let [out (img/overlay-xy blue 50 50 red)]
-        (is (= {:width 120 :height 120} (meta out)))
+        (is (= {:width 100 :height 100} (meta out)))
         (is (= [[:translate 0 0 [[:rect 0 0 100 100 {:fill "red"}]]]
-                [:translate 100 100 [[:rect 0 0 20 20 {:fill "blue"}]]]]
+                [:translate 50 50 [[:rect 0 0 20 20 {:fill "blue"}]]]]
                out))))
-    (testing "负偏移向包围盒外扩展：(overlay-xy blue -60 0 red) → 并集 110×100，红右移 10"
+    (testing "负偏移向左扩展包围盒：(overlay-xy blue -60 0 red) → 160×100，红右移 60"
       (let [out (img/overlay-xy blue -60 0 red)]
-        (is (= {:width 110 :height 100} (meta out)))
-        (is (= [[:translate 10 0 [[:rect 0 0 100 100 {:fill "red"}]]]
-                [:translate 0 50 [[:rect 0 0 20 20 {:fill "blue"}]]]]
+        (is (= {:width 160 :height 100} (meta out)))
+        (is (= [[:translate 60 0 [[:rect 0 0 100 100 {:fill "red"}]]]
+                [:translate 0 0 [[:rect 0 0 20 20 {:fill "blue"}]]]]
+               out))))
+    (testing "向上偏移扩展：(overlay-xy blue 0 -30 red) → 100×130，红下移 30"
+      (let [out (img/overlay-xy blue 0 -30 red)]
+        (is (= {:width 100 :height 130} (meta out)))
+        (is (= [[:translate 0 30 [[:rect 0 0 100 100 {:fill "red"}]]]
+                [:translate 0 0 [[:rect 0 0 20 20 {:fill "blue"}]]]]
                out))))
     (testing "产物可继续组合（携带尺寸元数据）"
-      (is (= 120 (:width (meta (img/overlay (img/rect 10 10 {})
+      (is (= 100 (:width (meta (img/overlay (img/rect 10 10 {})
                                             (img/overlay-xy blue 50 50 red)))))))))
 
 (deftest overlay-requires-known-size

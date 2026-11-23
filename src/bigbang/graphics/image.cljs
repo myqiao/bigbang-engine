@@ -113,24 +113,24 @@
     (sized width height (into [] body))))
 
 (defn overlay-xy
-  "图1 叠在图2 之上（2htdp image 库 overlay/xy 的等价实现——
+  "i1 叠加到 i2 之上构造新图（2htdp image 库 overlay/xy 的等价实现——
    Clojure 函数名不允许含 /，以短横线拼写）：
-   img1 的左上角锚定在图2 中心的 (+dx, +dy) 偏移处（x 向右、y 向下，像素）；
-   img1 绘制在顶层。产物 = 两图并集包围盒（可向四个方向扩展），
-   原点归一到包围盒左上角；产物携带尺寸元数据，可继续参与组合。"
-  [img1 dx dy img2]
-  (let [m1    (require-dims img1)
-        m2    (require-dims img2)
-        x1    (+ (quot (:width m2) 2) dx)   ; img1 左上角（img2 坐标系）
-        y1    (+ (quot (:height m2) 2) dy)
-        min-x (min 0 x1)
-        min-y (min 0 y1)
-        max-x (max (:width m2) (+ x1 (:width m1)))
-        max-y (max (:height m2) (+ y1 (:height m1)))]
+   两图起初左上角对齐，然后将 i1 向右移动 x 像素、向下移动 y 像素；
+   i1 绘制在顶层。产物 = 两图并集包围盒（可向四个方向扩展），
+   原点归一到包围盒左上角；产物携带尺寸元数据，可继续参与组合。
+   与 (underlay-xy i2 (- x) (- y) i1) 等价。
+   注意参照系：偏移相对 i2 的**左上角**（相对中心的是 overlay-offset，未实现）。"
+  [i1 x y i2]
+  (let [m1    (require-dims i1)
+        m2    (require-dims i2)
+        min-x (min 0 x)
+        min-y (min 0 y)
+        max-x (max (:width m2) (+ x (:width m1)))
+        max-y (max (:height m2) (+ y (:height m1)))]
     (sized (- max-x min-x) (- max-y min-y)
-           ;; 绘制顺序：img2 先（底层），img1 后（顶层）
-           [[:translate (- 0 min-x) (- 0 min-y) img2]
-            [:translate (- x1 min-x) (- y1 min-y) img1]])))
+           ;; 绘制顺序：i2 先（底层），i1 后（顶层）
+           [[:translate (- 0 min-x) (- 0 min-y) i2]
+            [:translate (- x min-x) (- y min-y) i1]])))
 
 (defn composite
   "图：混合模式作用域包装的子图（mode：multiply≈位 AND、lighter≈位 OR——
