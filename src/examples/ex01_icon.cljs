@@ -44,7 +44,7 @@
    :tick-rate 20
    :on-tick   on-tick
    :on-draw   on-draw                       ; 名词派清单 → 引擎 render! 解释
-   :background "#0a0a12"})                  ; 页面底色（画布之外的区域）
+   :background "#fff"})                     ; 页面底色（画布之外，与黑色舞台反差）
 
 ;; 独立页面入口：public/ex01.html 的 <div id="bigbang-app">（shadow-cljs :init-fn 调用）
 (defn main []
