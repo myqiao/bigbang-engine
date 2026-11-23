@@ -34,6 +34,43 @@
               [:translate 100 200 [[:rect 0 0 32 32 {:fill "#f60"}]]]]
              (img/scene 592 432 placed))))))
 
+(deftest primitives-carry-size-metadata
+  (testing "图元产物携带尺寸元数据（meta 不参与结构相等——断言兼容）"
+    (is (= {:width 32 :height 32} (meta (img/rect 32 32 {:fill "#f60"}))))
+    (is (= {:width 20 :height 20} (meta (img/circle 10 {:fill "#fff"}))))
+    (is (= {:width 592 :height 432} (meta (img/empty-scene 592 432))))
+    (is (nil? (meta (img/text "hi"))))                            ; text 不携带
+    (is (= {:width 16 :height 16} (meta (img/draw-image {:img :fake :w 256 :h 256} {:sx 0 :sy 0 :sw 16 :sh 16}))))
+    (testing "结构相等不受 meta 影响"
+      (is (= [[:rect 0 0 32 32 {:fill "#f60"}]] (img/rect 32 32 {:fill "#f60"}))))))
+
+(deftest overlay-centers-and-unions
+  (testing "overlay：中心对齐叠加，第一个参数在最上层，尺寸取并集"
+    (let [bg   (img/rect 100 60 {:fill "#101018"})
+          dot  (img/circle 10 {:fill "#f60"})
+          out  (img/overlay dot bg)]
+      (testing "产物尺寸 = 并集（100×60）"
+        (is (= {:width 100 :height 60} (meta out))))
+      (testing "bg（100×60）居中偏移 (0,0)，dot（20×20）居中偏移 (40,20)；dot 在上层（列表后位）"
+        (is (= [[:translate 0 0 [[:rect 0 0 100 60 {:fill "#101018"}]]]
+                [:translate 40 20 [[:circle 10 10 10 {:fill "#f60"}]]]]
+               out))))
+      (testing "三图叠加：参数 1 最上（列表末位）"
+        (let [a (img/rect 10 10 {:fill "#a"})
+              b (img/rect 20 20 {:fill "#b"})
+              c (img/rect 30 30 {:fill "#c"})]
+          (is (= [[:translate 0 0 [[:rect 0 0 30 30 {:fill "#c"}]]]
+                  [:translate 5 5 [[:rect 0 0 20 20 {:fill "#b"}]]]
+                  [:translate 10 10 [[:rect 0 0 10 10 {:fill "#a"}]]]]
+                 (img/overlay a b c)))))))
+
+(deftest overlay-requires-known-size
+  (testing "text（无尺寸元数据）→ 响亮报错"
+    (is (thrown-with-msg? js/Error #"尺寸已知"
+          (img/overlay (img/rect 10 10 {}) (img/text "hi")))))
+  (testing "空参数 → 响亮报错"
+    (is (thrown-with-msg? js/Error #"至少需要一个图" (img/overlay)))))
+
 (deftest fragments-mix-with-verbs
   (testing "同语言可混排：名词片段与动词直写用 into 拼接（ADR #9）"
     (is (= [[:rect 0 0 640 480 {:fill "#000"}]             ; 舞台底板（名词片段首条）

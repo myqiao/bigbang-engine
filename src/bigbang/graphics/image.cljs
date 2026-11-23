@@ -1,28 +1,56 @@
 (ns bigbang.graphics.image
-  "名词组合层：Image = 命令清单（IR）片段（透明数据），empty-scene 舞台 + place 叠加（ADR #22）。
+  "名词组合层：Image = 命令清单（IR）片段（透明数据），empty-scene 舞台 +
+   place 叠加 + overlay 中心叠加（ADR #22/#26）。
    三层管线：名词（\"图是什么\"）→ 翻译成动词表（命令清单 IR）→ 翻译成绘制函数
    （interpreter/render! → ISurface）——本 ns 是管线的第一层纯函数编译器，
    产物就是 IR 向量，与动词直写同语言、可逐行混排。
-   - 锚定约定：所有图元以外接框**左上角**为锚（对齐 canvas/Delphi 坐标习惯，
-     有别于 2htdp 的中心对齐——ADR #22 记录）；
-   - Image 不携带尺寸元数据（place 用显式坐标，无需边界推算）；
-     需要中心对齐/尺寸感知的组合（overlay/beside）等例题逼出来再加；
-   - [:draw f] 不可定位、不可变换，进不了名词层（叶子级旁路，与 raw-ctx 同规则）。")
+   - 锚定约定：图元以外接框**左上角**为锚（对齐 canvas/Delphi 坐标习惯）；
+     overlay 的对齐使用**中心**（2htdp 语义）；
+   - 尺寸元数据：图元产物以向量 meta 携带 {:width :height}——meta 不参与
+     结构相等（断言零影响），供尺寸感知组合（overlay）读取；
+     text 无法静态推算尺寸，不携带（overlay 遇到即报错）；
+     place/scene 产物是定位片段（不携带，不可再参与 overlay）；
+   - [:draw f] 不可定位、不可变换，进不了名词层（叶子级旁路，与 raw-ctx 同规则）。"
+  (:require [bigbang.graphics.surface :as surface]))
 
-;; ---- 图元（锚点 = 外接框左上角，产 IR 片段）----
+;; ---- 尺寸元数据 ----
+
+(defn- sized
+  "给 IR 片段附加尺寸元数据（meta 不参与结构相等，断言零影响）。"
+  [width height cmds]
+  (with-meta cmds {:width width :height height}))
+
+(defn- require-dims
+  "读取图的尺寸元数据，缺失即响亮失败（overlay 需要尺寸感知）。"
+  [img]
+  (let [m (meta img)]
+    (or (and (:width m) (:height m) m)
+        (throw (ex-info "overlay 需要尺寸已知的图——请用 rect/circle/draw-image/empty-scene 构造（text 无法静态推算尺寸）"
+                        {:img img})))))
+
+(defn- image-size
+  "解析图源尺寸（像素）：assets 条目 / ISurface / HTMLImageElement。"
+  [image]
+  (cond
+    (map? image) [(:w image) (:h image)]
+    (satisfies? surface/ISurface image) (surface/size image)
+    :else [(.-naturalWidth image) (.-naturalHeight image)]))
+
+;; ---- 图元（锚点 = 外接框左上角，产 IR 片段 + 尺寸元数据）----
 
 (defn rect
   "图：矩形（w×h，锚在 (0,0)）。opts: {:fill :stroke :line-width}。"
   [w h opts]
-  [[:rect 0 0 w h opts]])
+  (sized w h [[:rect 0 0 w h opts]]))
 
 (defn circle
   "图：圆（半径 r，外接框左上角锚在 (0,0)，即圆心在 (r,r)）。"
   [r opts]
-  [[:circle r r r opts]])
+  (sized (* 2 r) (* 2 r) [[:circle r r r opts]]))
 
 (defn text
-  "图：文本（锚在 (0,0)）。opts: {:font :fill :align :baseline}。"
+  "图：文本（锚在 (0,0)）。opts: {:font :fill :align :baseline}。
+   注意：无法静态推算尺寸，不携带尺寸元数据——不可用于 overlay。"
   ([s] (text s {}))
   ([s opts]
    [[:text s 0 0 opts]]))
@@ -35,7 +63,9 @@
    对应 drawImage 的九参形式；图样表场景，ADR #25）。"
   ([image] (draw-image image nil))
   ([image opts]
-   [[:draw-image image 0 0 opts]]))
+   (let [[w h] (image-size image)]
+     (sized (or (:sw opts) w) (or (:sh opts) h)
+            [[:draw-image image 0 0 opts]]))))
 
 ;; ---- 舞台（组合的起点，2htdp empty-scene 同名同角色）----
 
@@ -50,7 +80,7 @@
   ([w h] (empty-scene w h nil))
   ([w h opts]
    (let [{:keys [fill] :or {fill backdrop}} opts]
-     [[:rect 0 0 w h {:fill fill}]])))
+     (sized w h [[:rect 0 0 w h {:fill fill}]]))))
 
 ;; ---- 组合（关系写进函数名，产物仍是 IR 片段）----
 
@@ -60,6 +90,27 @@
   [img x y under]
   (into (vec under)
         [[:translate x y img]]))
+
+(defn overlay
+  "把若干图**中心对齐**叠加（2htdp overlay 同名同语义）：
+   第一个参数在最上层，后面的依次垫在下层；产物尺寸 = 各图包围盒的并集
+   （宽取最大、高取最大），坐标系原点 = 并集包围盒左上角。
+   要求每个参与图携带尺寸元数据（rect/circle/draw-image/empty-scene 构造的图）。
+   产物携带并集尺寸——可与 place 组合、可继续参与 overlay。"
+  [& imgs]
+  (when (empty? imgs)
+    (throw (ex-info "overlay 至少需要一个图" {})))
+  (let [ms     (mapv require-dims imgs)
+        width  (apply max (map :width ms))
+        height (apply max (map :height ms))
+        ;; 绘制顺序与参数序相反：第一个参数最后画（最上层）
+        body   (map (fn [img {w :width h :height}]
+                      [:translate (quot (- width w) 2)
+                                  (quot (- height h) 2)
+                                  img])
+                    (reverse imgs)
+                    (reverse ms))]
+    (sized width height (into [] body))))
 
 (defn composite
   "图：混合模式作用域包装的子图（mode：multiply≈位 AND、lighter≈位 OR——
