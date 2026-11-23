@@ -93,7 +93,7 @@
 (defn- tile
   "图：编号 p 的图样（带源裁剪的图值，位置无关）。"
   [pat p]
-  (img/image pat {:sx (* (mod p 16) tile-size)
+  (img/draw-image pat {:sx (* (mod p 16) tile-size)
                   :sy (* (quot p 16) tile-size)
                   :sw tile-size :sh tile-size}))
 

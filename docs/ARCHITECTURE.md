@@ -213,7 +213,7 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 
 ```clojure
 :on-draw (fn [s assets]
-  (img/place (img/image (:hero assets)) (:x s) (:y s)   ; 名词：精灵贴 (x,y)
+  (img/place (img/draw-image (:hero assets)) (:x s) (:y s)   ; 名词：精灵贴 (x,y)
              (img/empty-scene 640 480)))                ; 舞台（默认底色 = 默认背景色）
 ```
 
@@ -401,7 +401,8 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
   展开后是平级的兄弟条目（各自独立 translate，锚点都是画板原点）。
   别读成 HTML 的"子元素相对父元素"；容器级坐标系（滚动镜头等）是
   `[:translate]` 作用域嵌套的活，名词层现在不做
-- 首发词汇：`rect`/`circle`/`text`/`image`（图元）+ `empty-scene`（舞台）+
+- 首发词汇：`rect`/`circle`/`text`/`draw-image`（图元，命名对齐 HTML5 接口）+
+  `empty-scene`（舞台）+
   `place`（组合）。overlay/beside 等尺寸感知组合需要 Image 携带边界元数据
   ——等例题逼出来再加
 - `[:draw f]` 进不了名词层：直绘爆发不可定位/不可变换（叶子级旁路，与
