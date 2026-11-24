@@ -112,9 +112,7 @@
                   :w tile-size :h tile-size}))
 
 (defn placed-tiles
-  "把一张地图的图样按坐标排好，返回定位图序列。
-   输入：m-key 地图键（:map1 一维 / :map2 二维）、pat 图样表。
-   输出：[[图 x y] …]，0 号格（空图样）跳过。"
+  "把地图 m-key 的图样按坐标排好（0 号跳过），返回定位图序列 [[图 x y] …]。"
   [m-key pat]
   (let [cell (case m-key
                :map1 (fn [x y] (nth ptmap1 (+ (* y yoko) x)))
@@ -128,8 +126,7 @@
 ;; ---- 世界程序 ----
 
 (defn- on-key
-  "地图切换：按键 1 选 Ptmap1（一维），按键 2 选 Ptmap2（二维），其余按键忽略。
-   接收当前状态与键名，返回新状态。"
+  "按键 1/2 切换地图，其余忽略。接收状态与键名，返回新状态。"
   [s k]
   (case k
     "1" (assoc s :map :map1)
@@ -137,8 +134,7 @@
     s))
 
 (defn- on-draw
-  "渲染当前画面：场景（面板底板）上贴当前地图的全部图样。
-   接收当前状态与素材（pat 图样表条目），返回画面清单。"
+  "渲染当前画面：场景上贴当前地图的全部图样，返回画面清单。"
   [{:keys [map] :or {map :map1}} assets]
   (let [pat (:pat assets)]
     (into (img/empty-scene stage-width stage-height {:fill "#000"})
@@ -148,7 +144,7 @@
 (def example
   "世界程序配置。"
   {:init      {:map :map1}    ; 初始显示 Ptmap1
-   :surface   [640 480 "#000" "#fff"]  ; 画布尺寸与背景颜色
+   :surface   [stage-width stage-height "#000" "#fff"]  ; 画布尺寸与背景颜色
    :tick-rate 20               ; 时间推进间隔（毫秒）
    :assets    {:pat "assets/Pat_Sample.bmp"}  ; 图样表
    :on-key    on-key           ; 按键处理
