@@ -25,15 +25,6 @@
              (img/place icon 100 200
                         (img/place panel 24 24 (img/empty-scene 640 480 {:fill "#000"}))))))))
 
-(deftest scene-stacks-placed-images-over-stage
-  (testing "scene：舞台 + 定位图序列（顺序 = z-order，后者在上）——游戏场景的标准名词书写"
-    (let [placed [[(img/rect 592 432 {:fill "#101018"}) 24 24]
-                  [(img/rect 32 32 {:fill "#f60"}) 100 200]]]
-      (is (= [[:rect 0 0 592 432 {:fill "#000"}]
-              [:translate 24 24 [[:rect 0 0 592 432 {:fill "#101018"}]]]
-              [:translate 100 200 [[:rect 0 0 32 32 {:fill "#f60"}]]]]
-             (img/scene 592 432 placed))))))
-
 (deftest primitives-carry-size-metadata
   (testing "图元产物携带尺寸元数据（meta 不参与结构相等——断言兼容）"
     (is (= {:width 32 :height 32} (meta (img/rect 32 32 {:fill "#f60"}))))

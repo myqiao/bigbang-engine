@@ -68,9 +68,9 @@
          sy (:y crop)
          sw (:w crop)
          sh (:h crop)]
-     (sized (or sw w) (or sh h)
-            [[:draw-image img 0 0
-              (when crop {:sx sx :sy sy :sw sw :sh sh})]]))))
+     (if crop
+       (sized sw sh [[:draw-image img 0 0 {:sx sx :sy sy :sw sw :sh sh}]])
+       (sized w h [[:draw-image img 0 0]])))))
 
 ;; ---- 舞台（组合的起点，2htdp empty-scene 同名同角色）----
 
@@ -154,13 +154,3 @@
    配合 mask 图精确等效，例 3 的软件 sprite）。执行时由解释器 save/composite/restore 配对。"
   [mode img]
   [[:composite mode img]])
-
-(defn scene
-  "舞台 w×h 上叠加一组定位图——游戏场景的标准名词书写。
-   placed = [[img x y] …]，顺序 = z-order（后者在上）；底板 = empty-scene，
-   fill 可指定（默认 #000，例 5 天蓝舞台）。
-   例 2 的 tile 世界：placed 由地图数据循环生成（数据 → 图值）。"
-  ([w h placed] (scene w h "#000" placed))
-  ([w h fill placed]
-   (into (empty-scene w h {:fill fill})
-         (map (fn [[img x y]] [:translate x y img]) placed))))
