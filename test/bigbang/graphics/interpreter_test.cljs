@@ -125,6 +125,72 @@
               [:draw-image :img 7 8]]
              (calls c))))))
 
+(deftest copy-rect-renders-target-then-blits-cropped-source
+  (testing "copy-rect：目标图先落地，再在混合模式下按源裁剪贴源图（同尺寸不拉伸）"
+    (let [c      (recorder 100 100)
+          target [[:rect 0 0 100 60 {:fill "#000"}]]]
+      (render! c [[:copy-rect target
+                   {:x 10 :y 20 :w 30 :h 40}
+                   :mask
+                   {:x 1 :y 2 :w 30 :h 40}
+                   :xor]])
+      (is (= [[:rect 0 0 100 60 {:fill "#000"}]
+              [:save]
+              [:composite "xor"]
+              [:draw-image :mask 10 20 {:sx 1 :sy 2 :sw 30 :sh 40}]
+              [:restore]]
+             (calls c))))))
+
+(deftest copy-rect-stretches-when-sizes-differ
+  (testing "源矩形与目标矩形尺寸不同 → 带 :dw/:dh 拉伸适配"
+    (let [c (recorder 100 100)]
+      (render! c [[:copy-rect [[:rect 0 0 100 60 {}]]
+                   {:x 0 :y 0 :w 60 :h 60}
+                   :img
+                   {:x 0 :y 0 :w 30 :h 40}
+                   :and]])
+      (is (= [[:rect 0 0 100 60 {}]
+              [:save]
+              [:composite "multiply"]
+              [:draw-image :img 0 0 {:sx 0 :sy 0 :sw 30 :sh 40 :dw 60 :dh 60}]
+              [:restore]]
+             (calls c))))))
+
+(deftest copy-rect-rejects-unknown-mode
+  (testing "未知位运算模式 → 响亮报错（而不是把非法值塞给 gCO）"
+    (is (thrown-with-msg? js/Error #"未知位运算模式"
+          (render! (recorder 10 10)
+                   [[:copy-rect [[:rect 0 0 1 1 {}]]
+                     {:x 0 :y 0 :w 1 :h 1}
+                     :img
+                     {:x 0 :y 0 :w 1 :h 1}
+                     :nope]])))))
+
+(deftest brush-copy-renders-target-then-keyed-blit
+  (testing "brush-copy：目标图先落地，再一次色键拷贝（不做混合模式作用域）"
+    (let [c      (recorder 100 100)
+          target [[:rect 0 0 100 60 {:fill "#000"}]]]
+      (render! c [[:brush-copy target
+                   {:x 10 :y 20 :w 16 :h 16}
+                   :sprite
+                   {:x 0 :y 0 :w 16 :h 16}
+                   "#ff00ff"]])
+      (is (= [[:rect 0 0 100 60 {:fill "#000"}]
+              [:brush-copy :sprite 10 20 {:sx 0 :sy 0 :sw 16 :sh 16} "#ff00ff"]]
+             (calls c))))))
+
+(deftest svg-copy-rect-stretches-with-viewbox
+  (testing "svg 后端：目标尺寸不同时嵌套 svg 拉伸（preserveAspectRatio=none）"
+    (let [c (svg 100 100)]
+      (render! c [[:copy-rect [[:rect 0 0 100 100 {:fill "#000"}]]
+                   {:x 5 :y 6 :w 20 :h 30}
+                   #js {:src "data:image/png;base64,xx"}
+                   {:x 0 :y 0 :w 10 :h 10}
+                   :copy]])
+      (let [s (svg-str c)]
+        (is (str/includes? s "width=\"20\" height=\"30\""))
+        (is (str/includes? s "preserveAspectRatio=\"none\""))))))
+
 (deftest draw-command-runs-fn-with-surface-in-order
   (testing "逃生口：[:draw f] 以 surface 执行 f，与前后命令保序"
     (let [c (recorder 100 100)]

@@ -100,16 +100,22 @@
     [this src x y opts]
     "绘制图像到 (x,y)。src：HTMLImageElement / canvas 元素 / 另一个 ISurface
      （盖章：位图实现取其 element，svg 实现取快照/源地址）。
-     opts 可为 nil，或 {:sx :sy :sw :sh}——源裁剪（从 src 的 (sx,sy) 起
-     取 sw×sh 贴到 (x,y)，例 2 的图样贴图）。")
+     opts 可为 nil，或 {:sx :sy :sw :sh :dw :dh}——从 src 的 (sx,sy) 取
+     sw×sh 贴到 (x,y)，尺寸按 :dw/:dh 缩放（缺省 = 不缩放，例 2 的图样贴图）。")
 
   (composite!
     [this mode]
-    "进入混合模式（canvas globalCompositeOperation 语义：multiply=位 AND
-     近似、lighter=位 OR 近似——配合二值 mask 手法精确等效，例 3）。
+    "进入混合模式（canvas globalCompositeOperation 语义：copy=覆盖目标矩形、
+     multiply=位 AND 近似、lighter=位 OR 近似——配合二值 mask 手法精确等效，例 3）。
      与 save!/restore! 配对使用（解释器保证）：位图设置 gCO；svg 仅对
      multiply/lighter 输出 <g style=\"mix-blend-mode…\">（其余模式如 xor
      无 CSS 对应值，开无 style 的 <g> 保证标签配对）——xor 等仅位图可用。")
+
+  (brush-copy!
+    [this src x y opts transparent-color]
+    "色键拷贝：从 src 的 (sx,sy) 取 sw×sh，把 RGB 等于 transparent-color 的
+     像素置透明后贴到 (x,y)，尺寸按 :dw/:dh 缩放（缺省不缩放）。
+     只有位图后端有像素访问；svg 无色键能力，退化为普通 draw-image!。")
 
   (raw-ctx
     [this]

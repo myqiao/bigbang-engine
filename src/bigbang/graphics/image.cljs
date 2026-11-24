@@ -1,13 +1,14 @@
 (ns bigbang.graphics.image
   "名词组合层：Image = 命令清单（IR）片段（透明数据），empty-scene 舞台 +
-   underlay-xy 定位叠加 + overlay 中心叠加（ADR #22/#26）。
+   underlay-xy 定位叠加 + overlay 中心叠加 + copy-rect 位运算矩形合成 +
+   brush-copy 色键拷贝（ADR #22/#26/#28/#29）。
    三层管线：名词（\"图是什么\"）→ 翻译成动词表（命令清单 IR）→ 翻译成绘制函数
    （interpreter/render! → ISurface）——本 ns 是管线的第一层纯函数编译器，
    产物就是 IR 向量，与动词直写同语言、可逐行混排。
    - 锚定约定：图元以外接框**左上角**为锚（对齐 canvas/Delphi 坐标习惯）；
      overlay 的对齐使用**中心**（2htdp 语义）；
    - 尺寸元数据：图元产物以向量 meta 携带 {:width :height}——meta 不参与
-     结构相等（断言零影响），供尺寸感知组合（overlay）读取；
+     结构相等（断言零影响），供尺寸感知组合（overlay/copy-rect）读取；
      text 无法静态推算尺寸，不携带（overlay 遇到即报错）；
    - [:draw f] 不可定位、不可变换，进不了名词层（叶子级旁路，与 raw-ctx 同规则）。"
   (:require [bigbang.graphics.surface :as surface]))
@@ -20,11 +21,11 @@
   (with-meta cmds {:width width :height height}))
 
 (defn- require-dims
-  "读取图的尺寸元数据，缺失即响亮失败（overlay 需要尺寸感知）。"
+  "读取图的尺寸元数据，缺失即响亮失败（尺寸感知组合需要）。"
   [img]
   (let [m (meta img)]
     (or (and (:width m) (:height m) m)
-        (throw (ex-info "overlay 需要尺寸已知的图——请用 rect/circle/draw-image/empty-scene 构造（text 无法静态推算尺寸）"
+        (throw (ex-info "组合需要尺寸已知的图——请用 rect/circle/draw-image/empty-scene 构造（text 无法静态推算尺寸）"
                         {:img img})))))
 
 (defn- image-size
@@ -149,3 +150,23 @@
    配合 mask 图精确等效，例 3 的软件 sprite）。执行时由解释器 save/composite/restore 配对。"
   [mode img]
   [[:composite mode img]])
+
+(defn copy-rect
+  "图：把 source 的 source-rect 区域按位运算 mode 合成到 target 的 target-rect，
+   返回新图。source-rect 与 target-rect 同尺寸 = 原样拷贝；不同 = 拉伸适配。
+   mode ∈ :copy / :and / :or / :xor（:and/:or 用 multiply/lighter 近似，
+   配合 mask 手法精确等效）。target 须为尺寸已知的图；产物尺寸 = target 尺寸。"
+  [target target-rect source source-rect mode]
+  (let [target (if (vector? target) target (image target))
+        {w :width h :height} (require-dims target)]
+    (sized w h [[:copy-rect target target-rect source source-rect mode]])))
+
+(defn brush-copy
+  "图：把 source 的 source-rect 合到 target 的 target-rect，其中 RGB 等于
+   transparent-color 的像素视为透明（色键）。尺寸不同则拉伸。
+   target 须为尺寸已知的图；产物尺寸 = target 尺寸。
+   色键需要逐像素访问，仅位图后端生效；svg 退化为普通贴图。"
+  [target target-rect source source-rect transparent-color]
+  (let [target (if (vector? target) target (image target))
+        {w :width h :height} (require-dims target)]
+    (sized w h [[:brush-copy target target-rect source source-rect transparent-color]])))

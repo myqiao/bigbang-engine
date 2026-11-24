@@ -13,6 +13,26 @@
   (when stroke (set! (.-strokeStyle ctx) stroke))
   (when line-width (set! (.-lineWidth ctx) line-width)))
 
+(defn- color-key-rgb
+  "借临时 ctx 把任意 CSS 颜色解析成 [r g b]（浏览器原生解析，不写颜色解析器）。"
+  [ctx color]
+  (set! (.-fillStyle ctx) color)
+  (.fillRect ctx 0 0 1 1)
+  (let [px (.-data (.getImageData ctx 0 0 1 1))]
+    [(aget px 0) (aget px 1) (aget px 2)]))
+
+(defn- erase-color!
+  "把 ImageData 中 RGB 恰等于 [r g b] 的像素 alpha 置 0（色键透明）。"
+  [image-data [r g b]]
+  (let [px (.-data image-data)]
+    (dotimes [i (quot (.-length px) 4)]
+      (let [j (* i 4)]
+        (when (and (= (aget px j) r)
+                   (= (aget px (+ j 1)) g)
+                   (= (aget px (+ j 2)) b))
+          (aset px (+ j 3) 0)))))
+  image-data)
+
 (deftype BitmapSurface [el ctx w h]
   ISurface
   (mount!     [this parent] (.appendChild parent el) this)
@@ -47,11 +67,25 @@
     (set! (.-textBaseline ctx) (or baseline "alphabetic"))
     (.fillText ctx s x y)
     this)
-  (draw-image!     [this src x y {:keys [sx sy sw sh] :as opts}]
+  (draw-image!     [this src x y {:keys [sx sy sw sh dw dh] :as opts}]
     (let [img (if (satisfies? ISurface src) (element src) src)]
       (if opts
-        (.drawImage ctx img sx sy sw sh x y sw sh)   ; 源裁剪（例 2 图样贴图）
+        (.drawImage ctx img sx sy sw sh x y (or dw sw) (or dh sh))  ; 源裁剪 + 可选缩放
         (.drawImage ctx img x y)))
+    this)
+  (brush-copy!     [this src x y {:keys [sx sy sw sh dw dh]} transparent-color]
+    (when (and src (pos? (or sw 0)) (pos? (or sh 0)))
+      (let [img (if (satisfies? ISurface src) (element src) src)
+            tmp (js/document.createElement "canvas")]
+        (set! (.-width tmp) sw)
+        (set! (.-height tmp) sh)
+        (let [tctx (.getContext tmp "2d")
+              rgb  (color-key-rgb tctx transparent-color)]
+          (.clearRect tctx 0 0 sw sh)                     ; 抹掉取色样点
+          (.drawImage tctx img sx sy sw sh 0 0 sw sh)     ; 源矩形进离屏缓冲
+          (let [data (.getImageData tctx 0 0 sw sh)]
+            (.putImageData tctx (erase-color! data rgb) 0 0))
+          (.drawImage ctx tmp 0 0 sw sh x y (or dw sw) (or dh sh)))))
     this)
   (composite! [this mode]
     (set! (.-globalCompositeOperation ctx) mode)

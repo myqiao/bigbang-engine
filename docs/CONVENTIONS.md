@@ -40,7 +40,7 @@
 
 - 源码与测试一律名词派：只用 `bigbang.graphics.image` 的图值与组合函数
   （`rect`/`circle`/`image`/`text`/`empty-scene`/`overlay`/`overlay-xy`/
-  `underlay`/`underlay-xy`/`composite`）。
+  `underlay`/`underlay-xy`/`composite`/`copy-rect`/`brush-copy`）。
 - 不手写动词命令向量（如 `[:translate …]`、`[:rect …]`）；测试的期望值也用
   image 函数构造，不复制命令字面量。
 - 定位只用 2htdp 同名组合（`underlay-xy` 等），不在库里另造 `place` 或批量封装；

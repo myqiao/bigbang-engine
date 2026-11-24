@@ -93,6 +93,38 @@
   (testing "空参数 → 响亮报错"
     (is (thrown-with-msg? js/Error #"至少需要一个图" (img/overlay)))))
 
+(deftest copy-rect-produces-command-with-target-size
+  (testing "copy-rect：产物尺寸 = 目标图尺寸，两矩形与位运算模式原样进命令"
+    (let [target (img/rect 100 60 {:fill "#000"})
+          out    (img/copy-rect target {:x 10 :y 20 :w 30 :h 40}
+                                :mask {:x 1 :y 2 :w 30 :h 40} :xor)]
+      (is (= {:width 100 :height 60} (meta out)))
+      (is (= [[:copy-rect target {:x 10 :y 20 :w 30 :h 40}
+               :mask {:x 1 :y 2 :w 30 :h 40} :xor]]
+             out))))
+  (testing "目标可传 assets 条目：自动转成整图命令"
+    (let [out (img/copy-rect {:img :bg :w 64 :h 48}
+                             {:x 0 :y 0 :w 8 :h 8}
+                             :mask {:x 0 :y 0 :w 8 :h 8} :or)]
+      (is (= {:width 64 :height 48} (meta out)))
+      (is (= [[:copy-rect [[:draw-image {:img :bg :w 64 :h 48} 0 0]]
+               {:x 0 :y 0 :w 8 :h 8} :mask {:x 0 :y 0 :w 8 :h 8} :or]]
+             out))))
+  (testing "目标尺寸未知（text）→ 响亮报错"
+    (is (thrown-with-msg? js/Error #"尺寸已知"
+          (img/copy-rect (img/text "hi") {:x 0 :y 0 :w 1 :h 1}
+                         :mask {:x 0 :y 0 :w 1 :h 1} :copy)))))
+
+(deftest brush-copy-produces-command-with-target-size
+  (testing "brush-copy：尺寸取目标图，色键与两矩形原样进命令"
+    (let [target (img/rect 100 60 {:fill "#000"})
+          out    (img/brush-copy target {:x 10 :y 20 :w 16 :h 16}
+                                 :sprite {:x 0 :y 0 :w 16 :h 16} "#ff00ff")]
+      (is (= {:width 100 :height 60} (meta out)))
+      (is (= [[:brush-copy target {:x 10 :y 20 :w 16 :h 16}
+               :sprite {:x 0 :y 0 :w 16 :h 16} "#ff00ff"]]
+             out)))))
+
 (deftest fragments-mix-with-verbs
   (testing "同语言可混排：名词片段与动词直写用 into 拼接（ADR #9）"
     (is (= [[:rect 0 0 640 480 {:fill "#000"}]             ; 舞台底板（名词片段首条）

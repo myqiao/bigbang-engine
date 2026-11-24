@@ -92,7 +92,13 @@
                                :align "center" :baseline "middle"})
 (surface/draw-image!  c img-el x y)                    ; 贴 HTMLImage
 (surface/draw-image!  c another-canvas x y)            ; 盖章：把别的画布当图源
+(surface/draw-image!  c img-el x y {:sx 16 :sy 0 :sw 16 :sh 16})              ; 源裁剪
+(surface/draw-image!  c img-el x y {:sx 0 :sy 0 :sw 16 :sh 16 :dw 32 :dh 32}) ; 裁剪 + 拉伸
+(surface/brush-copy!  c img-el x y {:sx 0 :sy 0 :sw 16 :sh 16} "#ff00ff")     ; 色键拷贝（品红透明）
 ```
+
+`brush-copy!` 只有位图后端真正去色键（临时 canvas + 逐像素）；svg 无色键能力，
+退化为普通贴图。
 
 opts 约定：**不给 fill 就不填色**（svg 侧对齐该语义：`fill="none"`）；`align` ∈ `"left"|"center"|"right"`，`baseline` ∈ `"top"|"middle"|"hanging"` 等。
 

@@ -82,7 +82,7 @@ bigbang_engine/
 │  │  ├─ input.cljs            #    DOM 事件 → 数据事件入队（[:key k] / [:mouse pos]）
 │  │  ├─ graphics/             #    独立绘图库（与引擎零依赖，可独立使用）
 │  │  │  ├─ color.cljs         #      常用颜色常量（black/white/red 等 CSS 标准色）
-│  │  │  ├─ image.cljs         #      名词组合层：Image = 命令树片段 + underlay-xy/overlay 组合（ADR #22）
+│  │  │  ├─ image.cljs         #      名词组合层：Image = 命令树片段 + underlay-xy/overlay/copy-rect/brush-copy 组合（ADR #22/#28/#29）
 │  │  │  ├─ interpreter.cljs   #      命令解释器：render! 逐条落画布（执行侧，唯一落笔点）
 │  │  │  ├─ surface.cljs       #      ISurface 接口（契约）
 │  │  │  ├─ surface/bitmap.cljs #      位图实现（真画布，可挂载，每帧渲染）

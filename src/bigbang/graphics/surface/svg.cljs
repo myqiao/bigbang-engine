@@ -29,6 +29,8 @@
   (when-let [p (.-parent c)]
     (set! (.-innerHTML p) (wrap (.-w c) (.-h c) (.-buf c)))))
 
+(declare draw-image-body!)
+
 (deftype SvgSurface [w h ^:mutable buf ^:mutable parent ^:mutable groups]
   ISurface
   (mount!     [this p]
@@ -90,27 +92,12 @@
                    ">" (esc s) "</text>"))
     (refresh this)
     this)
-  (draw-image!     [this src x y {:keys [sx sy sw sh] :as opts}]
-    (let [href (cond
-                 (satisfies? ISurface src) (when-let [el (element src)] (.toDataURL el))
-                 :else (.-src src))
-          ;; 源尺寸：ISurface 取逻辑尺寸，HTMLImageElement 取自然尺寸
-          [dw dh] (if (satisfies? ISurface src)
-                    (size src)
-                    [(.-naturalWidth src) (.-naturalHeight src)])]
-      (when href
-        (set! buf
-              (if opts
-                ;; 源裁剪：嵌套 svg 用 viewBox 开一个 (sx,sy,sw,sh) 的窗，
-                ;; 内层 image 负偏移把源图拖回窗内——窗落在 (x,y)，尺寸 sw×sh
-                (str buf
-                     "<svg x=\"" x "\" y=\"" y "\" width=\"" sw "\" height=\"" sh
-                     "\" viewBox=\"" sx " " sy " " sw " " sh "\">"
-                     "<image href=\"" href "\" x=\"" (- sx) "\" y=\"" (- sy)
-                     "\" width=\"" dw "\" height=\"" dh "\"/>"
-                     "</svg>")
-                (str buf "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>")))
-        (refresh this)))
+  (draw-image!     [this src x y {:keys [sx sy sw sh dw dh] :as opts}]
+    (draw-image-body! this src x y opts)
+    this)
+  (brush-copy!     [this src x y opts _transparent-color]
+    ;; svg 无像素访问：色键无法投影，退化为普通贴图（接口 docstring 已声明）
+    (draw-image-body! this src x y opts)
     this)
   (composite! [this mode]
     ;; blend 开标签——由下一个 restore! 的 </g> 闭合（解释器保证配对）。
@@ -124,6 +111,32 @@
       (set! groups (inc groups))
       this))
   (raw-ctx    [_] nil))
+
+(defn- draw-image-body!
+  "draw-image! / brush-copy! 共用的贴图实现（brush-copy! 无色键能力，退化为普通贴图）。"
+  [^SvgSurface c src x y {:keys [sx sy sw sh dw dh] :as opts}]
+  (let [href (cond
+               (satisfies? ISurface src) (when-let [el (element src)] (.toDataURL el))
+               :else (.-src src))
+        ;; 源尺寸：ISurface 取逻辑尺寸，HTMLImageElement 取自然尺寸
+        [src-w src-h] (if (satisfies? ISurface src)
+                        (size src)
+                        [(.-naturalWidth src) (.-naturalHeight src)])
+        target-w (or dw sw)
+        target-h (or dh sh)]
+    (when href
+      (set! (.-buf c)
+            (if opts
+              ;; 源裁剪 + 缩放：嵌套 svg 用 viewBox 开窗，外层宽高 = 目标尺寸，
+              ;; preserveAspectRatio=none 让源区拉伸铺满（不保持比例）
+              (str (.-buf c)
+                   "<svg x=\"" x "\" y=\"" y "\" width=\"" target-w "\" height=\"" target-h
+                   "\" viewBox=\"" sx " " sy " " sw " " sh "\" preserveAspectRatio=\"none\">"
+                   "<image href=\"" href "\" x=\"" (- sx) "\" y=\"" (- sy)
+                   "\" width=\"" src-w "\" height=\"" src-h "\"/>"
+                   "</svg>")
+              (str (.-buf c) "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>")))
+      (refresh c))))
 
 (defn svg
   "创建 SVG 画布对象（可 mount 实时显示；svg-str 取字符串产物）。"
