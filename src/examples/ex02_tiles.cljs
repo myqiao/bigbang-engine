@@ -134,12 +134,13 @@
     s))
 
 (defn- on-draw
-  "渲染当前画面：场景上贴当前地图的全部图样，返回画面清单。"
+  "渲染当前画面：图样世界叠到背景上。"
   [{:keys [map] :or {map :map1}} assets]
-  (let [pat (:pat assets)]
-    (into (img/empty-scene stage-width stage-height {:fill "#000"})
-          (map (fn [[img x y]] [:translate x y img])
-               (placed-tiles map pat)))))
+  (let [pat (:pat assets)
+        world (with-meta (into [] (map (fn [[img x y]] [:translate x y img])
+                                       (placed-tiles map pat)))
+                         {:width stage-width :height stage-height})]
+    (img/overlay-xy world 0 0 (img/empty-scene 640 480 {:fill "#000"}))))
 
 (def example
   "世界程序配置。"
