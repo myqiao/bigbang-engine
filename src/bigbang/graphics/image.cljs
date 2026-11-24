@@ -1,6 +1,6 @@
 (ns bigbang.graphics.image
   "名词组合层：Image = 命令清单（IR）片段（透明数据），empty-scene 舞台 +
-   place 叠加 + overlay 中心叠加（ADR #22/#26）。
+   underlay-xy 定位叠加 + overlay 中心叠加（ADR #22/#26）。
    三层管线：名词（\"图是什么\"）→ 翻译成动词表（命令清单 IR）→ 翻译成绘制函数
    （interpreter/render! → ISurface）——本 ns 是管线的第一层纯函数编译器，
    产物就是 IR 向量，与动词直写同语言、可逐行混排。
@@ -9,7 +9,6 @@
    - 尺寸元数据：图元产物以向量 meta 携带 {:width :height}——meta 不参与
      结构相等（断言零影响），供尺寸感知组合（overlay）读取；
      text 无法静态推算尺寸，不携带（overlay 遇到即报错）；
-     place/scene 产物是定位片段（不携带，不可再参与 overlay）；
    - [:draw f] 不可定位、不可变换，进不了名词层（叶子级旁路，与 raw-ctx 同规则）。"
   (:require [bigbang.graphics.surface :as surface]))
 
@@ -83,7 +82,7 @@
 
 (defn empty-scene
   "舞台：w×h 的底板矩形——必画，默认底色 = backdrop（默认背景色），
-   opts {:fill …} 可覆盖。图层往它上面放，place 的坐标都以整帧为参照。
+   opts {:fill …} 可覆盖。图层往它上面放，underlay-xy 的坐标都以整帧为参照。
    注意：底板每帧不透明重画——:fade 残影例题不适用（拖尾会被盖掉）。"
   ([w h] (empty-scene w h nil))
   ([w h opts]
@@ -92,19 +91,12 @@
 
 ;; ---- 组合（关系写进函数名，产物仍是 IR 片段）----
 
-(defn place
-  "把 img 放到 (x,y)（外接框左上角对齐），垫在 under 之上（后画盖前画）。
-   under 通常以 (img/empty-scene w h opts) 起底（可带底色），也可以是另一个组合产物。"
-  [img x y under]
-  (into (vec under)
-        [[:translate x y img]]))
-
 (defn overlay
   "把若干图**中心对齐**叠加（2htdp overlay 同名同语义）：
    第一个参数在最上层，后面的依次垫在下层；产物尺寸 = 各图包围盒的并集
    （宽取最大、高取最大），坐标系原点 = 并集包围盒左上角。
    要求每个参与图携带尺寸元数据（rect/circle/draw-image/empty-scene 构造的图）。
-   产物携带并集尺寸——可与 place 组合、可继续参与 overlay。"
+   产物携带并集尺寸——可与 underlay-xy 组合、可继续参与 overlay。"
   [& imgs]
   (when (empty? imgs)
     (throw (ex-info "overlay 至少需要一个图" {})))

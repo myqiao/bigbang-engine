@@ -1,6 +1,8 @@
 (ns examples.ex02-tiles-test
   "例 2 纯逻辑测试：地图数据 + 图样切图 + 定位序列 + 场景组装（node 直跑）。"
   (:require [cljs.test :refer [deftest is testing]]
+            [bigbang.graphics.color :as color]
+            [bigbang.graphics.image :as img]
             [examples.ex02-tiles :as ex]))
 
 (deftest maps-have-book-shape
@@ -14,28 +16,32 @@
 
 (deftest map->tiles-lays-out-nonzero-tiles
   (testing "格 (0,0) 的图样 7 → 切图放 (0,0)；0 号格跳过"
-    (let [pat  {:img :fake :w 256 :h 256}
-          laid (ex/map->tiles :map1 pat)]
+    (let [tile-sheet {:img :fake :w 256 :h 256}
+          laid (ex/map->tiles :map1 tile-sheet)]
       (is (= (count (remove zero? ex/ptmap1)) (count laid)))
-      (is (= [[[:draw-image pat 0 0 {:sx 112 :sy 0 :sw 16 :sh 16}]] 0 0]
+      (is (= [(img/image tile-sheet {:x 112 :y 0 :w 16 :h 16}) 0 0]
              (first laid))))))
 
 (deftest map->tiles-uses-column-major-for-map2
   (testing "二维地图按 [x][y] 索引（原书列主序）；格 (0,0) 图样 2 → 切图 (32,0)"
-    (let [laid (ex/map->tiles :map2 {:img :fake :w 256 :h 256})]
-      (is (= [[[:draw-image {:img :fake :w 256 :h 256} 0 0 {:sx 32 :sy 0 :sw 16 :sh 16}]] 0 0]
+    (let [tile-sheet {:img :fake :w 256 :h 256}
+          laid (ex/map->tiles :map2 tile-sheet)]
+      (is (= [(img/image tile-sheet {:x 32 :y 0 :w 16 :h 16}) 0 0]
              (first laid))))))
 
 (deftest on-draw-composes-scene-over-empty-stage
   (testing "场景组装：empty-scene 底板 + 当前地图的全部图样（每帧直接组装）"
-    (let [pat  {:img :fake :w 256 :h 256}
-          cmds ((:on-draw ex/example) {:map :map1} {:pat pat})]
-      (testing "底板 = empty-scene（592×432 黑）"
-        (is (= [[:rect 0 0 592 432 {:fill "#000000"}]] (take 1 cmds))))
-      (testing "图样数 = translate 条数"
-        (is (= (inc (count (remove zero? ex/ptmap1))) (count cmds))))
+    (let [tile-sheet {:img :fake :w 256 :h 256}
+          background (img/empty-scene ex/stage-width ex/stage-height {:fill color/black})
+          expected   (reduce (fn [scene [image x y]]
+                               (img/underlay-xy scene x y image))
+                             background
+                             (ex/map->tiles :map1 tile-sheet))
+          cmds       ((:on-draw ex/example) {:map :map1} {:tile-sheet tile-sheet})]
+      (testing "组装结果 = 背景 + 逐个平铺"
+        (is (= expected cmds)))
       (testing "纯函数：同输入同输出"
-        (is (= cmds ((:on-draw ex/example) {:map :map1} {:pat pat})))))))
+        (is (= cmds ((:on-draw ex/example) {:map :map1} {:tile-sheet tile-sheet})))))))
 
 (deftest on-key-switches-maps
   (testing "1/2 切换地图；其余键不动"

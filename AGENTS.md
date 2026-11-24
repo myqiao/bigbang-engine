@@ -39,6 +39,8 @@
 - 三种后端语义必须对齐：`fill`、`stroke-width`、文本默认色、方法返回值、save/restore 配对。
 - `raw-ctx`、`xor` 等仅位图可用；svg 是矢量投影，不是帧渲染后端。
 - 状态不可变；`:on-tick` / `:on-key` / `:on-mouse` / `:on-draw` 均为纯函数，保证 node 可测。
+- 练习模块（源码与测试）只用 image 名词层：`rect`/`circle`/`image`/`empty-scene`/`underlay-xy`/`overlay` 等；
+  不得手写 `[:translate …]` 这类动词命令，测试期望值也由名词函数构造。
 
 ## 注释与文档
 

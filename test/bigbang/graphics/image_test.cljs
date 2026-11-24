@@ -1,5 +1,5 @@
 (ns bigbang.graphics.image-test
-  "名词组合层测试：Image = 命令清单（IR）片段，empty-scene 舞台 + place 叠加（node 直跑，纯数据断言）。"
+  "名词组合层测试：Image = 命令清单（IR）片段，empty-scene 舞台 + underlay-xy 定位（node 直跑，纯数据断言）。"
   (:require [cljs.test :refer [deftest is testing]]
             [bigbang.graphics.image :as img]))
 
@@ -13,19 +13,9 @@
     (is (= [[:rect 0 0 640 480 {:fill "#000"}]] (img/empty-scene 640 480))))
   (testing "opts {:fill …} 可覆盖底色"
     (is (= [[:rect 0 0 640 480 {:fill "#1a1a2e"}]]
-           (img/empty-scene 640 480 {:fill "#1a1a2e"})))))
-
-(deftest place-stacks-over-the-stage
-  (testing "place：图层叠在舞台/宿主之上（under 先画、img 后画盖住）"
-    (let [icon  (img/rect 32 32 {:fill "#f60"})
-          panel (img/rect 592 432 {:fill "#101018"})]
-      (is (= [[:rect 0 0 640 480 {:fill "#000"}]
-              [:translate 24 24 [[:rect 0 0 592 432 {:fill "#101018"}]]]
-              [:translate 100 200 [[:rect 0 0 32 32 {:fill "#f60"}]]]]
-             (img/place icon 100 200
-                        (img/place panel 24 24 (img/empty-scene 640 480 {:fill "#000"}))))))))
-
-  (is (= {:width 592 :height 432} (meta (img/empty-scene 592 432))))
+           (img/empty-scene 640 480 {:fill "#1a1a2e"}))))
+  (testing "携带整幅尺寸元数据"
+    (is (= {:width 592 :height 432} (meta (img/empty-scene 592 432))))))
 
 (deftest primitives-carry-size-metadata
   (testing "图元产物携带尺寸元数据（meta 不参与结构相等——断言兼容）"

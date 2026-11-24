@@ -38,7 +38,7 @@
    7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7  7])
 
 (def ptmap2
-  "二维数组（37 列 × 27 行——原书：纵列一列一列往右排列，[X][Y] 索引）"
+  "二维数组（37 列 × 27 行——原书：纵列一列一列往右排列，[x][y] 索引）"
   [  [ 2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2 12 12]
   [ 2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2 12 12]
   [ 2  2  2  2  2  2  2  2  2  3  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2 12 12]
@@ -103,68 +103,62 @@
   "舞台高度（像素）= 纵向图样数 × 图样边长。"
   (* tate tile-size))
 
-(def bg
-  "舞台背景：整幅黑色底板。"
-  (img/empty-scene stage-width stage-height {:fill color/black}))
-
 ;; ---- 图样贴图 ----
 
-(defn- tile
-  "从图样表上切下编号 p 的图样（16×16），返回。"
-  [pat p]
-  (img/image pat {:x (* (mod p tiles-per-row) tile-size)
-                  :y (* (quot p tiles-per-row) tile-size)
-                  :w tile-size :h tile-size}))
+(defn- get-tile
+  "按编号从图样表裁出对应的方形图样图。"
+  [tile-sheet tile-number]
+  (img/image tile-sheet {:x (* (mod tile-number tiles-per-row) tile-size)
+                         :y (* (quot tile-number tiles-per-row) tile-size)
+                         :w tile-size :h tile-size}))
 
-(defn- map1-cell
-  "一维地图的 (x,y) 取值：按屏幕一行一行往下排列。"
+(defn- map1-tile-number-at
+  "返回一维地图在 (x,y) 处的图样编号；原书按屏幕一行一行展平，故下标为 y×37+x。"
   [x y]
   (nth ptmap1 (+ (* y yoko) x)))
 
-(defn- map2-cell
-  "二维地图的 (x,y) 取值：按 [x][y] 索引。"
+(defn- map2-tile-number-at
+  "返回二维地图在 (x,y) 处的图样编号；原书按 [x][y] 索引。"
   [x y]
   (get-in ptmap2 [x y]))
 
 (defn map->tiles
-  "把地图 m-key 的格子转换成贴图清单（0 号跳过），返回 [[图 x y] …]。"
-  [m-key pat]
-  (let [cell (case m-key
-               :map1 map1-cell
-               :map2 map2-cell)]
+  "把 map-key 指定地图的格子转换成贴图清单（0 号跳过），返回 [[图 x y] …]。"
+  [map-key tile-sheet]
+  (let [tile-number-at (case map-key
+                         :map1 map1-tile-number-at
+                         :map2 map2-tile-number-at)]
     (for [y (range tate)
           x (range yoko)
-          :let [p (cell x y)]
-          :when (not= p 0)]
-      [(tile pat p) (* x tile-size) (* y tile-size)])))
+          :let [tile-number (tile-number-at x y)]
+          :when (not= tile-number 0)]
+      [(get-tile tile-sheet tile-number) (* x tile-size) (* y tile-size)])))
 
 ;; ---- 世界程序 ----
 
 (defn- on-key
-  "按键 1/2 切换地图，其余忽略。接收状态与键名，返回新状态。"
-  [s k]
-  (case k
-    "1" (assoc s :map :map1)
-    "2" (assoc s :map :map2)
-    s))
-
-(defn- tile->command
-  "把定位图 [图 x y] 转换成平移绘制命令。"
-  [[img x y]]
-  [:translate x y img])
+  "按键 1 切到第一张地图、2 切到第二张，其余按键保持原状态。"
+  [state key]
+  (case key
+    "1" (assoc state :map :map1)
+    "2" (assoc state :map :map2)
+    state))
 
 (defn- on-draw
   "渲染当前画面：以背景起底，把当前地图的图样逐个平铺上去。"
-  [{:keys [map] :or {map :map1}} assets]
-  (let [pat (:pat assets)]
-    (into bg (map tile->command (map->tiles map pat)))))
+  [{:keys [map] :or {map :map1}} {:keys [tile-sheet]}]
+  (let [background (img/empty-scene stage-width stage-height {:fill color/black})]
+    (reduce (fn [scene [tile x y]]
+              (img/underlay-xy scene x y tile))
+            background
+            (map->tiles map tile-sheet))))
 
 (def example
   "世界程序配置。"
   {:init      {:map :map1}
    :surface   [stage-width stage-height color/black color/white]
    :tick-rate 20
-   :assets    {:pat "assets/Pat_Sample.bmp"}
+   :assets    {:tile-sheet "assets/Pat_Sample.bmp"}
    :on-key    on-key
    :on-draw   on-draw})
 

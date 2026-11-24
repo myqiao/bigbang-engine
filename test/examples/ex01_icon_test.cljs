@@ -1,6 +1,8 @@
 (ns examples.ex01-icon-test
   "例 1 纯逻辑测试：on-tick 是纯函数，无 DOM 直接测（ARCHITECTURE.md 第 8 章）。"
   (:require [cljs.test :refer [deftest is testing]]
+            [bigbang.graphics.color :as color]
+            [bigbang.graphics.image :as img]
             [examples.ex01-icon :as ex]))
 
 (defn- tick [s]
@@ -36,13 +38,14 @@
   (testing "绘制唯一路径 = 数据式清单（ImmediateRenderer/风格开关已删，ADR #21）"
     (is (fn? (:on-draw ex/example)))))
 
-(deftest on-draw-produces-command-tree
-  (testing "名词派红利：on-draw 纯函数 → 命令树结构相等断言，零 DOM"
-    ;; bg-with-frame 由 overlay 合成（frame 中心对齐背景 → 面板偏移 (24,24)）
-    (is (= [[:translate 0 0 [[:translate 0 0 [[:rect 0 0 640 480 {:fill "#000000"}]]]
-                             [:translate 24 24 [[:rect 0 0 592 432 {:fill "#000000" :stroke "#008080" :line-width 2}]]]]]
-            [:translate 100 200 [[:rect 0 0 32 32 {:fill "#ffa500"}]]]]
-           ((:on-draw ex/example) {:x 100 :y 200} nil)))
+(deftest on-draw-composes-with-image-functions
+  (testing "on-draw 用名词组合：背景 + 居中的面板边框 + 当前位置的图标"
+    (let [background (img/empty-scene ex/w ex/h {:fill color/black})
+          {:keys [left right top bottom]} ex/boundary
+          panel (img/rect (- right left) (- bottom top)
+                          {:fill color/black :stroke color/teal :line-width 2})]
+      (is (= (img/underlay-xy (img/overlay panel background) 100 200 ex/icon)
+             ((:on-draw ex/example) {:x 100 :y 200} nil))))
     (testing "纯函数：同样状态得到同样命令树"
       (is (= ((:on-draw ex/example) {:x 100 :y 200} nil)
              ((:on-draw ex/example) {:x 100 :y 200} nil))))))

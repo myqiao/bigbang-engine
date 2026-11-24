@@ -82,7 +82,7 @@ bigbang_engine/
 │  │  ├─ input.cljs            #    DOM 事件 → 数据事件入队（[:key k] / [:mouse pos]）
 │  │  ├─ graphics/             #    独立绘图库（与引擎零依赖，可独立使用）
 │  │  │  ├─ color.cljs         #      常用颜色常量（black/white/red 等 CSS 标准色）
-│  │  │  ├─ image.cljs         #      名词组合层：Image = 命令树片段 + place 组合（ADR #22）
+│  │  │  ├─ image.cljs         #      名词组合层：Image = 命令树片段 + underlay-xy/overlay 组合（ADR #22）
 │  │  │  ├─ interpreter.cljs   #      命令解释器：render! 逐条落画布（执行侧，唯一落笔点）
 │  │  │  ├─ surface.cljs       #      ISurface 接口（契约）
 │  │  │  ├─ surface/bitmap.cljs #      位图实现（真画布，可挂载，每帧渲染）
@@ -132,7 +132,7 @@ bigbang_engine/
    :on-tick   (fn [s] ...)                     ; 时间推进（纯函数）
    :on-key    (fn [s key] ...)                 ; 事件（纯函数，经队列）
    :on-mouse  (fn [s pos] ...)                 ; pos = {:x :y :kind}
-   :on-draw   (fn [s] (img/place ...))         ; 绘图 handler（唯一路径）：名词组合产清单；用素材才写 fn[s a]
+   :on-draw   (fn [s] (img/underlay-xy (img/empty-scene 640 480) (:x s) (:y s) sprite))  ; 绘图 handler（唯一路径）
    :stop-when (fn [s] ...)                     ; 可选：返回 true 即停
    :clear-mode :solid                          ; :fade 为残影类例题（半透明覆盖）
    :assets    {:hero "assets/hero.bmp"}})      ; 可选：素材 preload 后注入绘制第 2 参数
@@ -297,8 +297,9 @@ npx shadow-cljs release app
 (def sprite (img/rect 32 32 {:fill "#f60"}))   ; 图 = 值，命名一次
 
 (defn- on-draw [s]               ; 名词派（书写纪律默认）：组合产清单（assets 用不上就省略形参）
-  (img/place sprite (:x s) (:y s)
-             (img/empty-scene 640 480)))  ; 舞台起底（2htdp empty-scene 同款）
+  (img/underlay-xy (img/empty-scene 640 480)  ; 舞台起底（2htdp empty-scene 同款）
+                   (:x s) (:y s)
+                   sprite))
 
 (def example
   {:init    {:x 320 :y 240}      ; 纯数据形态（常量初值）；随机初值才用 fn[rng]→state

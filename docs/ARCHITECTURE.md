@@ -214,8 +214,9 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 
 ```clojure
 :on-draw (fn [s assets]
-  (img/place (img/image (:hero assets)) (:x s) (:y s)   ; 名词：精灵贴 (x,y)
-             (img/empty-scene 640 480)))                ; 舞台（默认底色 = 默认背景色）
+  (img/underlay-xy (img/empty-scene 640 480)            ; 舞台（默认底色 = 默认背景色）
+                   (:x s) (:y s)
+                   (img/image (:hero assets))))          ; 名词：精灵贴 (x,y)
 ```
 
 - **组合函数不画任何东西**——只产数据。整帧画面 = 一份可打印、
@@ -393,23 +394,23 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 - **Image = 命令树片段**（透明数据，可打印/可断言）——不是 2htdp 的不透明值；
   组合 = 平移包装拼接，**解释器零改动**（`[:translate]` 的递归已覆盖）
 - **舞台 = `img/empty-scene w h opts`**（2htdp 同名同角色）：组合从这里起底，
-  place 的坐标都以整帧为参照；**必画底板矩形**，默认底色 = backdrop
+  underlay-xy 的坐标都以整帧为参照；**必画底板矩形**，默认底色 = backdrop
   （默认背景色，与页面画布 CSS 约定一致），opts {:fill …} 可覆盖；
   `:fade` 残影例题不适用（不透明底板会盖掉拖尾）
 - **锚定约定**：外接框左上角（对齐 canvas/Delphi 坐标习惯；2htdp 用中心——
   有意偏离，ADR #22）
-- **图与位置分离**：`icon` 是命名一次的静态图值，`x/y` 是 place 的动态参数——
+- **图与位置分离**：`icon` 是命名一次的静态图值，`x/y` 是 underlay-xy 的动态参数——
   名词派天然把二者拆开（动词派里位置混在指令参数中）
 - **坐标一律相对画板（整帧原点）**：舞台不是坐标容器，只是最底层的一块
-  矩形；place 的嵌套只表达 z-order（谁盖谁），不表达坐标包含——
+  矩形；underlay-xy/overlay-xy 的嵌套只表达 z-order（谁盖谁），不表达坐标包含——
   展开后是平级的兄弟条目（各自独立 translate，锚点都是画板原点）。
   别读成 HTML 的"子元素相对父元素"；容器级坐标系（滚动镜头等）是
   `[:translate]` 作用域嵌套的活，名词层现在不做
 - 首发词汇：`rect`/`circle`/`text`/`image`（图元）+
   （名词层用名词：crop 参数 {:x y w h}；IR 动词表键仍 :draw-image
   {:sx :sy :sw :sh}，执行侧接口 draw-image!——三层命名各司其职）+
-  `empty-scene`（舞台）+ `place`/`overlay`/`overlay-xy`/`underlay`/`underlay-xy`
-  （组合）/`scene`（场景批量）。
+  `empty-scene`（舞台）+ `overlay`/`overlay-xy`/`underlay`/`underlay-xy`
+  （组合；2htdp 同名同语义）。
   overlay/overlay-xy（ADR #26）已兑现尺寸感知组合：图元 meta 携带尺寸；
   overlay-xy = 2htdp overlay/xy 等价实现（Clojure 名称不允许含 /，取短横线）；
   beside 等后续组合同路线再加
@@ -450,7 +451,7 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 | `bigbang/graphics/surface/bitmap.cljs` | 位图实现：真画布（挂载 / 每帧渲染 / fade / raw-ctx 逃生口） | Image 组件、BitBlt |
 | `bigbang/graphics/surface/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
 | `bigbang/graphics/surface/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
-| `bigbang/graphics/image.cljs` | 名词组合层：Image = 命令树片段，图元 + place 组合（名词派拼写，ADR #22） | ——（自建，超书） |
+| `bigbang/graphics/image.cljs` | 名词组合层：Image = 命令树片段，图元 + underlay-xy/overlay 组合（名词派拼写，ADR #22/#27） | ——（自建，超书） |
 | `bigbang/graphics/interpreter.cljs` | 命令解释器：`render!` 逐条落到 ISurface（执行侧，递归走树；换后端 = 加画布实现；`[:draw f]` 逃生） | ——（自建，超书） |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
@@ -485,7 +486,7 @@ E:\coding\bigbang_engine\
 │  │  ├─ core.cljs          #    事件队列 + accumulator 调度 + 画布/挂载归一化 + 清单解释
 │  │  ├─ input.cljs         #    DOM 事件 → 数据事件入队
 │  │  ├─ graphics/          #    独立绘图库（与引擎零依赖）
-│  │  │  ├─ image.cljs      #      名词组合层：Image = 命令树片段 + place 组合（ADR #22）
+│  │  │  ├─ image.cljs      #      名词组合层：Image = 命令树片段 + underlay-xy/overlay 组合（ADR #22）
 │  │  │  ├─ interpreter.cljs #     命令解释器：render! 逐条落画布（执行侧，唯一落笔点）
 │  │  │  └─ surface/        #      ISurface 接口 + bitmap/svg/recorder 三实现
 │  │  └─ math.cljs          #    （轨迹篇再加）
@@ -601,8 +602,9 @@ shadow-cljs.edn 加一行 module。
 | 22 | 名词组合层开张（bigbang.graphics.image 首版）：**Image = 命令树片段**（透明数据），图元 rect/circle（外接框左上角锚定）+ 组合 place（平移包装拼接）；解释器零改动，与动词派逐行混排 | 三层管线确认：名词（图是什么）→ 动词表（IR）→ 绘制函数——image 层是纯函数编译器，零引擎耦合、试错成本趋近零；锚定沿用左上角（对齐 canvas/Delphi，有意偏离 2htdp 中心对齐）；overlay/beside 等尺寸感知组合需 Image 带边界元数据——等例题逼出来；[:draw f] 不可定位，进不了名词层 | ✅ 首版已实施 |
 | 23 | **书写纪律：名词为主，动词穿插**（手写 IR = inline asm，仅表达力缺口时用）；**IR 直写默认禁止——IR 是机器友好（生成/断言/解释）对人类不友好，例题永远名词派**（用户裁定，例 2 曾违规已返工）；**词汇层（cmd 构造器）解散**——command.cljs 删除，IR 规范唯一权威 = 解释器 case 表（可执行）+ §5.1 词汇规范表（人读）；未知命令忽略 + 开发期警告兜底 typo | IR 是多方消费的公共交接面（断言/回放/换后端/优化窗口/名词层产物——见 §5.1），不该被任何一方"拥有"；构造器是动词派时代的入口，#22 入口上移后失去顾客；删掉后加词从两处变一处（解释器一处）；贯彻 ADR #1"绘制动作数据化"到底。拼写约定（c525b24 走 cmd/*）随之反转；**例题注释只写业务功能——引擎技术细节归 ARCHITECTURE，例题文件不出现 ADR/架构词汇**（用户裁定） | ✅ 已实施 |
 | 25 | `[:draw-image]` 命令长出源裁剪：`[:draw-image src x y {:sx :sy :sw :sh}]`——三后端 draw-image! 同步加 opts 参数（bitmap 九参 drawImage / svg 嵌套 svg viewBox 开窗 / recorder 记录完整形状） | 例 2 逼出：图样贴图需要从 256×256 图样表裁 16×16（原书 CopyRect 手法）；正是"词汇随例题生长"（ADR #1）的第一个真实案例；无 opts 兼容旧三参形态 | ✅ 已实施 |
-| 26 | 名词层尺寸元数据 + overlay 兑现（ADR #22 预留的"例题逼出来"）：图元产物以**向量 meta** 携带 {:width :height}（meta 不参与结构相等——断言零影响）；overlay = 中心对齐叠加（2htdp 同语义：参数 1 最上、尺寸取并集）；text 无静态尺寸不携带（overlay 遇到即报错）；place/scene 产物是定位片段不携带（不可再 overlay） | 尺寸感知组合是 overlay 的前提——meta 侧车方案让数据形状不变（IR 断言兼容）且组合可递归携带（并集尺寸）；2htdp 语义对齐（中心对齐/参数序/并集）；词汇对齐规则执行（2htdp 同名同语义） | ✅ 已实施 |
+| 26 | 名词层尺寸元数据 + overlay 兑现（ADR #22 预留的"例题逼出来"）：图元产物以**向量 meta** 携带 {:width :height}（meta 不参与结构相等——断言零影响）；overlay = 中心对齐叠加（2htdp 同语义：参数 1 最上、尺寸取并集）；text 无静态尺寸不携带（overlay 遇到即报错）；place/scene 产物是定位片段不携带（不可再 overlay；该 API 已由 #27 删除） | 尺寸感知组合是 overlay 的前提——meta 侧车方案让数据形状不变（IR 断言兼容）且组合可递归携带（并集尺寸）；2htdp 语义对齐（中心对齐/参数序/并集）；词汇对齐规则执行（2htdp 同名同语义） | ✅ 已实施 |
 | 24 | `:surface` 升为画布四元组 `[w h fill page-bg]`（后两项可省）：fill = solid 清屏铺的底色（不再透明擦除），page-bg = body 页面底色；**吸收并删除 `:background` 独立契约键**（参照 Gleam 版 background 子句后的一天内再收敛） | 画布的视觉环境（尺寸/底色/页面色）聚在一处——契约减一个独立字段；fill 从协议层根除透明洞（experiment 61aafdb 前后：无舞台层时 panel 外 24px 透白）；fade 分支不铺色（拖尾语义不变）；舞台底板矩形仍在清单里（数据自足/导出不受影响，fill 只是清屏兜底） | ✅ 已实施 |
+| 27 | 删除 image 层的 `place`/`place-all`：定位只用 2htdp 同名组合（`underlay-xy`/`overlay` 等），库不封装坐标或批量平铺；例 2 改为 `underlay-xy` 折叠 | 对照 2htdp 学习的目标优先于便利性——自造 API 会让"看图说话"偏离原库语义；`place` 的左上角锚定与 `underlay-xy` 重叠且名不在 2htdp；批量封装等例题真正需要时再谈（沿用 #22"等例题逼出来"） | ✅ 已实施 |
 
 ---
 
