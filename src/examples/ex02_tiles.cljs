@@ -3,8 +3,8 @@
    16×16 图样来自 Pat_Sample.bmp（256×256 = 16×16 网格 = 256 个图样，
    0 号 = 不显示）；两张 37×27 地图（592×432，原书 Make_Bmap 尺寸）——
    Ptmap1 一维数组、Ptmap2 二维数组（原书教学点：两种数据形态）。
-   渲染（原书 Make_Bmap 手法）：每张地图惰性烘焙到离屏画布——
-   仅首次执行 999 格拼贴，之后每帧一次盖章。键盘 1/2 切换地图。
+   渲染（原书 Make_Bmap 手法）：每张地图的图样拼贴惰性烘到离屏画布
+   （仅首次执行），之后每帧一次盖章。键盘 1/2 切换地图。
    图样数据 1:1 提取自原书源码 REI_02.PAS。"
   (:require [bigbang.core :as bb]
             [bigbang.graphics.image :as img]
@@ -105,44 +105,36 @@
 
 ;; ---- 图样贴图 ----
 
-(defn- tile-cmd
-  "一个格子的绘制命令：图样 p 的源裁剪贴到画布上的目标格。
-   输入：pat 图样表条目；x y 目标格坐标；p 图样编号。
-   输出：IR 命令 [:draw-image … {:sx :sy :sw :sh}]；0 号格 = 不显示，返回 nil。"
-  [pat x y p]
-  (when (not= p 0)
-    [:draw-image pat (* x tile-size) (* y tile-size)
-                 {:sx (* (mod p 16) tile-size)
-                  :sy (* (quot p 16) tile-size)
-                  :sw tile-size :sh tile-size}]))
+(defn- tile
+  "从图样表上切下编号 p 的图样（16×16），返回。"
+  [pat p]
+  (img/image pat {:x (* (mod p 16) tile-size)
+                  :y (* (quot p 16) tile-size)
+                  :w tile-size :h tile-size}))
 
-(defn placed-tiles
-  "把一张地图翻译成绘制命令清单（数据 → 命令）。
-   输入：m-key 地图键（:map1 一维 / :map2 二维）；pat 图样表条目。
-   输出：IR 命令清单，覆盖全部非零格；0 号格跳过。"
+(defn- placed-tiles
+  "把一张地图的图样按坐标排好，返回定位图序列。
+   输入：m-key 地图键（:map1 一维 / :map2 二维）、pat 图样表。
+   输出：[[图 x y] …]，0 号格（空图样）跳过。"
   [m-key pat]
   (let [cell (case m-key
                :map1 (fn [x y] (nth ptmap1 (+ (* y yoko) x)))
                :map2 (fn [x y] (get-in ptmap2 [x y])))]
     (for [y (range tate)
           x (range yoko)
-          :let [cmd (tile-cmd pat x y (cell x y))]
-          :when (some? cmd)]
-      cmd)))
-
-;; ---- 离屏烘焙（原书 Make_Bmap 手法：拼贴一次，盖章千次）----
-
-(def worlds
-  "离屏画布缓存：{:map1 画布 :map2 画布}，未烘焙的地图不在其中。"
-  (atom {}))
+          :let [p (cell x y)]
+          :when (not= p 0)]
+      [(tile pat p) (* x tile-size) (* y tile-size)])))
 
 (defn- bake
-  "把一张地图的拼贴烘到离屏画布。
-   输入：pat 图样表条目；m-key 地图键。
-   输出：592×432 离屏画布，内容为拼贴完成的画面。"
+  "把一张地图的图样拼贴烘到离屏画布。
+   输入：pat 图样表、m-key 地图键。
+   输出：离屏画布，内容为拼贴完成的画面。"
   [pat m-key]
   (let [canvas (bitmap stage-width stage-height)]
-    (interpreter/render! canvas (placed-tiles m-key pat))
+    (interpreter/render! canvas
+      (map (fn [[img x y]] [:translate x y img])
+           (placed-tiles m-key pat)))
     canvas))
 
 (defn- world
