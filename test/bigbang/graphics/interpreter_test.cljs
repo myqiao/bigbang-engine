@@ -156,6 +156,21 @@
               [:restore]]
              (calls c))))))
 
+(deftest copy-rect-copy-mode-maps-to-source-over
+  (testing ":copy 走 source-over——canvas 的 copy 运算符会连矩形外的像素一起擦掉"
+    (let [c (recorder 100 100)]
+      (render! c [[:copy-rect [[:rect 0 0 100 60 {}]]
+                   {:x 10 :y 20 :w 16 :h 16}
+                   :tile
+                   {:x 0 :y 0 :w 16 :h 16}
+                   :copy]])
+      (is (= [[:rect 0 0 100 60 {}]
+              [:save]
+              [:composite "source-over"]
+              [:draw-image :tile 10 20 {:sx 0 :sy 0 :sw 16 :sh 16}]
+              [:restore]]
+             (calls c))))))
+
 (deftest copy-rect-rejects-unknown-mode
   (testing "未知位运算模式 → 响亮报错（而不是把非法值塞给 gCO）"
     (is (thrown-with-msg? js/Error #"未知位运算模式"
@@ -190,6 +205,24 @@
       (let [s (svg-str c)]
         (is (str/includes? s "width=\"20\" height=\"30\""))
         (is (str/includes? s "preserveAspectRatio=\"none\""))))))
+
+(deftest deep-command-tree-does-not-overflow-stack
+  (testing "上千层嵌套的 copy-rect 链由任务栈展开（函数递归会爆浏览器调用栈）"
+    (let [c    (recorder 10 10)
+          deep (reduce (fn [scene _]
+                         [[:copy-rect scene
+                           {:x 0 :y 0 :w 1 :h 1}
+                           :img
+                           {:x 0 :y 0 :w 1 :h 1}
+                           :copy]])
+                       [[:rect 0 0 10 10 {}]]
+                       (range 5000))]
+      (render! c deep)
+      (testing "基底只画一次，每层贴图各一次，作用域成对"
+        (is (= 1 (count (filter #(= :rect (first %)) (calls c)))))
+        (is (= 5000 (count (filter #(= :draw-image (first %)) (calls c)))))
+        (is (= 5000 (count (filter #(= [:save] %) (calls c)))))
+        (is (= 5000 (count (filter #(= [:restore] %) (calls c)))))))))
 
 (deftest draw-command-runs-fn-with-surface-in-order
   (testing "逃生口：[:draw f] 以 surface 执行 f，与前后命令保序"

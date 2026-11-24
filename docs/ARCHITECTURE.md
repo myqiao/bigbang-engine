@@ -225,7 +225,8 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
   解释为 Surface 方法调用（可换后端）；清单里的 `[:draw f]` 是受控逃生。
 - **图形值 = 命令树**：扁平列表是树的无嵌套特例；作用域命令
   （`[:translate dx dy [子清单]]`，将来 `[:clip]`/`[:composite]`）形成嵌套。
-  名词片段、动词直写**同语言、可混排**——解释器递归处理，粒度随便。
+  名词片段、动词直写**同语言、可混排**——解释器用显式任务栈展开嵌套
+  （图样/精灵的命令树可达上千层，函数递归会爆调用栈），粒度随便。
 - **命令集随例题生长**：未知命令忽略（前向兼容）+ 开发期警告兜底 typo
   （ADR #23）。现有：rect/circle/text/image/translate。
   特效篇加 composite（XOR）/clip。
@@ -239,10 +240,10 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 | `[:circle cx cy r opts]` | 圆 | `circle!` |
 | `[:text s x y opts]` | 文本 | `text!` |
 | `[:draw-image src x y opts?]` | 外部图像；opts {:sx :sy :sw :sh :dw :dh} 源裁剪 + 目标尺寸（缺省不缩放；例 2 图样表），src 自动解包 assets 条目 | `draw-image!` |
-| `[:translate dx dy 子清单]` | 作用域：save→translate→递归→restore | `save!`/`translate!`/`restore!` |
-| `[:composite mode 子清单]` | 混合模式作用域（multiply≈位 AND、lighter≈位 OR——mask 手法精确等效） | `save!`/`composite!`/递归/`restore!` |
-| `[:copy-rect target target-rect source source-rect mode]` | 目标图先落地，再把 source 的 source-rect 按位运算 mode 合成到 target-rect（同尺寸原样拷贝、不同尺寸拉伸）；mode ∈ :copy/:and/:or/:xor | 递归 render target + `save!`/`composite!`/`draw-image!`/`restore!` |
-| `[:brush-copy target target-rect source source-rect color]` | 同 copy-rect，但 source 中 RGB 等于 color 的像素置透明（色键） | 递归 render target + `brush-copy!` |
+| `[:translate dx dy 子清单]` | 作用域：save→translate→子清单→restore | `save!`/`translate!`/`restore!` |
+| `[:composite mode 子清单]` | 混合模式作用域（multiply≈位 AND、lighter≈位 OR——mask 手法精确等效） | `save!`/`composite!`/子清单/`restore!` |
+| `[:copy-rect target target-rect source source-rect mode]` | 目标图先落地，再把 source 的 source-rect 按位运算 mode 合成到 target-rect（同尺寸原样拷贝、不同尺寸拉伸）；mode ∈ :copy/:and/:or/:xor（:copy 走 source-over） | render target + `save!`/`composite!`/`draw-image!`/`restore!` |
+| `[:brush-copy target target-rect source source-rect color]` | 同 copy-rect，但 source 中 RGB 等于 color 的像素置透明（色键） | render target + `brush-copy!` |
 | `[:draw f]` | 逃生：fn[surface] 即时执行 | 调用 f |
 
 **IR 视角（清单为什么值得成为值）**：清单就是编译器意义上的 IR——
@@ -269,7 +270,7 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 - 方法比命令多：mount!/unmount!（生命周期）、element/size（查询）、
   raw-ctx（逃生口）——都没有对应命令，它们由引擎和页面直接调用
 - 命令到方法的映射不是一对一：`:translate` 一条命令 = save! + translate! +
-  递归 + restore! 四次调用——解释器是翻译官，不是转发器
+  子清单 + restore! 四次调用——解释器是翻译官，不是转发器
 - **红线**：命令数据里永远不出现生命周期与逃生口（没有 `[:mount]`、
   没有 `[:raw-ctx]`）——命令是"画什么"的纯描述
 
@@ -394,7 +395,7 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 ```
 
 - **Image = 命令树片段**（透明数据，可打印/可断言）——不是 2htdp 的不透明值；
-  组合 = 平移包装拼接，**解释器零改动**（`[:translate]` 的递归已覆盖）
+  组合 = 平移包装拼接，**解释器零改动**（`[:translate]` 的子清单已覆盖）
 - **舞台 = `img/empty-scene w h opts`**（2htdp 同名同角色）：组合从这里起底，
   underlay-xy 的坐标都以整帧为参照；**必画底板矩形**，默认底色 = backdrop
   （默认背景色，与页面画布 CSS 约定一致），opts {:fill …} 可覆盖；
@@ -455,7 +456,7 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 | `bigbang/graphics/surface/svg.cljs` | SVG 实现：命令 → `<svg>`（挂载实时显示 / svg-str 导出） | ——（自建，超书） |
 | `bigbang/graphics/surface/recorder.cljs` | 记录器实现：调用记录成命令向量（测试断言，零渲染） | ——（自建，超书） |
 | `bigbang/graphics/image.cljs` | 名词组合层：Image = 命令树片段，图元 + underlay-xy/overlay/copy-rect/brush-copy 组合（名词派拼写，ADR #22/#27/#28/#29） | ——（自建，超书） |
-| `bigbang/graphics/interpreter.cljs` | 命令解释器：`render!` 逐条落到 ISurface（执行侧，递归走树；换后端 = 加画布实现；`[:draw f]` 逃生） | ——（自建，超书） |
+| `bigbang/graphics/interpreter.cljs` | 命令解释器：`render!` 逐条落到 ISurface（执行侧，显式任务栈走树；换后端 = 加画布实现；`[:draw f]` 逃生） | ——（自建，超书） |
 | `bigbang/math.cljs` | 抛物线/正弦/摆线/圆周、向量、AABB 与圆形碰撞、tile map（轨迹篇再加） | 例 17、27-31 直接消费 |
 
 特效对照：
@@ -573,6 +574,11 @@ shadow-cljs.edn 加一行 module。
 - CLJS map 查找比 JS 字段访问慢几倍，但纳秒对微秒，此规模测不出。
 - 若感觉卡：先用离屏缓存精灵/文字（drawImage 位块拷贝是最快路径），
   再用 Chrome DevTools 性能面板看热点，局部下沉到 interop。
+- **已记录、暂不实施的引擎级优化**：静态世界（无 `on-tick`、`state` 只在
+  按键/鼠标时变，如例 3）目前仍每帧清屏 + 重放命令树。可在帧循环比较
+  `state`（`identical?`），未变则跳过清屏与 `render!`——不改变 `on-draw`
+  唯一路径，也保留纯函数语义；等有例题真正需要时再做，届时补 ADR 与测试。
+  它省的是每帧重复落笔，不省载入时的首帧渲染与 dev 包解析开销。
 - 粒子规模阶梯见 §5.6——数万级时 draw call 才是真瓶颈（数据层不是）。
 
 ---
@@ -608,8 +614,9 @@ shadow-cljs.edn 加一行 module。
 | 26 | 名词层尺寸元数据 + overlay 兑现（ADR #22 预留的"例题逼出来"）：图元产物以**向量 meta** 携带 {:width :height}（meta 不参与结构相等——断言零影响）；overlay = 中心对齐叠加（2htdp 同语义：参数 1 最上、尺寸取并集）；text 无静态尺寸不携带（overlay 遇到即报错）；place/scene 产物是定位片段不携带（不可再 overlay；该 API 已由 #27 删除） | 尺寸感知组合是 overlay 的前提——meta 侧车方案让数据形状不变（IR 断言兼容）且组合可递归携带（并集尺寸）；2htdp 语义对齐（中心对齐/参数序/并集）；词汇对齐规则执行（2htdp 同名同语义） | ✅ 已实施 |
 | 24 | `:surface` 升为画布四元组 `[w h fill page-bg]`（后两项可省）：fill = solid 清屏铺的底色（不再透明擦除），page-bg = body 页面底色；**吸收并删除 `:background` 独立契约键**（参照 Gleam 版 background 子句后的一天内再收敛） | 画布的视觉环境（尺寸/底色/页面色）聚在一处——契约减一个独立字段；fill 从协议层根除透明洞（experiment 61aafdb 前后：无舞台层时 panel 外 24px 透白）；fade 分支不铺色（拖尾语义不变）；舞台底板矩形仍在清单里（数据自足/导出不受影响，fill 只是清屏兜底） | ✅ 已实施 |
 | 27 | 删除 image 层的 `place`/`place-all`：定位只用 2htdp 同名组合（`underlay-xy`/`overlay` 等），库不封装坐标或批量平铺；例 2 改为 `underlay-xy` 折叠 | 对照 2htdp 学习的目标优先于便利性——自造 API 会让"看图说话"偏离原库语义；`place` 的左上角锚定与 `underlay-xy` 重叠且名不在 2htdp；批量封装等例题真正需要时再谈（沿用 #22"等例题逼出来"） | ✅ 已实施 |
-| 28 | 新增 `[:copy-rect target target-rect source source-rect mode]` + `image/copy-rect`：把 source 的 source-rect 按位运算合成到 target 的 target-rect（同尺寸原样拷贝、不同尺寸拉伸）；mode ∈ :copy/:and/:or/:xor，由解释器映射到 canvas gCO（copy/multiply/lighter/xor）；`draw-image!` 增添 :dw/:dh 目标尺寸（bitmap 九参 drawImage / svg 嵌套 svg + preserveAspectRatio=none） | 例 3 的软件 sprite 需要"图块按位运算搬到目标图"（原书 CopyRect 手法）。图像是值、命令树可延迟合成——**不需要离屏画布，也不需要 id 注册表**；位运算关键字在解释器映射，后端只管 gCO；:and/:or 用 multiply/lighter 近似（mask 手法精确等效），沿用 #25 的词汇生长路线 | ✅ 已实施 |
+| 28 | 新增 `[:copy-rect target target-rect source source-rect mode]` + `image/copy-rect`：把 source 的 source-rect 按位运算合成到 target 的 target-rect（同尺寸原样拷贝、不同尺寸拉伸）；mode ∈ :copy/:and/:or/:xor，由解释器映射到 canvas gCO（:copy → source-over；:and/:or/:xor → multiply/lighter/xor）；`draw-image!` 增添 :dw/:dh 目标尺寸（bitmap 九参 drawImage / svg 嵌套 svg + preserveAspectRatio=none） | 例 3 的软件 sprite 需要"图块按位运算搬到目标图"（原书 CopyRect 手法）。图像是值、命令树可延迟合成——**不需要离屏画布，也不需要 id 注册表**；位运算关键字在解释器映射，后端只管 gCO；:and/:or 用 multiply/lighter 近似（mask 手法精确等效），沿用 #25 的词汇生长路线；:copy 不用 canvas 的 copy 运算符——它会连矩形外的像素一起擦掉，源图不透明时 source-over 才等价于 CopyRect | ✅ 已实施 |
 | 29 | 新增 `[:brush-copy target target-rect source source-rect color]` + `image/brush-copy`（原书 BrushCopy）：同 copy-rect，但 source 中 RGB 等于 color 的像素置透明；ISurface 新增 `brush-copy!`，位图后端用临时 canvas + getImageData 逐像素去色键（颜色由浏览器解析），svg 无色键能力退化为普通贴图 | 色键必须看像素，canvas gCO/CSS filter 都表达不了——这次离屏缓冲是**后端实现细节**（不进契约），与 #28"IR 延迟合成"不矛盾；位图是唯一有像素访问的后端（raw-ctx 同规则），svg 是矢量投影按既有惯例近似；API 形状与 copy-rect 对称，学习成本低 | ✅ 已实施 |
+| 30 | `interpreter/render!` 从函数递归改为**显式任务栈**：`[:cmds]`/`[:cmd]`/`[:save-*]`/`[:draw-source]`/`[:restore]` 任务后进先出，语义与调用顺序不变 | copy-rect/brush-copy 把整棵目标图嵌进命令，图样/精灵场景的命令树深度 = 贴图块数（例 3 约千层、例 2 约千层），递归直接爆浏览器调用栈（RangeError 在首帧渲染时被 start! 的 catch 记为启动失败）；深度是数据属性，只能把栈帧搬到堆上——命令词汇与名词层零改动 | ✅ 已实施 |
 
 ---
 

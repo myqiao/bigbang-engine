@@ -4,38 +4,29 @@
 
 - 路径：`e:\Coding\bigbang_engine`
 - 内容：ClojureScript 版 big-bang 引擎 + 独立绘图库 + 练习例题；教学项目，文档/注释是产品的一部分。
-- 分支：`main`，最近提交：命名整理 + 规范补充（见 `git log -1`）。
-- 工作区干净，本轮改动已提交。
+- 分支：`main`，最近提交 `af0a6ed`（copy-rect / brush-copy）。
+- 工作区有未提交改动：例 3 重写 + 解释器任务栈 + 文档/测试（见下）。
 
 ## 最近验证
 
 ```bash
-npx shadow-cljs compile test   # 68 files, 0 warnings
-node target/node-tests.js      # 77 tests / 138 assertions, 0 failures
+npx shadow-cljs compile test   # 70 files, 0 warnings
+node target/node-tests.js      # 91 tests / 167 assertions, 0 failures
 ```
 
-本轮**没有**跑 clojure-lsp diagnostics；编译 0 warning，改动涉及 image/examples/tests/docs。
+浏览器验收（2026-11-25）：`ex02.html` 两张地图切换正常；`ex03.html` 背景图样
+与 `1`/`2` 两种视图正常，控制台无报错。
 
-## 本轮改动（已提交）
+## 未提交改动
 
-1. **练习 2 整理**：删除全局 `bg`，改为 `on-draw` 内局部 `background`；去掉缩写
-   `pat → tile-sheet`、`p → tile-number`、`m-key → map-key`、`s/k → state/key`；
-   素材键改为 `:tile-sheet`。
-2. **练习只用名词派**：源码与测试都不再手写 `[:translate …]` 等动词命令；
-   测试期望值改用 `img/rect`/`img/image`/`img/empty-scene`/`img/overlay`/
-   `img/underlay-xy` 构造。
-3. **API 收敛到 2htdp**：删除 `image/place`、`image/place-all`；定位只用
-   `underlay-xy`/`overlay` 等，例 2 的 `on-draw` 用 `underlay-xy` 折叠。
-4. **例 2 命名与注释整理**：
-   - `tile` → `get-tile`，局部绑定 `image` → `tile`；
-   - `map1-cell`/`map2-cell` → `map1-tile-number-at`/`map2-tile-number-at`，
-     局部 `cell` → `tile-number-at`；
-   - 两个取值函数的 docstring 先写"返回图样编号"，再写下标来历。
-5. **文档**：README、ARCHITECTURE、AGENTS、CONVENTIONS 去掉 `place`；
-   ARCHITECTURE 新增 ADR #27；CONVENTIONS 新增「3. 命名（踩坑清单）」，
-   并在 docstring 一节补充「先写返回什么，再写为什么」。
-6. **测试**：`image_test` 删除 `place` 测试，`empty-scene` 尺寸断言并入原测试；
-   测试数 78 → 77。
+1. **例 3 重写**（`examples/ex03_overlap.cljs`）：两层地图 + `copy-rect(:copy)`
+   铺背景、`brush-copy(white)` 叠精灵，`1`/`2` 切换视图；接入 `shadow-cljs.edn`
+   的 `:ex03` module、`public/ex03.html`、`index.html` 链接；新增 node 测试。
+2. **解释器改显式任务栈**（ADR #30）：修复上千层嵌套命令树的 `RangeError`；
+   `copy-rect` 的 `:copy` 改走 `source-over`（canvas 的 `copy` 运算符会擦掉
+   矩形外像素），ADR #28 已修订。
+3. 文档：ARCHITECTURE 词汇表/ADR、`surface/composite!` docstring；测试补
+   `:copy` 映射与 5000 层深树回归。
 
 ## 关键决策（不要无意推翻）
 
@@ -50,9 +41,13 @@ node target/node-tests.js      # 77 tests / 138 assertions, 0 failures
 
 ## 待办 / 风险
 
-1. **浏览器验收例 2**：999 个图样用 `underlay-xy` 折叠会形成约千层嵌套命令树。
-   单元测试只组装数据、不渲染；需在浏览器跑一次例 2，确认不爆栈、帧率可接受。
-   若爆栈，再讨论：优化解释器为迭代展开，或重新评估批量 API（当前决策是不要）。
+1. **引擎级优化（已记录、暂不实施）**：静态世界每帧仍清屏 + 重放命令树。
+   可在帧循环用 `identical?` 比较 state，未变则跳过清屏与 `render!`；详见
+   `docs/ARCHITECTURE.md` §11。注意它不解决页面载入延迟（dev 包解析 + 首帧）。
+   例 3 载入到出图的一点点延迟主要来自 dev 版 `bigbang-engine.js`（约 1.9 MB）
+   与首帧一次性渲染，release 构建可显著缩短。
+2. **例 3 的截图/视觉**：功能已验收；若要做成与原书一致的演示，可再调色或
+   补按钮（当前用键盘 1/2）。
 2. **视觉差异**：例 1 面板内部现在用标准 `black`（`#000000`），与背景同色，
    仅靠 `teal` 边框区分；若想保留深浅层次，可在颜色库加标准深色（如
    `darkslategray`），不要退回本地自定义色。

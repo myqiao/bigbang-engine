@@ -105,8 +105,10 @@
 
   (composite!
     [this mode]
-    "进入混合模式（canvas globalCompositeOperation 语义：copy=覆盖目标矩形、
-     multiply=位 AND 近似、lighter=位 OR 近似——配合二值 mask 手法精确等效，例 3）。
+    "进入混合模式（canvas globalCompositeOperation 语义：multiply=位 AND 近似、
+     lighter=位 OR 近似——配合二值 mask 手法精确等效，例 3）。
+     注意 canvas 的 copy 运算符会连裁剪区外的像素一起擦掉，解释器的 copy-rect
+     :copy 因此走 source-over。
      与 save!/restore! 配对使用（解释器保证）：位图设置 gCO；svg 仅对
      multiply/lighter 输出 <g style=\"mix-blend-mode…\">（其余模式如 xor
      无 CSS 对应值，开无 style 的 <g> 保证标签配对）——xor 等仅位图可用。")
