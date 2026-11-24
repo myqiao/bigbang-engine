@@ -10,6 +10,9 @@ public/js/
 # clojure-lsp 本地缓存/状态（含 db.transit.json，工具生成，不入库）
 .lsp/
 
+# Trae HTML 分享的打包产物（工具生成，不入库）
+.trae-html-share-packages/
+
 # 原书材料（PDF + 配套源码）：只留本地，不入库（/assets/ 锚定根目录，不影响 public/assets/）
 /assets/
 
