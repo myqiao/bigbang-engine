@@ -134,12 +134,13 @@
     s))
 
 (defn- on-draw
-  "渲染当前画面：图样世界叠到背景上。"
+  "渲染当前画面：从背景初值开始，把地图的图样逐个贴上去（扁平拼接，
+   与逐个 underlay 贴的语义与叠放次序完全相同，但不产生嵌套）。"
   [{:keys [map] :or {map :map1}} assets]
   (let [pat (:pat assets)]
-    (into (img/empty-scene stage-width stage-height {:fill "#000"})
-          (map (fn [[img x y]] [:translate x y img])
-               (placed-tiles map pat)))))
+    (reduce (fn [acc [img x y]] (into acc [[:translate x y img]]))
+            (img/empty-scene stage-width stage-height {:fill "#000"})
+            (placed-tiles map pat))))
 
 (def example
   "世界程序配置。"
