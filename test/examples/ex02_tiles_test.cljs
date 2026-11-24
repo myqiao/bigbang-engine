@@ -17,13 +17,13 @@
     (let [pat  {:img :fake :w 256 :h 256}
           laid (ex/placed-tiles :map1 pat)]
       (is (= (count (remove zero? ex/ptmap1)) (count laid)))
-      (is (= [[[:draw-image pat 0 0 {:x 112 :y 0 :w 16 :h 16}]] 0 0]
+      (is (= [[[:draw-image pat 0 0 {:sx 112 :sy 0 :sw 16 :sh 16}]] 0 0]
              (first laid))))))
 
 (deftest placed-tiles-uses-column-major-for-map2
   (testing "二维地图按 [x][y] 索引（原书列主序）；格 (0,0) 图样 2 → 切图 (32,0)"
     (let [laid (ex/placed-tiles :map2 {:img :fake :w 256 :h 256})]
-      (is (= [[[:draw-image {:img :fake :w 256 :h 256} 0 0 {:x 32 :y 0 :w 16 :h 16}]] 0 0]
+      (is (= [[[:draw-image {:img :fake :w 256 :h 256} 0 0 {:sx 32 :sy 0 :sw 16 :sh 16}]] 0 0]
              (first laid))))))
 
 (deftest on-draw-composes-scene-over-empty-stage
