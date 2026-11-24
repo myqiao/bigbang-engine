@@ -1,15 +1,14 @@
 (ns examples.ex02-tiles
-  "例 2：由小而大的图画世界——图样拼贴 + 离屏烘焙。
+  "例 2：由小而大的图画世界——图样拼贴。
    16×16 图样来自 Pat_Sample.bmp（256×256 = 16×16 网格 = 256 个图样，
    0 号 = 不显示）；两张 37×27 地图（592×432，原书 Make_Bmap 尺寸）——
    Ptmap1 一维数组、Ptmap2 二维数组（原书教学点：两种数据形态）。
-   渲染（原书 Make_Bmap 手法）：每张地图的图样拼贴惰性烘到离屏画布
-   （仅首次执行），之后每帧一次盖章。键盘 1/2 切换地图。
-   图样数据 1:1 提取自原书源码 REI_02.PAS。"
+   渲染：贴图函数把一张地图的所有图样贴到背景上，返回合成图——
+   一组数据（概念上的离屏画面，非真实内存图像）。合成图只算一次
+   （数据不变，纯值缓存），on-draw 每帧返回它，引擎负责绘制到画布。
+   键盘 1/2 切换两张地图。图样数据 1:1 提取自原书源码 REI_02.PAS。"
   (:require [bigbang.core :as bb]
-            [bigbang.graphics.image :as img]
-            [bigbang.graphics.interpreter :as interpreter]
-            [bigbang.graphics.surface.bitmap :refer [bitmap]]))
+            [bigbang.graphics.image :as img]))
 
 (def tile-size
   "图样边长（像素），图样为正方形。"
@@ -126,30 +125,31 @@
           :when (not= p 0)]
       [(tile pat p) (* x tile-size) (* y tile-size)])))
 
+;; ---- 合成图（贴图函数 + 缓存）----
+
 (def worlds
-  "离屏画布缓存：{:map1 画布 :map2 画布}，未烘焙的地图不在其中。"
+  "合成图缓存：{:map1 合成图 :map2 合成图}，未合成的地图不在其中。"
   (atom {}))
 
-(defn- bake
-  "把一张地图的图样拼贴烘到离屏画布。
-   输入：pat 图样表、m-key 地图键。
-   输出：离屏画布，内容为拼贴完成的画面。"
-  [pat m-key]
-  (let [canvas (bitmap stage-width stage-height)]
-    (interpreter/render! canvas
-      (map (fn [[img x y]] [:translate x y img])
-           (placed-tiles m-key pat)))
-    canvas))
-
-(defn- world
-  "取一张地图的离屏画面；未烘焙则先烘焙并缓存（每张地图仅烘焙一次）。
+(defn world
+  "贴图函数：把一张地图的所有图样贴到背景上，返回合成图。
+   合成图是一组数据（概念上的离屏画面，非真实内存图像）。
    输入：pat 图样表条目；m-key 地图键。
-   输出：离屏画布（ISurface）。"
+   输出：合成图（数据清单）。"
+  [pat m-key]
+  (into (img/empty-scene "#000")
+        (map (fn [[img x y]] [:translate x y img])
+             (placed-tiles m-key pat))))
+
+(defn world-cached
+  "合成图的缓存读取：未合成则合成并缓存（数据不变，纯值缓存）。
+   输入：pat 图样表条目；m-key 地图键。
+   输出：合成图（数据清单）。"
   [pat m-key]
   (or (get @worlds m-key)
-      (let [canvas (bake pat m-key)]
-        (swap! worlds assoc m-key canvas)
-        canvas)))
+      (let [w (world pat m-key)]
+        (swap! worlds assoc m-key w)
+        w)))
 
 ;; ---- 世界程序 ----
 
@@ -163,10 +163,11 @@
     s))
 
 (defn- on-draw
-  "渲染当前画面：把当前地图的离屏画面盖章到画布原点。
-   接收当前状态与素材（pat 图样表条目），返回画面清单。"
+  "渲染当前画面：返回当前地图的合成图（数据清单），引擎负责绘制到画布。
+   输入：state（:map 地图键）、assets（:pat 图样表条目）。
+   输出：合成图（数据清单）。"
   [{:keys [map] :or {map :map1}} assets]
-  (img/image (world (:pat assets) map)))
+  (world-cached (:pat assets) map))
 
 (def example
   "世界程序配置。"

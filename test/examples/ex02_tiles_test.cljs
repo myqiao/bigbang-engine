@@ -1,5 +1,5 @@
 (ns examples.ex02-tiles-test
-  "例 2 纯逻辑测试：地图数据 + 图样切图 + 定位序列 + 烘焙盖章（node 直跑）。"
+  "例 2 纯逻辑测试：地图数据 + 图样切图 + 定位序列 + 合成图缓存（node 直跑）。"
   (:require [cljs.test :refer [deftest is testing]]
             [examples.ex02-tiles :as ex]))
 
@@ -26,12 +26,31 @@
       (is (= [[[:draw-image {:img :fake :w 256 :h 256} 0 0 {:sx 32 :sy 0 :sw 16 :sh 16}]] 0 0]
              (first laid))))))
 
-(deftest on-draw-stamps-baked-world
-  (testing "渲染 = 当前地图的离屏画面盖章（烘焙结果经注入，node 不跑 DOM 烘焙）"
-    (let [fake-world {:img :fake :w 592 :h 432}]
-      (reset! ex/worlds {:map1 fake-world})
-      (let [cmds ((:on-draw ex/example) {:map :map1} {:pat {:img :fake :w 256 :h 256}})]
-        (is (= [[:draw-image fake-world 0 0]] cmds))))))
+(deftest world-composes-all-tiles-over-backdrop
+  (testing "贴图函数：背景铺色 + 全部图样按坐标贴上（合成图 = 数据清单）"
+    (let [pat {:img :fake :w 256 :h 256}
+          w   (ex/world pat :map1)]
+      (is (= [[:fill "#000"]
+              [:translate 0 0 [[:draw-image pat 0 0 {:sx 112 :sy 0 :sw 16 :sh 16}]]]]
+             (take 2 w)))
+      (testing "图样数 + 1（背景）"
+        (is (= (inc (count (remove zero? ex/ptmap1))) (count w)))))))
+
+(deftest world-cached-returns-same-data
+  (testing "缓存：同一地图键返回同一合成图（纯值缓存，数据不变）"
+    (let [pat {:img :fake :w 256 :h 256}]
+      (reset! ex/worlds {})
+      (let [w1 (ex/world-cached pat :map1)]
+        (is (= w1 (ex/world-cached pat :map1))))
+      (reset! ex/worlds {:map1 ::precomputed})
+      (is (= ::precomputed (ex/world-cached pat :map1))))))
+
+(deftest on-draw-returns-composed-world
+  (testing "on-draw 返回合成图（数据清单），引擎负责绘制"
+    (let [pat {:img :fake :w 256 :h 256}]
+      (reset! ex/worlds {})
+      (let [cmds ((:on-draw ex/example) {:map :map1} {:pat pat})]
+        (is (= (ex/world pat :map1) cmds))))))
 
 (deftest on-key-switches-maps
   (testing "1/2 切换地图；其余键不动"
