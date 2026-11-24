@@ -112,7 +112,7 @@
                   :y (* (quot p 16) tile-size)
                   :w tile-size :h tile-size}))
 
-(defn- placed-tiles
+(defn placed-tiles
   "把一张地图的图样按坐标排好，返回定位图序列。
    输入：m-key 地图键（:map1 一维 / :map2 二维）、pat 图样表。
    输出：[[图 x y] …]，0 号格（空图样）跳过。"
@@ -125,6 +125,10 @@
           :let [p (cell x y)]
           :when (not= p 0)]
       [(tile pat p) (* x tile-size) (* y tile-size)])))
+
+(def worlds
+  "离屏画布缓存：{:map1 画布 :map2 画布}，未烘焙的地图不在其中。"
+  (atom {}))
 
 (defn- bake
   "把一张地图的图样拼贴烘到离屏画布。

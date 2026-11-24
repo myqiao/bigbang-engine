@@ -1,5 +1,5 @@
 (ns examples.ex02-tiles-test
-  "例 2 纯逻辑测试：地图数据 + 图样翻译 + 烘焙盖章（node 直跑）。"
+  "例 2 纯逻辑测试：地图数据 + 图样切图 + 定位序列 + 烘焙盖章（node 直跑）。"
   (:require [cljs.test :refer [deftest is testing]]
             [examples.ex02-tiles :as ex]))
 
@@ -12,19 +12,19 @@
       (is (= #{1 7 8 9 10 11} (set ex/ptmap1)))
       (is (= #{2 3 4 5 6 12} (set (flatten ex/ptmap2)))))))
 
-(deftest placed-tiles-translates-nonzero-tiles
-  (testing "tile 翻译：每非零格一条绘制命令；tile 7 → 源裁剪 (112,0)"
+(deftest placed-tiles-lays-out-nonzero-tiles
+  (testing "格 (0,0) 的图样 7 → 切图放 (0,0)；0 号格跳过"
     (let [pat  {:img :fake :w 256 :h 256}
-          cmds (ex/placed-tiles :map1 pat)]
-      (is (= (count (remove zero? ex/ptmap1)) (count cmds)))
-      (is (= [:draw-image pat 0 0 {:sx 112 :sy 0 :sw 16 :sh 16}]
-             (first cmds))))))
+          laid (ex/placed-tiles :map1 pat)]
+      (is (= (count (remove zero? ex/ptmap1)) (count laid)))
+      (is (= [[[:draw-image pat 0 0 {:sx 112 :sy 0 :sw 16 :sh 16}]] 0 0]
+             (first laid))))))
 
 (deftest placed-tiles-uses-column-major-for-map2
-  (testing "二维地图按 [x][y] 索引（原书列主序）；tile 2 → 源裁剪 (32,0)"
-    (let [cmds (ex/placed-tiles :map2 {:img :fake :w 256 :h 256})]
-      (is (= [:draw-image {:img :fake :w 256 :h 256} 0 0 {:sx 32 :sy 0 :sw 16 :sh 16}]
-             (first cmds))))))
+  (testing "二维地图按 [x][y] 索引（原书列主序）；格 (0,0) 图样 2 → 切图 (32,0)"
+    (let [laid (ex/placed-tiles :map2 {:img :fake :w 256 :h 256})]
+      (is (= [[[:draw-image {:img :fake :w 256 :h 256} 0 0 {:sx 32 :sy 0 :sw 16 :sh 16}]] 0 0]
+             (first laid))))))
 
 (deftest on-draw-stamps-baked-world
   (testing "渲染 = 当前地图的离屏画面盖章（烘焙结果经注入，node 不跑 DOM 烘焙）"
