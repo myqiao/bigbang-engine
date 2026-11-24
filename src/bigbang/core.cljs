@@ -139,7 +139,9 @@
       :stop-when fn[state]→bool
       :clear-mode :solid | :fade              fade 为残影（铺底色只属 solid，fade 忽略 fill）
       :assets    {:k \"路径\"}                 素材预加载}
-   返回 stop-fn（停止循环、拆除监听）。"
+   返回 Promise<stop-fn>（素材异步加载完成后 resolve；stop-fn 停止循环、拆除监听）。
+   注意：:on-mouse 需要背后有 DOM 元素的画布（位图）；注入 svg/recorder 时
+   无元素可绑，提供 :on-mouse 会响亮报错。"
   [ex]
   (let [{:keys [init on-tick on-key on-mouse on-draw stop-when
                 tick-rate surface clear-mode mount]
@@ -152,7 +154,9 @@
                   (set! (.. js/document -body -style -background) page-bg))
         tick-ms  (or tick-rate default-tick-rate)
         _       (install-frame-error-reporter!)
-        main     (coerce-surface surface mount)]
+        main     (coerce-surface surface mount)
+        _       (when (and on-mouse (nil? (surface/element main)))
+                  (throw (ex-info "提供了 :on-mouse，但画布没有 DOM 元素（svg/recorder 实现）——鼠标事件无处绑定，请注入位图画布" {})))]
     (-> (load-assets (:assets ex))
         (.then (fn [assets]
                  (let [queue    (atom [])              ; 事件队列（唯一可变桥）

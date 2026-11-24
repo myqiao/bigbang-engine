@@ -37,6 +37,10 @@
     (testing "结构相等不受 meta 影响"
       (is (= [[:rect 0 0 32 32 {:fill "#f60"}]] (img/rect 32 32 {:fill "#f60"}))))))
 
+(deftest image-nil-source-throws-loud
+  (testing "图源为 nil（assets 忘声明/键名错）→ 构造 image 时精确报错，而非 TypeError"
+    (is (thrown-with-msg? js/Error #"图源为 nil" (img/image nil)))))
+
 (deftest overlay-centers-and-unions
   (testing "overlay：中心对齐叠加，第一个参数在最上层，尺寸取并集"
     (let [bg   (img/rect 100 60 {:fill "#101018"})

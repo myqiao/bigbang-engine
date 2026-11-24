@@ -19,36 +19,43 @@
   (unmount!   [this] (.remove el) this)
   (element    [_] el)
   (size       [_] [w h])
-  (save!      [_] (.save ctx))
-  (restore!   [_] (.restore ctx))
-  (translate! [_ dx dy] (.translate ctx dx dy))
-  (clear!     [_] (.clearRect ctx 0 0 w h))
-  (fade!      [_ alpha]
+  (save!      [this] (.save ctx) this)
+  (restore!   [this] (.restore ctx) this)
+  (translate! [this dx dy] (.translate ctx dx dy) this)
+  (clear!     [this] (.clearRect ctx 0 0 w h) this)
+  (fade!      [this alpha]
     (set! (.-fillStyle ctx) (str "rgba(0,0,0," alpha ")"))
-    (.fillRect ctx 0 0 w h))
-  (rect!      [_ x y w h {:keys [fill stroke] :as opts}]
+    (.fillRect ctx 0 0 w h)
+    this)
+  (rect!      [this x y w h {:keys [fill stroke] :as opts}]
     (apply-style! ctx opts)
     (when fill (.fillRect ctx x y w h))
-    (when stroke (.strokeRect ctx x y w h)))
-  (circle!    [_ cx cy r {:keys [fill stroke] :as opts}]
+    (when stroke (.strokeRect ctx x y w h))
+    this)
+  (circle!    [this cx cy r {:keys [fill stroke] :as opts}]
     (apply-style! ctx opts)
     (.beginPath ctx)
     (.arc ctx cx cy r 0 (* 2 js/Math.PI))
     (when fill (.fill ctx))
-    (when stroke (.stroke ctx)))
-  (text!      [_ s x y {:keys [font fill align baseline]}]
+    (when stroke (.stroke ctx))
+    this)
+  (text!      [this s x y {:keys [font fill align baseline]}]
     (set! (.-font ctx) (or font "16px monospace"))
     (set! (.-fillStyle ctx) (or fill "#fff"))
-    (when align (set! (.-textAlign ctx) align))
-    (when baseline (set! (.-textBaseline ctx) baseline))
-    (.fillText ctx s x y))
-  (draw-image!     [_ src x y {:keys [sx sy sw sh] :as opts}]
+    ;; 每次显式设默认值——否则上一次 text! 的 align/baseline 会泄漏到后续命令
+    (set! (.-textAlign ctx) (or align "start"))
+    (set! (.-textBaseline ctx) (or baseline "alphabetic"))
+    (.fillText ctx s x y)
+    this)
+  (draw-image!     [this src x y {:keys [sx sy sw sh] :as opts}]
     (let [img (if (satisfies? ISurface src) (element src) src)]
       (if opts
         (.drawImage ctx img sx sy sw sh x y sw sh)   ; 源裁剪（例 2 图样贴图）
-        (.drawImage ctx img x y))))
-  (composite! [_ mode]
-    (set! (.-globalCompositeOperation ctx) mode))
+        (.drawImage ctx img x y)))
+    this)
+  (composite! [this mode]
+    (set! (.-globalCompositeOperation ctx) mode)
+    this)
   (raw-ctx    [_] ctx))
 
 (defn bitmap

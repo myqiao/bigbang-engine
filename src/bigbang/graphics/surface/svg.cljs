@@ -9,7 +9,7 @@
    文本转义 & < >；align/baseline 映射 text-anchor / dominant-baseline。
    注意：每条命令都会刷新宿主 innerHTML——别把它放进帧循环高频使用。"
   (:require 
-            [bigbang.graphics.surface :refer [ISurface element]]))
+            [bigbang.graphics.surface :refer [ISurface element size]]))
 
 (defn- esc [s]
   (-> (str s)
@@ -29,7 +29,7 @@
   (when-let [p (.-parent c)]
     (set! (.-innerHTML p) (wrap (.-w c) (.-h c) (.-buf c)))))
 
-(deftype SvgSurface [w h ^:mutable buf ^:mutable parent]
+(deftype SvgSurface [w h ^:mutable buf ^:mutable parent ^:mutable groups]
   ISurface
   (mount!     [this p]
     (set! parent p)
@@ -46,34 +46,42 @@
   (size       [_] [w h])
   (save!      [this] this)          ; no-op（svg 无状态栈）
   (restore!   [this]
-    (set! buf (str buf "</g>"))     ; 与 translate! 配对（闭合 <g>）
-    (refresh this)
+    ;; 只闭合 translate!/composite! 打开的 <g>——没有配对时 no-op，
+    ;; 不会凭空多出一个 </g>（解释器的 save!/restore! 也走这里）
+    (when (pos? groups)
+      (set! buf (str buf "</g>"))
+      (set! groups (dec groups))
+      (refresh this))
     this)
   (translate! [this dx dy]
     (set! buf (str buf "<g transform=\"translate(" dx "," dy ")\">"))
+    (set! groups (inc groups))
     this)
   (clear!     [this]
     (set! buf "")
+    (set! groups 0)                 ; 缓冲重置，未闭合的组一并丢弃
     (refresh this)
     this)
   (fade!      [this _alpha] this)    ; no-op（svg 非帧渲染后端，无残影概念）
-  (rect!      [this x y w h {:keys [fill stroke]}]
+  (rect!      [this x y w h {:keys [fill stroke line-width]}]
     (set! buf (str buf "<rect x=\"" x "\" y=\"" y "\" width=\"" w "\" height=\"" h "\""
                    " fill=\"" (or fill "none") "\""
                    (when stroke (str " stroke=\"" stroke "\""))
+                   (when line-width (str " stroke-width=\"" line-width "\""))
                    "/>"))
     (refresh this)
     this)
-  (circle!    [this cx cy r {:keys [fill stroke]}]
+  (circle!    [this cx cy r {:keys [fill stroke line-width]}]
     (set! buf (str buf "<circle cx=\"" cx "\" cy=\"" cy "\" r=\"" r "\""
                    " fill=\"" (or fill "none") "\""
                    (when stroke (str " stroke=\"" stroke "\""))
+                   (when line-width (str " stroke-width=\"" line-width "\""))
                    "/>"))
     (refresh this)
     this)
   (text!      [this s x y {:keys [font fill align baseline]}]
     (set! buf (str buf "<text x=\"" x "\" y=\"" y "\""
-                   " fill=\"" (or fill "#000") "\""
+                   " fill=\"" (or fill "#fff") "\""   ; 与位图默认色一致
                    (when font (str " style=\"font: " font "\""))
                    (case align "center" " text-anchor=\"middle\""
                          "right" " text-anchor=\"end\"" "")
@@ -85,7 +93,11 @@
   (draw-image!     [this src x y {:keys [sx sy sw sh] :as opts}]
     (let [href (cond
                  (satisfies? ISurface src) (when-let [el (element src)] (.toDataURL el))
-                 :else (.-src src))]
+                 :else (.-src src))
+          ;; 源尺寸：ISurface 取逻辑尺寸，HTMLImageElement 取自然尺寸
+          [dw dh] (if (satisfies? ISurface src)
+                    (size src)
+                    [(.-naturalWidth src) (.-naturalHeight src)])]
       (when href
         (set! buf
               (if opts
@@ -95,23 +107,28 @@
                      "<svg x=\"" x "\" y=\"" y "\" width=\"" sw "\" height=\"" sh
                      "\" viewBox=\"" sx " " sy " " sw " " sh "\">"
                      "<image href=\"" href "\" x=\"" (- sx) "\" y=\"" (- sy)
-                     "\" width=\"" (.-naturalWidth src) "\" height=\"" (.-naturalHeight src) "\"/>"
+                     "\" width=\"" dw "\" height=\"" dh "\"/>"
                      "</svg>")
                 (str buf "<image href=\"" href "\" x=\"" x "\" y=\"" y "\"/>")))
         (refresh this)))
     this)
   (composite! [this mode]
     ;; blend 开标签——由下一个 restore! 的 </g> 闭合（解释器保证配对）。
-    ;; canvas gCO 名映射到 CSS blend：lighter → plus-lighter（位 OR 近似）
-    (let [css (case mode "lighter" "plus-lighter" mode)]
-      (set! buf (str buf "<g style=\"mix-blend-mode:" css "\">"))
+    ;; 仅 canvas gCO 与 CSS blend 的明确对应才映射：lighter → plus-lighter、
+    ;; multiply → multiply；xor 等无对应值的模式开无 style 的 <g>（保证标签配对）。
+    (let [css (case mode "lighter" "plus-lighter" "multiply" "multiply" nil)]
+      (set! buf (str buf
+                     (if css
+                       (str "<g style=\"mix-blend-mode:" css "\">")
+                       "<g>")))
+      (set! groups (inc groups))
       this))
   (raw-ctx    [_] nil))
 
 (defn svg
   "创建 SVG 画布对象（可 mount 实时显示；svg-str 取字符串产物）。"
   [w h]
-  (SvgSurface. w h "" nil))
+  (SvgSurface. w h "" nil 0))
 
 (defn svg-str
   "当前内容序列化成完整 <svg> 字符串。"

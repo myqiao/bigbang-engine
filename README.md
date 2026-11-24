@@ -69,10 +69,12 @@ bigbang_engine/
 ├─ public/                     # 全部静态托管内容（部署时整个目录拷走）
 │  ├─ index.html               # 静态目录页：例题链接列表，零 JS
 │  ├─ ex01.html                # 例题独立页面（每个例题一个 HTML）
+│  ├─ ex02.html
 │  ├─ graphics.html            # 独立绘图库演示（与引擎无关）
 │  └─ js/
 │     ├─ bigbang-engine.js     # 共享 chunk：cljs.core 运行时 + bigbang.* 全部代码
 │     ├─ ex01.js               # 例题 chunk：只含例题自己的代码
+│     ├─ ex02.js
 │     └─ manifest.edn          # shadow-cljs 产物清单（模块依赖关系）
 ├─ src/
 │  ├─ bigbang/                 # ← 引擎（库本体，对 examples 零引用）
@@ -87,16 +89,19 @@ bigbang_engine/
 │  │  │  └─ surface/recorder.cljs  #   记录器实现（测试断言）
 │  │  └─ math.cljs             #    （轨迹篇再加）
 │  └─ examples/
-│     └─ ex01_icon.cljs        #    例 1：弹跳图标（每个例题一个 ns）
+│     ├─ ex01_icon.cljs        #    例 1：弹跳图标（每个例题一个 ns）
+│     └─ ex02_tiles.cljs       #    例 2：图样贴图（源裁剪）
 └─ test/
    ├─ bigbang/
    │  ├─ core_test.cljs        #    循环数学纯函数测试（accumulate/cap-dt）
    │  ├─ wiring_test.cljs      #    fake-browser 接线测试（假 DOM/假 rAF/假时钟）
    │  └─ graphics/
    │     ├─ interpreter_test.cljs #  解释器测试（清单逐条落地 + SVG 断言，node 直跑）
+   │     ├─ image_test.cljs    #    名词组合层测试（纯数据断言）
    │     └─ surface_test.cljs  #    画布实现测试（svg/recorder 生命周期与语义）
    └─ examples/
-      └─ ex01_icon_test.cljs   #    例题纯逻辑测试
+      ├─ ex01_icon_test.cljs   #    例题纯逻辑测试
+      └─ ex02_tiles_test.cljs
 ```
 
 ---
@@ -131,7 +136,7 @@ bigbang_engine/
    :clear-mode :solid                          ; :fade 为残影类例题（半透明覆盖）
    :assets    {:hero "assets/hero.bmp"}})      ; 可选：素材 preload 后注入绘制第 2 参数
 
-;; 启动：契约一个参数，返回 stop-fn
+;; 启动：契约一个参数，返回 Promise<stop-fn>（素材异步加载完成后 resolve）
 (bigbang.core/start! example)
 ;; 挂载点：页面 <div id="bigbang-app">（:mount 通常不设；个别页面 id 不同才配置）
 ```
@@ -192,14 +197,13 @@ dev 依赖**只有** `shadow-cljs`（`^2.28.0`）。不需要 reagent/re-frame/p
 ### `.gitignore`
 
 忽略 `node_modules/`、`target/`、`.shadow-cljs/`（编译缓存）、`public/js/`
-（构建产物）、`.clj-kondo/.cache/`（linter 缓存，曾误入库一万四千文件——
-配置 `config.edn` 保留追踪）、`Thumbs.db`/`.DS_Store` 系统垃圾。
+（构建产物）、`.clj-kondo/.cache/`（linter 缓存，曾误入库一万四千文件）、
+`.lsp/`（clojure-lsp 本地缓存/状态）、`Thumbs.db`/`.DS_Store` 系统垃圾。
 
 ### `public/*.html`（页面模板）
 
 目录页 `index.html` 是纯静态 HTML（零 JS）；例题页面模板固定为：
 
-```html
 ```html
 <style>
   body { margin: 0; min-height: 100vh; display: flex; flex-direction: column;
@@ -270,7 +274,7 @@ npx shadow-cljs release app
 `examples/*` **零 require**——库边界天然隔离：
 
 - **CLJS 渠道**（主）：发布 `src/bigbang/` 源码包到 Clojars（或 Git 依赖），
-  消费者 `(:require [bigbang.core :as bb] [bigbang.graphics.command :as cmd])`
+  消费者 `(:require [bigbang.core :as bb] [bigbang.graphics.interpreter :as interpreter])`
   → `(bb/start! ex)`，例题 `:on-draw` 产命令清单（引擎解释）
 - **JS 渠道**（可选）：shadow-cljs `:target :npm-module` 出 npm 包
 

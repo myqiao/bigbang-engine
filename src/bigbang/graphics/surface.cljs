@@ -5,7 +5,8 @@
    （\"板与笔焊死\"的平台绑定被打包成可持有的值）。多实例独立位图，各画各的。
 
    用法三步：
-     (def c (surface/bitmap 640 480))                 ; 1. 创建（bitmap/svg/recorder 三选一）
+     (def c (bitmap 640 480))                         ; 1. 创建（bitmap/svg/recorder 三选一，
+                                                      ;    构造器在各自子模块）
      (surface/mount! c host-el)                       ; 2. 挂载（可选——不挂载 = 离屏缓冲）
      (surface/rect! c 0 0 100 100 {:fill \"#f60\"})   ; 3. 画（直接方法，或经解释器）
 
@@ -14,7 +15,7 @@
    - surface/svg       命令 → <svg>：可挂载实时显示，svg-str 导出
    - surface/recorder  记录命令调用（测试断言，零渲染）
 
-   解释器（bigbang.graphics.command/render!）只依赖本接口——换后端 = 换实现。
+   解释器（bigbang.graphics.interpreter/render!）只依赖本接口——换后端 = 换实现。
    接口方法逐个讲解与示例：docs/graphics-surface.md")
 
 (defprotocol ISurface
@@ -55,7 +56,7 @@
     [this]
     "弹出绘制状态（回到 save! 时的状态）。
      - bitmap：ctx.restore()；
-     - svg：闭合 <g>（与 translate! 配对）；
+     - svg：闭合 translate!/composite! 打开的 <g>（无配对则 no-op）；
      - recorder：记录 [:restore]。")
 
   (translate!
@@ -92,7 +93,8 @@
   (text!
     [this s x y opts]
     "文本（x,y 为文本起点）。opts: {:font :fill :align :baseline}。
-     svg 侧以 text-anchor / dominant-baseline 近似对齐语义。")
+     默认：fill 白、align \"start\"、baseline \"alphabetic\"（位图每次显式重置，
+     避免上一条命令的状态泄漏；svg 侧以 text-anchor / dominant-baseline 近似对齐）。")
 
   (draw-image!
     [this src x y opts]
@@ -105,8 +107,9 @@
     [this mode]
     "进入混合模式（canvas globalCompositeOperation 语义：multiply=位 AND
      近似、lighter=位 OR 近似——配合二值 mask 手法精确等效，例 3）。
-     与 save!/restore! 配对使用（解释器保证）：位图设置 gCO；svg 输出
-     <g style=\"mix-blend-mode…\">（restore! 的 </g> 闭合）。")
+     与 save!/restore! 配对使用（解释器保证）：位图设置 gCO；svg 仅对
+     multiply/lighter 输出 <g style=\"mix-blend-mode…\">（其余模式如 xor
+     无 CSS 对应值，开无 style 的 <g> 保证标签配对）——xor 等仅位图可用。")
 
   (raw-ctx
     [this]

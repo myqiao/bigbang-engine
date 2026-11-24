@@ -19,9 +19,9 @@
 ## 二、快速上手（bitmap 三步）
 
 ```clojure
-(require '[bigbang.graphics.surface :as canvas]
+(require '[bigbang.graphics.surface :as surface]
          '[bigbang.graphics.surface.bitmap :refer [bitmap]]
-         '[bigbang.graphics.command :as cmd])
+         '[bigbang.graphics.interpreter :as interpreter])
 
 ;; 1. 创建（未挂载 = 暂时不可见）
 (def c (bitmap 640 480))
@@ -108,7 +108,7 @@ opts 约定：**不给 fill 就不填色**（svg 侧对齐该语义：`fill="non
 
 ## 四、与解释器配合
 
-画布对象实现了 ISurface，解释器（`bigbang.graphics.command/render!`）就吃这一口：
+画布对象实现了 ISurface，解释器（`bigbang.graphics.interpreter/render!`）就吃这一口：
 
 ```clojure
 (interpreter/render! c 命令向量)     ; 命令逐条翻译为上面的接口调用
@@ -167,3 +167,4 @@ opts 约定：**不给 fill 就不填色**（svg 侧对齐该语义：`fill="non
 2. **文本宽度是近似的**——svg 文本自适应宽度，bitmap 无测量接口；需要精确测宽自行用 raw-ctx 的 `measureText`
 3. **单例假设**——引擎一页一个世界一块主画布；多画布都是例题自管理的 Surface 对象
 4. **bitmap 的测试在浏览器**——node 跑不了 DOM；逻辑测试用 svg/recorder 覆盖，bitmap 由演示页人工验收
+5. **位图专属能力**——`raw-ctx`（XOR、逐像素）与 `composite!` 的 xor 等非 CSS 混合模式仅 bitmap 可用；svg 的 `composite!` 只映射 multiply/lighter（其余开无 style 的 `<g>` 保证标签配对），`fade!` 是 no-op

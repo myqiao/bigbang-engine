@@ -88,7 +88,8 @@
  :assets    {:hero "assets/hero.bmp"}}       ; 可选：素材预加载
 ```
 
-启动 `(bb/start! example)` —— 只收契约一个参数；返回 stop-fn。
+启动 `(bb/start! example)` —— 只收契约一个参数；返回 Promise<stop-fn>
+（素材异步加载完成后 resolve，`.then` 里拿 stop-fn）。
 
 关键决策：
 
@@ -262,7 +263,7 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 | 是什么 | 例题"能说的话"（数据格式） | 画布对象"能做的事"（能力面） |
 | 消费者 | 解释器 render! | 解释器 + 引擎 + 页面 |
 
-- 方法比命令多：mount!/unmount!（生命周期）、element/size/colors（查询）、
+- 方法比命令多：mount!/unmount!（生命周期）、element/size（查询）、
   raw-ctx（逃生口）——都没有对应命令，它们由引擎和页面直接调用
 - 命令到方法的映射不是一对一：`:translate` 一条命令 = save! + translate! +
   递归 + restore! 四次调用——解释器是翻译官，不是转发器
@@ -276,11 +277,13 @@ Elm（Msg 队列 + Scheduler 逐条原子消化 + rAF 批量渲染 + Cmd 副作�
 ```
 
 - 持有自己的位图元素、专属 ctx 和尺寸；多实例独立位图，各画各的
-- **接口方法**（ICanvas）：绘制原语（rect!/circle!/text!/draw-image!）、
+- **接口方法**（ISurface）：绘制原语（rect!/circle!/text!/draw-image!）、
   生命周期（mount!/unmount!）、状态作用域（save!/restore!/translate!）、
-  查询（element/size/colors）、逃生口（raw-ctx）——详见 docs/graphics-surface.md
+  查询（element/size）、逃生口（raw-ctx）——详见 docs/graphics-surface.md
 - **三实现**：bitmap（每帧渲染）/ svg（导出/实时显示）/ recorder（测试断言）——
   同一命令语言喂给谁，就落到谁身上
+- **实现能力差**：`raw-ctx` 与 `composite!` 的 xor 等非 CSS 混合模式仅 bitmap
+  可用；svg 的 composite! 只映射 multiply/lighter，fade! 为 no-op
 - **挂载决定可见性**：mount! = 放进宿主（可见）；unmount! = 撤下（内容保留）；
   clear! = 清内容（原地变空白）；不挂载 = 离屏缓冲
 - **换宿主重挂 = 自动移动**（appendChild 语义）；撤下的画布位图内容不丢

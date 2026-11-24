@@ -77,6 +77,39 @@
       (render! c [[:circle 50 50 10 {:stroke "#fff"}]])
       (is (str/includes? (svg-str c) "fill=\"none\"")))))
 
+(deftest svg-line-width-maps-to-stroke-width
+  (testing "line-width 与位图同义 → svg 输出 stroke-width（不再被静默忽略）"
+    (let [c (svg 100 100)]
+      (render! c [[:rect 0 0 10 10 {:fill "#000" :stroke "#4a9" :line-width 2}]])
+      (is (str/includes? (svg-str c) "stroke-width=\"2\"")))))
+
+(deftest svg-text-defaults-to-white
+  (testing "文本缺省 fill 与位图一致（#fff），不是 svg 默认的黑"
+    (let [c (svg 100 100)]
+      (render! c [[:text "hi" 5 5 {}]])
+      (is (str/includes? (svg-str c) "fill=\"#fff\"")))))
+
+(deftest svg-restore-without-open-group-is-noop
+  (testing "restore! 只闭合 translate!/composite! 打开的 <g>；无配对不多出 </g>"
+    (let [c (svg 100 100)]
+      (surface/save! c)
+      (surface/restore! c)
+      (is (not (str/includes? (svg-str c) "</g>"))))))
+
+(deftest svg-composite-unknown-mode-emits-plain-group
+  (testing "xor 等无 CSS 对应值的模式 → 开无 style 的 <g>（标签仍配对，不产非法 CSS）"
+    (let [c (svg 100 100)]
+      (render! c [[:composite "xor" [[:rect 0 0 1 1 {:fill "#fff"}]]]])
+      (let [s (svg-str c)]
+        (is (str/includes? s "<g>"))
+        (is (not (str/includes? s "mix-blend-mode:xor")))
+        (is (str/includes? s "</g>")))))
+
+  (testing "multiply/lighter 仍映射到合法 CSS blend"
+    (let [c (svg 100 100)]
+      (render! c [[:composite "lighter" [[:rect 0 0 1 1 {:fill "#fff"}]]]])
+      (is (str/includes? (svg-str c) "mix-blend-mode:plus-lighter")))))
+
 (deftest svg-text-align-and-baseline-map-to-svg-attrs
   (let [c (svg 100 100)]
     (render! c [[:text "hi" 10 10 {:align "center" :baseline "middle"}]])

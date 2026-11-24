@@ -16,21 +16,25 @@
    事件形态：
      [:key \"ArrowLeft\"]                          键盘按下（含按住重复）
      [:mouse {:x 10 :y 20 :kind :move|:down|:up}]  鼠标（画布内坐标）
+   element 为 nil（svg/recorder 等无 DOM 元素的画布）时只绑键盘，不绑鼠标。
    返回拆装函数（拆除全部监听）。"
   [element enqueue]
   (let [kd (fn [e]
              (when (contains? #{"ArrowLeft" "ArrowRight" "ArrowUp" "ArrowDown" " "} (.-key e))
                (.preventDefault e))
              (enqueue [:key (.-key e)]))
-        mm (fn [e] (enqueue [:mouse (assoc (canvas-pos element e) :kind :move)]))
-        md (fn [e] (enqueue [:mouse (assoc (canvas-pos element e) :kind :down)]))
-        mu (fn [e] (enqueue [:mouse (assoc (canvas-pos element e) :kind :up)]))]
+        mouse? (some? element)
+        mm (when mouse? (fn [e] (enqueue [:mouse (assoc (canvas-pos element e) :kind :move)])))
+        md (when mouse? (fn [e] (enqueue [:mouse (assoc (canvas-pos element e) :kind :down)])))
+        mu (when mouse? (fn [e] (enqueue [:mouse (assoc (canvas-pos element e) :kind :up)])))]
     (js/window.addEventListener "keydown" kd)
-    (.addEventListener element "mousemove" mm)
-    (.addEventListener element "mousedown" md)
-    (.addEventListener element "mouseup" mu)
+    (when mouse?
+      (.addEventListener element "mousemove" mm)
+      (.addEventListener element "mousedown" md)
+      (.addEventListener element "mouseup" mu))
     (fn []
       (js/window.removeEventListener "keydown" kd)
-      (.removeEventListener element "mousemove" mm)
-      (.removeEventListener element "mousedown" md)
-      (.removeEventListener element "mouseup" mu))))
+      (when mouse?
+        (.removeEventListener element "mousemove" mm)
+        (.removeEventListener element "mousedown" md)
+        (.removeEventListener element "mouseup" mu)))))

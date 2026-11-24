@@ -33,8 +33,9 @@
       (interpreter/render! panel-cmds)))
   ;; SVG：同一份 panel 命令喂给 SVG 实现 → 挂载实时显示 + 字符串产物
   (when-let [host (.getElementById js/document "demo-svg")]
-    (doto (svg 320 240)
-      (surface/mount! host)
-      (interpreter/render! panel-cmds))
-    (when-let [pre (.getElementById js/document "demo-svg-src")]
-      (set! (.-textContent pre) (svg-str svg)))))
+    (let [s (svg 320 240)]
+      (doto s
+        (surface/mount! host)
+        (interpreter/render! panel-cmds))
+      (when-let [pre (.getElementById js/document "demo-svg-src")]
+        (set! (.-textContent pre) (svg-str s))))))

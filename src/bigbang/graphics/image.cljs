@@ -29,9 +29,12 @@
                         {:img img})))))
 
 (defn- image-size
-  "解析图源尺寸（像素）：assets 条目 / ISurface / HTMLImageElement。"
+  "解析图源尺寸（像素）：assets 条目 / ISurface / HTMLImageElement。
+   图源为 nil 时响亮失败（assets 忘声明/键名写错），而不是取 -naturalWidth 的 TypeError。"
   [image]
   (cond
+    (nil? image)
+    (throw (ex-info "image 图源为 nil——检查 :assets 是否声明、键名是否正确" {}))
     (map? image) [(:w image) (:h image)]
     (satisfies? surface/ISurface image) (surface/size image)
     :else [(.-naturalWidth image) (.-naturalHeight image)]))
