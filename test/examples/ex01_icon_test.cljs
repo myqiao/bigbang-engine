@@ -39,9 +39,9 @@
 (deftest on-draw-produces-command-tree
   (testing "名词派红利：on-draw 纯函数 → 命令树结构相等断言，零 DOM"
     ;; bg-with-frame 由 overlay 合成（frame 中心对齐背景 → 面板偏移 (24,24)）
-    (is (= [[:translate 0 0 [[:translate 0 0 [[:rect 0 0 640 480 {:fill "#000"}]]]
-                             [:translate 24 24 [[:rect 0 0 592 432 {:fill "#101018" :stroke "#4a9" :line-width 2}]]]]]
-            [:translate 100 200 [[:rect 0 0 32 32 {:fill "#f60"}]]]]
+    (is (= [[:translate 0 0 [[:translate 0 0 [[:rect 0 0 640 480 {:fill "#000000"}]]]
+                             [:translate 24 24 [[:rect 0 0 592 432 {:fill "#000000" :stroke "#008080" :line-width 2}]]]]]
+            [:translate 100 200 [[:rect 0 0 32 32 {:fill "#ffa500"}]]]]
            ((:on-draw ex/example) {:x 100 :y 200} nil)))
     (testing "纯函数：同样状态得到同样命令树"
       (is (= ((:on-draw ex/example) {:x 100 :y 200} nil)

@@ -81,6 +81,7 @@ bigbang_engine/
 │  │  ├─ core.cljs             #    事件队列消化 + accumulator 循环 + 画布/挂载归一化 + 清单解释 + 素材 preload
 │  │  ├─ input.cljs            #    DOM 事件 → 数据事件入队（[:key k] / [:mouse pos]）
 │  │  ├─ graphics/             #    独立绘图库（与引擎零依赖，可独立使用）
+│  │  │  ├─ color.cljs         #      常用颜色常量（black/white/red 等 CSS 标准色）
 │  │  │  ├─ image.cljs         #      名词组合层：Image = 命令树片段 + place 组合（ADR #22）
 │  │  │  ├─ interpreter.cljs   #      命令解释器：render! 逐条落画布（执行侧，唯一落笔点）
 │  │  │  ├─ surface.cljs       #      ISurface 接口（契约）

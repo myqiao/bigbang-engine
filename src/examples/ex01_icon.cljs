@@ -1,6 +1,7 @@
 (ns examples.ex01-icon
   "例 1：弹跳图标——32×32 方块在面板边界内移动，碰到边界反向。"
   (:require [bigbang.core :as bb]
+            [bigbang.graphics.color :as color]
             [bigbang.graphics.image :as img]))
 
 (def w
@@ -11,19 +12,23 @@
   "画布高度（像素）。"
   480)
 
-(def bg
-  "黑色背景图像。"
-  (img/empty-scene w h {:fill "#000"}))
+(def panel-margin
+  "面板与画布边缘的间距（像素）。"
+  24)
 
 (def boundary
   "面板区域（像素坐标），即图标的运动边界。"
-  {:left 24 :top 24 :right 616 :bottom 456})
+  {:left panel-margin
+   :top panel-margin
+   :right (- w panel-margin)
+   :bottom (- h panel-margin)})
 
 (def bg-with-frame
-  "面板图像，包含边框。"
+  "整幅黑色背景叠加面板边框。"
   (let [{:keys [left right top bottom]} boundary
+        bg (img/empty-scene w h {:fill color/black})
         frame (img/rect (- right left) (- bottom top)
-                        {:fill "#101018" :stroke "#4a9" :line-width 2})]
+                        {:fill color/black :stroke color/teal :line-width 2})]
     (img/overlay frame bg)))
 
 (def icon-size
@@ -32,23 +37,23 @@
 
 (def icon
   "图标图像：32×32 橙色方块。"
-  (img/rect icon-size icon-size {:fill "#f60"}))
+  (img/rect icon-size icon-size {:fill color/orange}))
 
 (defn- bounce
-  "计算一步后的运动方向（1 或 -1），到达边界即反向。"
-  [pos cur low high size]
+  "根据当前位置 position、当前方向 direction、边界 low/high 和物体边长 size，计算一步后的方向。"
+  [position direction low high size]
   (cond
-    (<= pos low) 1
-    (>= (+ pos size) high) -1
-    :else cur))
+    (<= position low) 1
+    (>= (+ position size) high) -1
+    :else direction))
 
 (defn- on-tick
   "时间推进：按当前方向移动一步，碰到边界反向，返回新状态。"
   [{:keys [x y dx dy] :as s}]
   (let [{:keys [left right top bottom]} boundary
-        dx (bounce x dx left right icon-size)
-        dy (bounce y dy top bottom icon-size)]
-    (assoc s :x (+ x dx) :y (+ y dy) :dx dx :dy dy)))
+        next-dx (bounce x dx left right icon-size)
+        next-dy (bounce y dy top bottom icon-size)]
+    (assoc s :x (+ x next-dx) :y (+ y next-dy) :dx next-dx :dy next-dy)))
 
 (defn- on-draw
   "渲染当前画面：黑色背景、面板、以及处于当前位置的图标。"
@@ -57,11 +62,11 @@
 
 (def example
   "世界程序配置。"
-  (let [x (- (/ w 2) (/ icon-size 2))
-        y (- (/ h 2) (/ icon-size 2))]
-    {:init      {:x x :y y
+  (let [center-x (- (/ w 2) (/ icon-size 2))
+        center-y (- (/ h 2) (/ icon-size 2))]
+    {:init      {:x center-x :y center-y
                  :dx 1 :dy 1}
-     :surface   [w h "#000" "#fff"]
+     :surface   [w h color/black color/white]
      :tick-rate 20
      :on-tick   on-tick
      :on-draw   on-draw}))

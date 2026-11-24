@@ -31,7 +31,7 @@
     (let [pat  {:img :fake :w 256 :h 256}
           cmds ((:on-draw ex/example) {:map :map1} {:pat pat})]
       (testing "底板 = empty-scene（592×432 黑）"
-        (is (= [[:rect 0 0 592 432 {:fill "#000"}]] (take 1 cmds))))
+        (is (= [[:rect 0 0 592 432 {:fill "#000000"}]] (take 1 cmds))))
       (testing "图样数 = translate 条数"
         (is (= (inc (count (remove zero? ex/ptmap1))) (count cmds))))
       (testing "纯函数：同输入同输出"

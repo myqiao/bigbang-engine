@@ -161,6 +161,16 @@ opts 约定：**不给 fill 就不填色**（svg 侧对齐该语义：`fill="non
   (is (= [[:rect 0 0 1 1 {:fill "#f60"}]] (recorder/calls c))))
 ```
 
+**颜色常量**（`bigbang.graphics.color`，CSS 标准色名）：
+
+```clojure
+(require '[bigbang.graphics.color :as color])
+(surface/rect! c 0 0 100 100 {:fill color/orange :stroke color/black})
+```
+
+提供 `black` `white` `gray` `silver` `red` `maroon` `yellow` `olive` `lime`
+`green` `cyan` `teal` `blue` `navy` `magenta` `purple` `orange`。
+
 ## 六、注意事项
 
 1. **svg 别放进帧循环**——每条命令刷新宿主 innerHTML（重解析）；高频渲染用 bitmap

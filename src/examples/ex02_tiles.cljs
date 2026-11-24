@@ -1,10 +1,11 @@
 (ns examples.ex02-tiles
   "例 2：图样拼贴——用 16×16 图样和两张 37×27 地图拼出画面，键盘 1/2 切换。
-   图样数据 1:1 提取自原书源码 REI_02.PAS。"
+   图样数据逐项提取自原书源码 REI_02.PAS。"
   (:require [bigbang.core :as bb]
+            [bigbang.graphics.color :as color]
             [bigbang.graphics.image :as img]))
 
-;; ---- 两张地图（原书 Ptmap1/Ptmap2，1:1 提取）----
+;; ---- 两张地图（原书 Ptmap1/Ptmap2，逐项提取）----
 
 (def ptmap1
   "一维数组（999 项，按屏幕行排版——原书：横向一行一行向下排列）"
@@ -82,6 +83,10 @@
   "图样边长（像素），图样为正方形。"
   16)
 
+(def tiles-per-row
+  "图样表每行的图样数。"
+  16)
+
 (def yoko
   "横向图样数。"
   37)
@@ -98,21 +103,35 @@
   "舞台高度（像素）= 纵向图样数 × 图样边长。"
   (* tate tile-size))
 
+(def bg
+  "舞台背景：整幅黑色底板。"
+  (img/empty-scene stage-width stage-height {:fill color/black}))
+
 ;; ---- 图样贴图 ----
 
 (defn- tile
   "从图样表上切下编号 p 的图样（16×16），返回。"
   [pat p]
-  (img/image pat {:x (* (mod p 16) tile-size)
-                  :y (* (quot p 16) tile-size)
+  (img/image pat {:x (* (mod p tiles-per-row) tile-size)
+                  :y (* (quot p tiles-per-row) tile-size)
                   :w tile-size :h tile-size}))
+
+(defn- map1-cell
+  "一维地图的 (x,y) 取值：按屏幕一行一行往下排列。"
+  [x y]
+  (nth ptmap1 (+ (* y yoko) x)))
+
+(defn- map2-cell
+  "二维地图的 (x,y) 取值：按 [x][y] 索引。"
+  [x y]
+  (get-in ptmap2 [x y]))
 
 (defn map->tiles
   "把地图 m-key 的格子转换成贴图清单（0 号跳过），返回 [[图 x y] …]。"
   [m-key pat]
   (let [cell (case m-key
-               :map1 (fn [x y] (nth ptmap1 (+ (* y yoko) x)))
-               :map2 (fn [x y] (get-in ptmap2 [x y])))]
+               :map1 map1-cell
+               :map2 map2-cell)]
     (for [y (range tate)
           x (range yoko)
           :let [p (cell x y)]
@@ -129,18 +148,21 @@
     "2" (assoc s :map :map2)
     s))
 
+(defn- tile->command
+  "把定位图 [图 x y] 转换成平移绘制命令。"
+  [[img x y]]
+  [:translate x y img])
+
 (defn- on-draw
-  "渲染当前画面：empty-scene 起底，把当前地图的图样逐个平铺上去。"
+  "渲染当前画面：以背景起底，把当前地图的图样逐个平铺上去。"
   [{:keys [map] :or {map :map1}} assets]
   (let [pat (:pat assets)]
-    (reduce (fn [acc [img x y]] (into acc [[:translate x y img]]))
-            (img/empty-scene stage-width stage-height {:fill "#000"})
-            (map->tiles map pat))))
+    (into bg (map tile->command (map->tiles map pat)))))
 
 (def example
   "世界程序配置。"
   {:init      {:map :map1}
-   :surface   [stage-width stage-height "#000" "#fff"]
+   :surface   [stage-width stage-height color/black color/white]
    :tick-rate 20
    :assets    {:pat "assets/Pat_Sample.bmp"}
    :on-key    on-key
