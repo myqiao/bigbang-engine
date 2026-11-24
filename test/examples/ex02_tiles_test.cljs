@@ -30,7 +30,7 @@
   (testing "贴图函数：背景铺色 + 全部图样按坐标贴上（合成图 = 数据清单）"
     (let [pat {:img :fake :w 256 :h 256}
           w   (ex/world pat :map1)]
-      (is (= [[:fill "#000"]
+      (is (= [[:rect 0 0 592 432 {:fill "#000"}]
               [:translate 0 0 [[:draw-image pat 0 0 {:sx 112 :sy 0 :sw 16 :sh 16}]]]]
              (take 2 w)))
       (testing "图样数 + 1（背景）"

@@ -137,7 +137,7 @@
    输入：pat 图样表条目；m-key 地图键。
    输出：合成图（数据清单）。"
   [pat m-key]
-  (into (img/empty-scene "#000")
+  (into (img/empty-scene stage-width stage-height {:fill "#000"})
         (map (fn [[img x y]] [:translate x y img])
              (placed-tiles m-key pat))))
 

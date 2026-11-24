@@ -25,11 +25,13 @@
              (img/place icon 100 200
                         (img/place panel 24 24 (img/empty-scene 640 480 {:fill "#000"}))))))))
 
+  (is (= {:width 592 :height 432} (meta (img/empty-scene 592 432))))
+
 (deftest primitives-carry-size-metadata
   (testing "图元产物携带尺寸元数据（meta 不参与结构相等——断言兼容）"
     (is (= {:width 32 :height 32} (meta (img/rect 32 32 {:fill "#f60"}))))
     (is (= {:width 20 :height 20} (meta (img/circle 10 {:fill "#fff"}))))
-    (is (= {:width 592 :height 432} (meta (img/empty-scene 592 432))))
+
     (is (nil? (meta (img/text "hi"))))                            ; text 不携带
     (is (= {:width 16 :height 16} (meta (img/image {:img :fake :w 256 :h 256} {:x 0 :y 0 :w 16 :h 16}))))
     (testing "结构相等不受 meta 影响"
