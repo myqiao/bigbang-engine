@@ -9,7 +9,8 @@
 绘制全部无 DOM 可测。
 
 > 架构的完整设计与推导见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，
-> 画布接口逐个讲解见 [docs/graphics-surface.md](docs/graphics-surface.md)。
+> 画布接口逐个讲解见 [docs/graphics-surface.md](docs/graphics-surface.md)，
+> 代码与注释规范见 [docs/CONVENTIONS.md](docs/CONVENTIONS.md)。
 
 ---
 
@@ -61,6 +62,7 @@ npx shadow-cljs watch app  # 开发模式：编译 + 热重载 + HTTP 服务
 bigbang_engine/
 ├─ docs/
 │  ├─ ARCHITECTURE.md          # 架构设计文档（设计的唯一权威来源）
+│  ├─ CONVENTIONS.md           # 代码与注释规范（改动检查清单）
 │  └─ graphics-surface.md      # 绘图画布使用指南（ISurface 接口逐个讲解 + 示例）
 ├─ package.json                # dev 依赖仅 shadow-cljs
 ├─ shadow-cljs.edn             # 构建配置（多 module / 测试）

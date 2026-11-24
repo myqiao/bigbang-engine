@@ -58,7 +58,7 @@
     (cb @fake-time)))
 
 (defn- counter-example
-  "带绘制记录的测试例题：每 tick :n+1；:renderer 不设 = 数据式默认路径"
+  "带绘制记录的测试例题：每 tick :n+1，:on-draw 记录被画的状态"
   []
   (let [drawn (atom [])]
     {:drawn drawn

@@ -1,9 +1,5 @@
 (ns examples.ex02-tiles
-  "例 2：由小而大的图画世界——图样拼贴。
-   16×16 图样来自 Pat_Sample.bmp（256×256 = 16×16 网格 = 256 个图样，
-   0 号 = 不显示）；两张 37×27 地图——Ptmap1 一维数组、Ptmap2 二维数组
-   （原书教学点：两种数据形态）。键盘 1/2 切换两张地图。
-   渲染：场景（面板底板）上贴当前地图的全部图样。
+  "例 2：图样拼贴——用 16×16 图样和两张 37×27 地图拼出画面，键盘 1/2 切换。
    图样数据 1:1 提取自原书源码 REI_02.PAS。"
   (:require [bigbang.core :as bb]
             [bigbang.graphics.image :as img]))
@@ -134,8 +130,7 @@
     s))
 
 (defn- on-draw
-  "渲染当前画面：从背景初值开始，把地图的图样逐个贴上去（扁平拼接，
-   与逐个 underlay 贴的语义与叠放次序完全相同，但不产生嵌套）。"
+  "渲染当前画面：empty-scene 起底，把当前地图的图样逐个平铺上去。"
   [{:keys [map] :or {map :map1}} assets]
   (let [pat (:pat assets)]
     (reduce (fn [acc [img x y]] (into acc [[:translate x y img]]))
@@ -144,12 +139,12 @@
 
 (def example
   "世界程序配置。"
-  {:init      {:map :map1}    ; 初始显示 Ptmap1
-   :surface   [stage-width stage-height "#000" "#fff"]  ; 画布尺寸与背景颜色
-   :tick-rate 20               ; 时间推进间隔（毫秒）
-   :assets    {:pat "assets/Pat_Sample.bmp"}  ; 图样表
-   :on-key    on-key           ; 按键处理
-   :on-draw   on-draw})        ; 画面渲染处理
+  {:init      {:map :map1}
+   :surface   [stage-width stage-height "#000" "#fff"]
+   :tick-rate 20
+   :assets    {:pat "assets/Pat_Sample.bmp"}
+   :on-key    on-key
+   :on-draw   on-draw})
 
 (defn main
   "程序入口。"
