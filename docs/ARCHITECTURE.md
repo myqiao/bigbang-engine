@@ -435,8 +435,7 @@ ADR #19 补上最后一环：**纯路径即默认路径**，不纯须显式声�
 - **公共面只有两个**：`img/*`（名词组合，产清单）+ `interpreter/render!`（解释器，执行）——清单是数据，画布是目标，解释器是执行者；词汇规范 = 解释器 case 表 + §5.1 词汇规范表
 - **换后端 = 加一个 ISurface 实现**（SVG/记录器已实现）；词汇表随例题生长（未知命令忽略）
 - **画布对象多实例独立**：挂载决定可见性，各画各的；离屏盖章 = 画布当图源传给 image 命令
-- **与引擎解耦双向成立**：绘图库不知道引擎（演示页独立运行）；引擎只是它的用户
-- 演示页：`public/graphics.html`（两块位图画布各画各的 + SVG 挂载实时显示 + 字符串产物）
+- **与引擎解耦双向成立**：绘图库不知道引擎（可脱离引擎独立使用）；引擎只是它的用户
 - 接口逐个讲解与使用示例：**docs/graphics-surface.md**
 
 ---
@@ -480,7 +479,6 @@ E:\coding\bigbang_engine\
 │  ├─ index.html            # 静态目录页：40 个链接，零 JS
 │  ├─ ex01.html             # 每个例题一个独立页面
 │  ├─ ex02.html ...
-│  ├─ graphics.html         # 独立绘图库演示（与引擎无关）
 │  └─ assets/               # 素材（书里的 BMP 直接可用）
 ├─ src/
 │  ├─ bigbang/              # ← 引擎（库本体，与例题零耦合）
@@ -509,10 +507,7 @@ E:\coding\bigbang_engine\
 :modules {:bigbang-engine {:entries []}            ; 共享 chunk → bigbang-engine.js
           :ex01           {:entries    [examples.ex01-icon]
                            :depends-on #{:bigbang-engine}
-                           :init-fn    examples.ex01-icon/main}
-          :demo           {:entries    [bigbang.graphics.demo]
-                           :depends-on #{:bigbang-engine}
-                           :init-fn    bigbang.graphics.demo/main}}
+                           :init-fn    examples.ex01-icon/main}}}
 ```
 
 `exNN.html` = 静态标题 + `<div id="app">` + 两个 `<script>`

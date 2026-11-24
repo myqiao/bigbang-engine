@@ -1,6 +1,6 @@
 (ns bigbang.graphics.surface-test
   "画布实现测试：svg/recorder 在 node 直跑（零 DOM）；
-   bitmap 依赖浏览器 DOM——由演示页 graphics.html 人工验收，不在本文件。
+   bitmap 依赖浏览器 DOM——在浏览器里手工验收，不在本文件。
    覆盖点：生命周期（mount/unmount）、实时刷新、尺寸、绘制语义对齐、
    贴图健壮性、逃生口。"
   (:require [cljs.test :refer [deftest is testing]]

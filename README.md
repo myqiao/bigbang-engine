@@ -34,7 +34,6 @@ npx shadow-cljs watch app  # 开发模式：编译 + 热重载 + HTTP 服务
 
 - 目录页列出所有例题链接（纯静态 HTML）
 - 每个例题是独立页面：[http://127.0.0.1:8080/ex01.html](http://127.0.0.1:8080/ex01.html)
-- 独立绘图库演示：[http://127.0.0.1:8080/graphics.html](http://127.0.0.1:8080/graphics.html)
 
 > 注意：此版本 shadow-cljs 的 dev 服务器**不会**把根路径 `/` 映射到 index.html，
 > 访问 `/` 会 404，请显式使用 `/index.html`。
@@ -70,7 +69,6 @@ bigbang_engine/
 │  ├─ index.html               # 静态目录页：例题链接列表，零 JS
 │  ├─ ex01.html                # 例题独立页面（每个例题一个 HTML）
 │  ├─ ex02.html
-│  ├─ graphics.html            # 独立绘图库演示（与引擎无关）
 │  └─ js/
 │     ├─ bigbang-engine.js     # 共享 chunk：cljs.core 运行时 + bigbang.* 全部代码
 │     ├─ ex01.js               # 例题 chunk：只含例题自己的代码
