@@ -12,17 +12,17 @@
       (is (= #{1 7 8 9 10 11} (set ex/ptmap1)))
       (is (= #{2 3 4 5 6 12} (set (flatten ex/ptmap2)))))))
 
-(deftest placed-tiles-lays-out-nonzero-tiles
+(deftest map->tiles-lays-out-nonzero-tiles
   (testing "格 (0,0) 的图样 7 → 切图放 (0,0)；0 号格跳过"
     (let [pat  {:img :fake :w 256 :h 256}
-          laid (ex/placed-tiles :map1 pat)]
+          laid (ex/map->tiles :map1 pat)]
       (is (= (count (remove zero? ex/ptmap1)) (count laid)))
       (is (= [[[:draw-image pat 0 0 {:sx 112 :sy 0 :sw 16 :sh 16}]] 0 0]
              (first laid))))))
 
-(deftest placed-tiles-uses-column-major-for-map2
+(deftest map->tiles-uses-column-major-for-map2
   (testing "二维地图按 [x][y] 索引（原书列主序）；格 (0,0) 图样 2 → 切图 (32,0)"
-    (let [laid (ex/placed-tiles :map2 {:img :fake :w 256 :h 256})]
+    (let [laid (ex/map->tiles :map2 {:img :fake :w 256 :h 256})]
       (is (= [[[:draw-image {:img :fake :w 256 :h 256} 0 0 {:sx 32 :sy 0 :sw 16 :sh 16}]] 0 0]
              (first laid))))))
 

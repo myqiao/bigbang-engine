@@ -111,8 +111,8 @@
                   :y (* (quot p 16) tile-size)
                   :w tile-size :h tile-size}))
 
-(defn placed-tiles
-  "把地图 m-key 的图样按坐标排好（0 号跳过），返回定位图序列 [[图 x y] …]。"
+(defn map->tiles
+  "把地图 m-key 的格子转换成贴图清单（0 号跳过），返回 [[图 x y] …]。"
   [m-key pat]
   (let [cell (case m-key
                :map1 (fn [x y] (nth ptmap1 (+ (* y yoko) x)))
@@ -140,7 +140,7 @@
   (let [pat (:pat assets)]
     (reduce (fn [acc [img x y]] (into acc [[:translate x y img]]))
             (img/empty-scene stage-width stage-height {:fill "#000"})
-            (placed-tiles map pat))))
+            (map->tiles map pat))))
 
 (def example
   "世界程序配置。"
