@@ -1,44 +1,14 @@
 (ns examples.ex03-overlap
-  "例 3：图样重叠与多重地图——背景层铺图，精灵层按白色色键叠上去。
-   键盘 1 只看背景层，2 看背景 + 精灵（对应原书的两个按钮）。"
+  "例 3：图样重叠与多重地图——背景层铺图，精灵层按白色色键叠上去，键盘 1/2 切换视图。
+   图样数据逐项提取自原书源码 REI_03.PAS。"
   (:require [bigbang.core :as bb]
             [bigbang.graphics.color :as color]
             [bigbang.graphics.image :as img]))
 
-;; ---- 常量 ----
-
-(def tile-size
-  "图样边长（像素），图样为正方形。"
-  16)
-
-(def tiles-per-row
-  "图样表每行的图样数。"
-  16)
-
-(def columns
-  "横向图样数。"
-  37)
-
-(def rows
-  "纵向图样数。"
-  27)
-
-(def stage-width
-  "舞台宽度（像素）= 横向图样数 × 图样边长。"
-  (* columns tile-size))
-
-(def stage-height
-  "舞台高度（像素）= 纵向图样数 × 图样边长。"
-  (* rows tile-size))
-
-(def transparent-color
-  "精灵的透明色键：书例约定白色为透明。"
-  color/white)
-
 ;; ---- 两层地图（原书 Ptmap1/Ptmap2，逐项提取）----
 
-(def ptmap1
-  "背景层图样编号；按 [x][y] 索引，0 号格跳过不放图。"
+(def PTMAP1
+  "二维数组（37 列 × 27 行——原书：纵列一列一列往右排列，[x][y] 索引）；背景层，0 号格跳过不放图"
   [  [ 2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  0]
   [ 2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  0]
   [ 2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  0]
@@ -77,8 +47,8 @@
   [ 2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  0]
   [ 2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  2  0]])
 
-(def ptmap2
-  "精灵层图样编号；按 [x][y] 索引，0 号表示该格不放精灵。"
+(def PTMAP2
+  "二维数组（37 列 × 27 行——原书：纵列一列一列往右排列，[x][y] 索引）；精灵层，0 号表示该格不放精灵"
   [  [ 0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  7]
   [ 0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  7]
   [ 0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  7]
@@ -117,69 +87,99 @@
   [ 0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  7]
   [ 0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0  7]])
 
-;; ---- 图样与格子 ----
+;; ---- 常量 ----
 
-(defn- tile-rect
-  "图样编号 → 图样表上的裁剪矩形。"
+(def TILE-SIZE
+  "图样边长（像素），图样为正方形。"
+  16)
+
+(def TILES-PER-ROW
+  "图样表每行的图样数。"
+  16)
+
+(def YOKO
+  "横向图样数。"
+  37)
+
+(def TATE
+  "纵向图样数。"
+  27)
+
+(def STAGE-WIDTH
+  "舞台宽度（像素）= 横向图样数 × 图样边长。"
+  (* YOKO TILE-SIZE))
+
+(def STAGE-HEIGHT
+  "舞台高度（像素）= 纵向图样数 × 图样边长。"
+  (* TATE TILE-SIZE))
+
+(def TRANSPARENT-COLOR
+  "精灵的透明色键：书例约定白色为透明。"
+  color/white)
+
+;; ---- 图样贴图 ----
+
+(defn- tile-number->rect
+  "返回图样编号对应的图样表裁剪矩形。"
   [tile-number]
-  {:x (* (mod tile-number tiles-per-row) tile-size)
-   :y (* (quot tile-number tiles-per-row) tile-size)
-   :w tile-size :h tile-size})
+  {:x (* (mod tile-number TILES-PER-ROW) TILE-SIZE)
+   :y (* (quot tile-number TILES-PER-ROW) TILE-SIZE)
+   :w TILE-SIZE :h TILE-SIZE})
 
-(defn- cell-rect
-  "格子坐标 → 舞台上的目标矩形。"
+(defn- pos->stage-rect
+  "返回地图格子坐标对应的舞台矩形区域。"
   [x y]
-  {:x (* x tile-size) :y (* y tile-size) :w tile-size :h tile-size})
+  {:x (* x TILE-SIZE) :y (* y TILE-SIZE) :w TILE-SIZE :h TILE-SIZE})
 
-(defn cells
-  "地图层中所有非 0 格，返回 [[x y 图样编号] …]。"
+(defn map->tiles
+  "把地图层的格子转换成贴图清单（0 号跳过），返回 [[x y 图样编号] …]。"
   [map-data]
-  (for [y (range rows)
-        x (range columns)
+  (for [y (range TATE)
+        x (range YOKO)
         :let [tile-number (get-in map-data [x y])]
         :when (not= tile-number 0)]
     [x y tile-number]))
 
 ;; ---- 世界程序 ----
 
-(defn- background-scene
-  "逐格把背景层的图样拷到舞台对应位置。"
-  [tile-sheet]
-  (reduce (fn [scene [x y tile-number]]
-            (img/copy-rect scene (cell-rect x y)
-                           tile-sheet (tile-rect tile-number) :copy))
-          (img/empty-scene stage-width stage-height {:fill color/black})
-          (cells ptmap1)))
-
-(defn- with-sprites
-  "把精灵层按透明色键叠到场景上。"
-  [scene tile-sheet]
-  (reduce (fn [scene [x y tile-number]]
-            (img/brush-copy scene (cell-rect x y)
-                            tile-sheet (tile-rect tile-number) transparent-color))
-          scene
-          (cells ptmap2)))
-
 (defn- on-key
   "按键 1 只看背景层、2 显示完整合成，其余按键保持原状态。"
-  [state key]
+  [sTATE key]
   (case key
-    "1" (assoc state :view :background)
-    "2" (assoc state :view :sprites)
-    state))
+    "1" (assoc sTATE :view :background)
+    "2" (assoc sTATE :view :sprites)
+    sTATE))
+
+(defn- render-background
+  "渲染背景层。"
+  [tile-sheet]
+  (reduce (fn [scene [x y tile-number]]
+            (img/copy-rect scene (pos->stage-rect x y)
+                           tile-sheet (tile-number->rect tile-number) :copy))
+          (img/empty-scene STAGE-WIDTH STAGE-HEIGHT {:fill color/black})
+          (map->tiles PTMAP1)))
+
+(defn- render-sprites
+  "渲染精灵层。"
+  [tile-sheet background]
+  (reduce (fn [scene [x y tile-number]]
+            (img/brush-copy scene (pos->stage-rect x y)
+                            tile-sheet (tile-number->rect tile-number) TRANSPARENT-COLOR))
+          background
+          (map->tiles PTMAP2)))
 
 (defn- on-draw
-  "渲染当前视图：背景层常驻，:sprites 视图再叠精灵层。"
+  "渲染当前画面：先铺背景层，:sprites 视图再按白色色键叠精灵层。"
   [{:keys [view] :or {view :sprites}} {:keys [tile-sheet]}]
-  (let [background (background-scene tile-sheet)]
-    (if (= view :sprites)
-      (with-sprites background tile-sheet)
-      background)))
+  (let [background (render-background tile-sheet)]
+    (cond
+      (= view :background) background
+      :else (render-sprites tile-sheet background))))
 
 (def example
   "世界程序配置。"
   {:init      {:view :sprites}
-   :surface   [stage-width stage-height color/black color/white]
+   :surface   [STAGE-WIDTH STAGE-HEIGHT color/black color/white]
    :tick-rate 20
    :assets    {:tile-sheet "assets/Pat_Sample.bmp"}
    :on-key    on-key

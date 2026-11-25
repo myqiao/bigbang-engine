@@ -7,18 +7,18 @@
 
 (deftest maps-have-book-shape
   (testing "两张地图 37×27（原书 Yoko×Tate = 999 格）"
-    (is (= 999 (count ex/ptmap1)))
-    (is (= 37 (count ex/ptmap2)))
-    (is (every? #(= 27 (count %)) ex/ptmap2))
+    (is (= 999 (count ex/PTMAP1)))
+    (is (= 37 (count ex/PTMAP2)))
+    (is (every? #(= 27 (count %)) ex/PTMAP2))
     (testing "图样编号与原书一致"
-      (is (= #{1 7 8 9 10 11} (set ex/ptmap1)))
-      (is (= #{2 3 4 5 6 12} (set (flatten ex/ptmap2)))))))
+      (is (= #{1 7 8 9 10 11} (set ex/PTMAP1)))
+      (is (= #{2 3 4 5 6 12} (set (flatten ex/PTMAP2)))))))
 
 (deftest map->tiles-lays-out-nonzero-tiles
   (testing "格 (0,0) 的图样 7 → 切图放 (0,0)；0 号格跳过"
     (let [tile-sheet {:img :fake :w 256 :h 256}
           laid (ex/map->tiles :map1 tile-sheet)]
-      (is (= (count (remove zero? ex/ptmap1)) (count laid)))
+      (is (= (count (remove zero? ex/PTMAP1)) (count laid)))
       (is (= [(img/image tile-sheet {:x 112 :y 0 :w 16 :h 16}) 0 0]
              (first laid))))))
 
@@ -32,7 +32,7 @@
 (deftest on-draw-composes-scene-over-empty-stage
   (testing "场景组装：empty-scene 底板 + 当前地图的全部图样（每帧直接组装）"
     (let [tile-sheet {:img :fake :w 256 :h 256}
-          background (img/empty-scene ex/stage-width ex/stage-height {:fill color/black})
+          background (img/empty-scene ex/STAGE-WIDTH ex/STAGE-HEIGHT {:fill color/black})
           expected   (reduce (fn [scene [image x y]]
                                (img/underlay-xy scene x y image))
                              background

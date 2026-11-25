@@ -4,8 +4,8 @@
 
 - 路径：`e:\Coding\bigbang_engine`
 - 内容：ClojureScript 版 big-bang 引擎 + 独立绘图库 + 练习例题；教学项目，文档/注释是产品的一部分。
-- 分支：`main`，最近提交 `af0a6ed`（copy-rect / brush-copy）。
-- 工作区有未提交改动：例 3 重写 + 解释器任务栈 + 文档/测试（见下）。
+- 分支：`main`，最近提交见 `git log -1`。
+- 2026-11-25 的工作区改动已全部提交（例 2/3 命名统一、例 3 渲染拆分、删除例 4-8 源码）。
 
 ## 最近验证
 
@@ -17,16 +17,16 @@ node target/node-tests.js      # 91 tests / 167 assertions, 0 failures
 浏览器验收（2026-11-25）：`ex02.html` 两张地图切换正常；`ex03.html` 背景图样
 与 `1`/`2` 两种视图正常，控制台无报错。
 
-## 未提交改动
+## 最近改动（2026-11-25，均已提交）
 
-1. **例 3 重写**（`examples/ex03_overlap.cljs`）：两层地图 + `copy-rect(:copy)`
-   铺背景、`brush-copy(white)` 叠精灵，`1`/`2` 切换视图；接入 `shadow-cljs.edn`
-   的 `:ex03` module、`public/ex03.html`、`index.html` 链接；新增 node 测试。
-2. **解释器改显式任务栈**（ADR #30）：修复上千层嵌套命令树的 `RangeError`；
-   `copy-rect` 的 `:copy` 改走 `source-over`（canvas 的 `copy` 运算符会擦掉
-   矩形外像素），ADR #28 已修订。
-3. 文档：ARCHITECTURE 词汇表/ADR、`surface/composite!` docstring；测试补
-   `:copy` 映射与 5000 层深树回归。
+1. **例 2/例 3 命名统一**：常量大写（`PTMAP1/2`、`TILE-SIZE`、`TILES-PER-ROW`、
+   `YOKO`、`TATE`、`STAGE-WIDTH/HEIGHT`、`TRANSPARENT-COLOR`），换算函数
+   箭头式（`tile-number->rect`、`pos->stage-rect`、`tile-number->tile`、
+   `map1-pos->tile-number`）；例 2 修 `tile-number->x/y` 拼写。
+2. **例 3 渲染拆分**：`on-draw` 拆 `render-background`/`render-sprites`，
+   `cond` 分视图；修复非法绑定 `:as {:view :sprites}`（改回 `:or` 缺省）。
+3. 删除例 4-8 源码（上轮提交的文件有问题且未接入构建，待按书重做）。
+4. 测试同步更新（91 tests / 167 assertions 全绿）。
 
 ## 关键决策（不要无意推翻）
 

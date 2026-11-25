@@ -7,31 +7,31 @@
 
 (deftest maps-have-book-shape
   (testing "两层地图都是 37 列 × 27 行（原书 Ptmap1/Ptmap2）"
-    (is (= 37 (count ex/ptmap1)))
-    (is (= 37 (count ex/ptmap2)))
-    (is (every? #(= 27 (count %)) ex/ptmap1))
-    (is (every? #(= 27 (count %)) ex/ptmap2))))
+    (is (= 37 (count ex/PTMAP1)))
+    (is (= 37 (count ex/PTMAP2)))
+    (is (every? #(= 27 (count %)) ex/PTMAP1))
+    (is (every? #(= 27 (count %)) ex/PTMAP2))))
 
-(deftest cells-skip-zero
-  (testing "非零格清单不含 0 号，数量与手数一致"
-    (let [cells (ex/cells ex/ptmap2)]
-      (is (= (count (remove zero? (flatten ex/ptmap2))) (count cells)))
-      (is (every? #(not= 0 (nth % 2)) cells)))))
+(deftest map->tiles-skips-zero
+  (testing "贴图清单不含 0 号格，数量与手数一致"
+    (let [tiles (ex/map->tiles ex/PTMAP2)]
+      (is (= (count (remove zero? (flatten ex/PTMAP2))) (count tiles)))
+      (is (every? #(not= 0 (nth % 2)) tiles)))))
 
 (deftest on-draw-builds-background-with-copy-rect
   (testing "背景层：empty-scene 起底，逐格 copy-rect（:copy）"
     (let [tile-sheet {:img :fake :w 256 :h 256}
           expected   (reduce (fn [scene [x y tile-number]]
                                (img/copy-rect scene
-                                              {:x (* x ex/tile-size) :y (* y ex/tile-size)
-                                               :w ex/tile-size :h ex/tile-size}
+                                              {:x (* x ex/TILE-SIZE) :y (* y ex/TILE-SIZE)
+                                               :w ex/TILE-SIZE :h ex/TILE-SIZE}
                                               tile-sheet
-                                              {:x (* (mod tile-number 16) ex/tile-size)
-                                               :y (* (quot tile-number 16) ex/tile-size)
-                                               :w ex/tile-size :h ex/tile-size}
+                                              {:x (* (mod tile-number 16) ex/TILE-SIZE)
+                                               :y (* (quot tile-number 16) ex/TILE-SIZE)
+                                               :w ex/TILE-SIZE :h ex/TILE-SIZE}
                                               :copy))
-                             (img/empty-scene ex/stage-width ex/stage-height {:fill color/black})
-                             (ex/cells ex/ptmap1))]
+                             (img/empty-scene ex/STAGE-WIDTH ex/STAGE-HEIGHT {:fill color/black})
+                             (ex/map->tiles ex/PTMAP1))]
       (is (= expected ((:on-draw ex/example) {:view :background} {:tile-sheet tile-sheet}))))))
 
 (deftest on-draw-adds-keyed-sprites
@@ -40,15 +40,15 @@
           background ((:on-draw ex/example) {:view :background} {:tile-sheet tile-sheet})
           expected   (reduce (fn [scene [x y tile-number]]
                                (img/brush-copy scene
-                                               {:x (* x ex/tile-size) :y (* y ex/tile-size)
-                                                :w ex/tile-size :h ex/tile-size}
+                                               {:x (* x ex/TILE-SIZE) :y (* y ex/TILE-SIZE)
+                                                :w ex/TILE-SIZE :h ex/TILE-SIZE}
                                                tile-sheet
-                                               {:x (* (mod tile-number 16) ex/tile-size)
-                                                :y (* (quot tile-number 16) ex/tile-size)
-                                                :w ex/tile-size :h ex/tile-size}
-                                               ex/transparent-color))
+                                               {:x (* (mod tile-number 16) ex/TILE-SIZE)
+                                                :y (* (quot tile-number 16) ex/TILE-SIZE)
+                                                :w ex/TILE-SIZE :h ex/TILE-SIZE}
+                                               ex/TRANSPARENT-COLOR))
                              background
-                             (ex/cells ex/ptmap2))]
+                             (ex/map->tiles ex/PTMAP2))]
       (is (= expected ((:on-draw ex/example) {:view :sprites} {:tile-sheet tile-sheet}))))))
 
 (deftest on-key-switches-views
