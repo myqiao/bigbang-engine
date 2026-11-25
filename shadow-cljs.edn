@@ -18,7 +18,10 @@
                                       :init-fn    examples.ex02-tiles/main}
                      :ex03           {:entries    [examples.ex03-overlap]
                                       :depends-on #{:bigbang-engine}
-                                      :init-fn    examples.ex03-overlap/main}}}
+                                      :init-fn    examples.ex03-overlap/main}
+                     :ex04           {:entries    [examples.ex04-scroll]
+                                      :depends-on #{:bigbang-engine}
+                                      :init-fn    examples.ex04-scroll/main}}}
 
   :test {:target    :node-test
          :output-to "target/node-tests.js"
