@@ -19,6 +19,13 @@ target/
 # Trae HTML 分享的打包产物（工具生成，不入库）
 .trae-html-share-packages/
 
+# Gradle / Kotlin 构建产物
+.gradle/
+build/
+out/
+.kotlin/
+.idea/
+
 # 系统垃圾
 Thumbs.db
 .DS_Store
