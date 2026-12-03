@@ -1,87 +1,63 @@
 package ex01
 
-import java.awt.Image
+import common.Background
+import common.FormConfig
+import common.launch
+import common.loadImage
+import common.scaleTo
+import java.awt.Color
 import java.awt.Dimension
-import javax.imageio.ImageIO
-import javax.swing.ImageIcon
-import javax.swing.JFrame
-import javax.swing.JLabel
-import javax.swing.SwingUtilities
-import javax.swing.Timer
+import java.awt.Graphics2D
+import java.awt.Rectangle
 
 /**
  * 例题 1：图标弹跳（原书 Rei_01）
  *
- * Delphi 原型：TForm(640x480) + TImage 背景(592x432，Stretch=True 居中)
- *            + TImage 图标(32x32，初始在窗体中央) + TTimer(Interval=50)
- * 每次时钟触发按 Xadd/Yadd 移动图标 1 像素，碰到背景边界即反向。
- *
- * Swing 对应：TForm→JFrame、TImage→JLabel(ImageIcon)、TTimer→javax.swing.Timer、
- * Left/Top→setBounds、客户区→contentPane（布局置 null，沿用绝对坐标）。
+ * 原书参数（自二进制 DFM 还原）：TTimer Interval=50；背景 Stretch=True 拉伸到 592x432 居中；
+ * 图标 32x32 初始在窗体中央。
+ * 原书用全局变量 Xadd/Yadd 与 TImage 元件；这里把"图标位置 + 移动方向"建模成不可变状态
+ * Bounce：update 纯函数推进，render 纯函数渲染，两个函数都挂在 FormConfig 上，launch 驱动循环。
  */
-class Rei01 : JFrame("例 1：图标弹跳") {
 
-    // 移动时的偏移值（原书全局变量 Xadd / Yadd）
-    private var xAdd = 1
-    private var yAdd = 1
+// —— 状态：图标位置与移动方向（对应原书 Left/Top 与全局变量 Xadd/Yadd）——
+data class Bounce(val x: Int, val y: Int, val xAdd: Int, val yAdd: Int)
 
-    // 对应原书元件 Image1（背景）与 Image2（弹跳图标）
-    private var image1: JLabel
-    private var image2: JLabel
+// 几何（来自 DFM）：640x480 客户区里背景 592x432 居中 => 偏移 (24, 24)；图标 32x32
+private val bg = Rectangle(24, 24, 592, 432)
+private val iconSize = Dimension(32, 32)
 
-    init {
-        contentPane.apply {
-            layout = null
-            preferredSize = Dimension(640, 480) // 原书 Form.Width/Height 按 640x480 处理
-        }
+// 对应原书元件 Image1 与 Image2：背景 Stretch=True 拉伸一次缓存；icon 会动，保持原始尺寸
+private val background = scaleTo(loadImage("/ex01/image1.png"), bg.width, bg.height)
+private val icon = loadImage("/ex01/image2.png")
 
-        // —— FormCreate 的设定 ——
-        image1 = JLabel(ImageIcon(scale(loadImage("/ex01/image1.png"), 592, 432))).apply {
-            // ((640-592)/2, (480-432)/2)：背景在客户区居中
-            setBounds(24, 24, 592, 432)
-        }
-        image2 = JLabel(ImageIcon(loadImage("/ex01/image2.png"))).apply {
-            // 初始位置：窗体中央
-            setBounds(320, 240, 32, 32)
-        }
-        contentPane.add(image1)
-        contentPane.add(image2)
+/** 单轴碰壁方向：触到下壁返回 1，触到上壁返回 -1，否则保持原方向 dir。 */
+private fun delta(pos: Int, size: Int, wallLow: Int, wallHigh: Int, dir: Int): Int = when {
+    pos <= wallLow -> 1
+    pos + size >= wallHigh -> -1
+    else -> dir
+}
 
-        // —— Timer1Timer：每 50ms 移动一格 ——
-        Timer(50) { onTick() }.start()
-    }
+/** 状态推进：碰壁反向，否则保持方向。对应原书 Timer1Timer 的计算部分。 */
+fun update(s: Bounce): Bounce {
+    val xAdd = delta(s.x, iconSize.width, bg.x, bg.x + bg.width, s.xAdd)
+    val yAdd = delta(s.y, iconSize.height, bg.y, bg.y + bg.height, s.yAdd)
+    return Bounce(s.x + xAdd, s.y + yAdd, xAdd, yAdd)
+}
 
-    private fun onTick() {
-        // 根据图标位置变更移动偏移量
-        if (image2.x <= image1.x) {
-            xAdd = 1
-        } else if (image2.x + image2.width >= image1.x + image1.width) {
-            xAdd = -1
-        }
-        if (image2.y <= image1.y) {
-            yAdd = 1
-        } else if (image2.y + image2.height >= image1.y + image1.height) {
-            yAdd = -1
-        }
-        // 变更图标位置
-        image2.setLocation(image2.x + xAdd, image2.y + yAdd)
-    }
-
-    private fun loadImage(path: String): Image =
-        ImageIO.read(Rei01::class.java.getResource(path)) ?: error("资源缺失：$path")
-
-    /** 对应 DFM 里背景图的 Stretch=True：拉伸到指定尺寸。 */
-    private fun scale(img: Image, w: Int, h: Int): Image =
-        img.getScaledInstance(w, h, Image.SCALE_SMOOTH)
+/** 画面渲染：贴已拉伸的背景（静态层，启动时已合成），再在状态位置画图标（动态层，每帧画）。 */
+fun render(g: Graphics2D, s: Bounce) {
+    g.drawImage(background, bg.x, bg.y, null)
+    g.drawImage(icon, s.x, s.y, iconSize.width, iconSize.height, null)
 }
 
 fun main() {
-    SwingUtilities.invokeLater {
-        Rei01().apply {
-            defaultCloseOperation = JFrame.EXIT_ON_CLOSE
-            pack()
-            setLocationRelativeTo(null) // 屏幕居中
-            isVisible = true
-        }
-    }
+    launch(FormConfig(
+        title = "例 1：图标弹跳",
+        // 原书 Form 640x480 按客户区处理（DFM 未设窗体色，这里用黑底）
+        background = Background(640, 480, Color.BLACK),
+        interval = 50,
+        initial = Bounce(x = 320, y = 240, xAdd = 1, yAdd = 1),
+        update = ::update,
+        render = ::render,
+    ))
 }
