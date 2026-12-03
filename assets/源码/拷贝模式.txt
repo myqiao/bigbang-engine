@@ -1,0 +1,15 @@
+cmBlackness  |全黑
+cmDstInvert  |目的图反色
+cmMergeCopy  |笔刷与原图“与”
+cmMergePaint |原图反色与笔刷“或”
+cmNotSrcCopy |原图反色
+cmNotSrcErase|目的图与原图“或”再反色
+cmPatCopy    |笔刷
+cmPatInvert  |笔刷与原图“异或”
+cmPatPaint   |原图反色与笔刷“或”，再与目的图“或”
+cmSrcAnd     |目的图与原图“与”
+cmSrcCopy    |原图（默认）
+cmSrcErase   |目的图反色与原图“与”
+cmSrcInvert  |目的图与原图“异或”
+cmSrcPaint   |目的图与原图“或”
+cmWhiteness  |全白
