@@ -4,7 +4,7 @@
 
 ## 背景
 
-- `assets/` 存放原书素材（只读参考，勿改）：
+- `../assets/`（仓库根目录）存放原书素材（只读参考，勿改）：
   - 教材 PDF 全本
   - 原书 Delphi 源码（`assets/源码/Project/`，Prei_NN.dpr + REI_NN.pas/dfm）
   - 原书图片与运行时素材

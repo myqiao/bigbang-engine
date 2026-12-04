@@ -8,5 +8,5 @@
 | `clojure/` | Clojure + Swing（deps.edn） | 桌面版：config + update/render 纯函数循环引擎，逐例直译 |
 | `kotlin/` | Kotlin + Swing（Gradle） | 桌面版：`FormConfig` 三要素循环引擎，逐例直译 |
 
-- 原书材料（教材 PDF、原书 Delphi 源码与图片）在 `kotlin/assets/`，只读参考，勿改。
+- 原书材料（教材 PDF、原书 Delphi 源码与图片）在根目录 `assets/`，只读参考，勿改，不入库（各子项目运行所需图片已拷入各自的资源目录）。
 - 子项目各自独立构建，构建在对应目录内执行，命令见各自的 README 与 AGENTS.md。

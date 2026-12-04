@@ -26,6 +26,9 @@ out/
 .kotlin/
 .idea/
 
+# 原书材料（教材 PDF + 配套源码与图片）：只留本地，不入库（与 cljs 子项目同策略）
+/assets/
+
 # 系统垃圾
 Thumbs.db
 .DS_Store
