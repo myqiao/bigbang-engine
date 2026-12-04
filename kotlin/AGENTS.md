@@ -16,8 +16,8 @@
 
 1. 一例一文件：`src/main/kotlin/examples/ExNN.kt`（package examples，`fun main` 里一份 FormConfig（update/render 挂在配置上）+ `launch(config)`）；build.gradle.kts 会自动为每个 ExNN.kt 生成 `gradle exNN` 启动任务，无需改构建脚本
 2. 图片资源放 `src/main/resources/exNN/`，从 `../assets/`（原书图片或 PDF 截图）拷入，classpath 加载
-3. Delphi→Swing 映射：全局变量→FormConfig.init（不可变状态）、Timer1Timer→update（S→S）、OnPaint→render（(Graphics2D,S)→Unit）、TTimer.Interval→interval、TImage 拉伸→g.drawImage(img,x,y,w,h,null)、客户区与窗体色→FormConfig.background（Background(width,height,color)）
-4. 图像变量按用途命名（bgImage/icon）；注释用中文、只说干什么，不提原书/DFM/Delphi 对应关系
+3. Delphi→Swing 映射：全局变量→FormConfig.init（不可变状态）、Timer1Timer→update（S→S）、OnPaint→render（(Graphics2D,S)→Unit）、TTimer.Interval→interval、TImage 拉伸→g.drawImage(img,x,y,w,h,null)、客户区与窗体色→FormConfig.background（Background(width,height,color)）、按键事件→FormConfig.onKey（(S,String)→S，键名同 KeyEvent.getKeyText，缺省不响应键盘）
+4. 图像变量按用途命名（bgImage/icon）
 5. 窗体尺寸一律按客户区处理（FormConfig.background 的宽高）
 6. **common/ 的定位**：相当于 VCL 基础件与游戏循环引擎；机械小工具可直接进 common；但**成套的抽象**（共享基类、框架式封装）必须等两个以上例题都出现重复才做——反复出现的重复好过提前抽象
 7. 新例完成后在 README 进度表对应格填 ✅
@@ -29,8 +29,27 @@
 - **无多余包装**：画板闭包直接读状态（PaintBox 已并入 launch），不为单例造抽象；common/ 在两个以上例题出现重复后才扩充
 - 魔数提为 `const val`，逐个 `//` 注释说明用途；顶层值（图片等）也用 `//` 注释
 - 长表达式用块语法提取局部命名：`val v = run { val x = ...; val y = ...; Foo(x, y) }`（常量初始化、main 里的 init 都这样写）
-- 文件头 docstring 一句话说明本例做什么，不展开机制叙述
+- 模块头与注释格式逐条对照「注释风格」节
 - 构造调用用位置参数；含函数字段的配置（FormConfig）可对 interval/init/update/render 等语义字段命名；lambda 参数用显式名字（不用 `it`）
+
+## 注释风格
+
+注释是给读者交代结论的，不是教学文档；每句独立可读，不了解题目的人扫一眼就知道这段代码干什么。每次写或改注释，逐条对照本节。
+
+**格式**
+
+- 模块头用 `/* */` 块注释：一行标题说清本例做什么，空一行后写 `运行：gradle exNN`；不展开机制叙述
+- 分节用大分隔线：`// ==================== 块名 ====================`（尺寸常量、游戏循环、运行入口这类）
+- 独立说明一律 `//` 写在定义上方，行尾注释跟在代码后面
+- 注释句末不加句号，一行只说一件事
+- 禁用破折号塞补丁：「……——其实是……」拆成两句
+
+**用语**
+
+- 每句主语宾语交代齐，不留裸缩写；定语说清楚（「状态向量里的所有元素」不写「所有元素」）
+- 说明句写动作不写状态，回答「干什么、怎么干」
+- 不写：机制描述与求值过程复述、教学性类比（「X 对应 Y」「与 X 同构」）、决策理由与设计讨论、数学行话（「不变量」这类，用大白话替代）
+- 注释全中文，用自然中文全称，不用自造压缩词；不提原书/DFM/Delphi 对应关系
 
 ## 还原参数的方法
 

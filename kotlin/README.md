@@ -9,7 +9,7 @@
   - 原书 Delphi 源码（`assets/源码/Project/`，Prei_NN.dpr + REI_NN.pas/dfm）
   - 原书图片与运行时素材
 - `src/main/kotlin/examples/ExNN.kt` 对应第 N 例
-- `src/main/kotlin/common/` 相当于 Delphi VCL 基础件：`FormConfig`（配置：标题/背景/interval/init/update/render）、`launch`（窗体 + 循环引擎）、`loadImage`，40 例共用
+- `src/main/kotlin/common/` 相当于 Delphi VCL 基础件：`FormConfig`（配置：标题/背景/interval/init/update/render，可选 onKey）、`launch`（窗体 + 循环引擎）、`loadImage`，40 例共用
 - 图片等资源放 `src/main/resources/exNN/`，走 classpath 加载
 
 ## 运行
@@ -31,6 +31,7 @@ gradle ex02   # 例 2（做了之后）
 |---|---|
 | 全局变量 | `FormConfig.init`（不可变状态 S） |
 | TTimer.Interval | `FormConfig.interval` |
+| 按键事件 | `FormConfig.onKey`（(S, String) → S，键名同 KeyEvent.getKeyText） |
 | Timer1Timer | `FormConfig.update`（纯函数 S → S） |
 | OnPaint / TPaintBox | `FormConfig.render`（纯函数 (Graphics2D, S) → Unit） |
 | TImage 拉伸（Stretch=True） | `g.drawImage(img, x, y, w, h, null)` |
@@ -44,7 +45,7 @@ gradle ex02   # 例 2（做了之后）
 
 | 例 | 01 | 02 | 03 | 04 | 05 | 06 | 07 | 08 | 09 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 状态 | ✅ | | | | | | | | | |
+| 状态 | ✅ | ✅ | | | | | | | | |
 
 | 例 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
 |---|---|---|---|---|---|---|---|---|---|---|
