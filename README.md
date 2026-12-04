@@ -1,0 +1,11 @@
+# bigbang-engine
+
+《Delphi 经典游戏程序设计 40 例》教学复刻仓库，两个独立子项目并列：
+
+| 目录 | 技术栈 | 内容 |
+|---|---|---|
+| `cljs/` | ClojureScript + shadow-cljs | 浏览器版：big-bang 引擎 + 独立绘图库（命令清单 → 解释器） |
+| `kotlin/` | Kotlin + Swing（Gradle） | 桌面版：`FormConfig` 三要素循环引擎，逐例直译 |
+
+- 原书材料（教材 PDF、原书 Delphi 源码与图片）在 `kotlin/assets/`，只读参考，勿改。
+- 两个子项目各自独立构建，构建在对应目录内执行，命令见各自的 README 与 AGENTS.md。
