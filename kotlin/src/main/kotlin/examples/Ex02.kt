@@ -16,7 +16,7 @@ import java.awt.image.BufferedImage
 // 状态：当前显示的地图编号（1 或 2）
 
 // ==================== 尺寸常量 ====================
-private const val TILE = 16   // 图样边长（像素）
+private const val TILE_SIZE = 16   // 图样边长（像素）
 private const val YOKO = 37   // 舞台的横向图样数
 private const val TATE = 27   // 舞台的纵向图样数
 
@@ -107,17 +107,17 @@ private fun map2(x: Int, y: Int): Int = ptmap2[x][y]
 
 // 把图样阵列拼到一张 592×432 画布上：0 号跳过，图样编号换算成图样表上的 16×16 源块
 private fun buildStage(tileAt: (Int, Int) -> Int): BufferedImage {
-    val stage = BufferedImage(YOKO * TILE, TATE * TILE, BufferedImage.TYPE_INT_RGB)
+    val stage = BufferedImage(YOKO * TILE_SIZE, TATE * TILE_SIZE, BufferedImage.TYPE_INT_RGB)
     val g = stage.createGraphics()
     for (y in 0 until TATE)
         for (x in 0 until YOKO) {
             val tileNo = tileAt(x, y)
             if (tileNo != 0) {
-                val sx = (tileNo % 16) * TILE
-                val sy = (tileNo / 16) * TILE
-                val dx = x * TILE
-                val dy = y * TILE
-                g.drawImage(tileSheet, dx, dy, dx + TILE, dy + TILE, sx, sy, sx + TILE, sy + TILE, null)
+                val sx = (tileNo % 16) * TILE_SIZE
+                val sy = (tileNo / 16) * TILE_SIZE
+                val dx = x * TILE_SIZE
+                val dy = y * TILE_SIZE
+                g.drawImage(tileSheet, dx, dy, dx + TILE_SIZE, dy + TILE_SIZE, sx, sy, sx + TILE_SIZE, sy + TILE_SIZE, null)
             }
         }
     g.dispose()
@@ -149,8 +149,8 @@ private fun render(g: Graphics2D, s: Int) {
 // ==================== 运行入口 ====================
 fun main() {
     // 客户区恰好放下舞台：由贴片数量计算
-    val w = YOKO * TILE
-    val h = TATE * TILE
+    val w = YOKO * TILE_SIZE
+    val h = TATE * TILE_SIZE
     // 初始状态：显示地图 1
     val init = 1
     launch(FormConfig(
