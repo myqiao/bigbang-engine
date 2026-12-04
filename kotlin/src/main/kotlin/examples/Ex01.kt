@@ -24,7 +24,7 @@ private const val ICON_SIZE = 32  // 图标边长（像素）
 
 // ==================== 图像资源 ====================
 
-// 背景图片：启动时拉伸到背景区域大小缓存
+// 背景图片：拉伸到背景区域大小
 private val bgImage = run {
     val w = WIDTH - 2 * MARGIN
     val h = HEIGHT - 2 * MARGIN
@@ -36,7 +36,7 @@ private val icon = loadImage("/ex01/image2.png")
 
 // ==================== 游戏循环 ====================
 
-// 计算单轴碰壁方向：触到边界返回反向，否则保持原方向
+// 计算单个方向的移动量：触到边界反向，否则保持原方向
 private fun bounce(position: Int, direction: Int, low: Int, high: Int, size: Int): Int = when {
     position <= low -> 1
     position + size >= high -> -1

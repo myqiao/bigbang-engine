@@ -11,23 +11,16 @@ import javax.swing.JPanel
 import javax.swing.SwingUtilities
 import javax.swing.Timer
 
-/**
- * 窗体骨架与「状态-更新-渲染」循环：
- * 一道例题 = 一份 config（update/render 挂在配置上）+ launch(config)。
- */
+/* 窗口与游戏循环引擎 */
 
-/**
- * 窗口背景：客户区尺寸与颜色。
- */
+// 窗口背景：客户区宽高与颜色
 data class Background(
     val width: Int,
     val height: Int,
     val color: Color = Color.WHITE,
 )
 
-/**
- * 例题配置：窗体基本信息 + 游戏循环三要素（init/update/render）+ 可选键盘处理。
- */
+// 例题配置：窗体信息、游戏循环三要素与可选的按键处理
 data class FormConfig<S>(
     val title: String,
     val background: Background,
@@ -35,15 +28,15 @@ data class FormConfig<S>(
     val init: S,
     val update: (S) -> S,
     val render: (Graphics2D, S) -> Unit,
-    val onKey: ((S, String) -> S)? = null,   // 按键名（如 "1"、"Left"）返回新状态；缺省不响应键盘
+    val onKey: ((S, String) -> S)? = null,   // 用按键名算出新状态，缺省不响应键盘
 )
 
-/** 按配置启动窗口：整窗画板 + Timer 驱动 update/render 循环（EDT 上）。 */
+// 按配置创建窗口，用定时器驱动状态更新与重绘
 fun <S> launch(config: FormConfig<S>) {
     val (width, height, color) = config.background
-    // 当前状态：Timer 与 paintComponent 都在 EDT 上执行，单线程读写无竞争
+    // 当前状态，只在事件分发线程上读写
     var state = config.init
-    // 画板：paint 时用当前状态渲染一帧
+    // 画板，重绘时用当前状态渲染一帧
     val board = object : JPanel() {
         override fun paintComponent(g: Graphics) {
             super.paintComponent(g)
@@ -64,7 +57,7 @@ fun <S> launch(config: FormConfig<S>) {
             pack()
             setLocationRelativeTo(null) // 屏幕居中
             isVisible = true
-            // 键盘事件：onKey 返回新状态并触发重绘
+            // 按键事件：用 onKey 算出新状态并触发重绘
             config.onKey?.let { handle ->
                 addKeyListener(object : KeyAdapter() {
                     override fun keyPressed(e: KeyEvent) {
@@ -73,7 +66,7 @@ fun <S> launch(config: FormConfig<S>) {
                     }
                 })
             }
-            // 每 interval 推进一步并触发重绘
+            // 每 interval 毫秒推进一步并触发重绘
             Timer(config.interval) {
                 state = config.update(state)
                 board.repaint()

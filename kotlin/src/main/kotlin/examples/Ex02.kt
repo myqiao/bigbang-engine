@@ -13,8 +13,6 @@ import java.awt.image.BufferedImage
  * 运行：gradle ex02
  */
 
-// 状态：当前显示的地图编号（1 或 2）
-
 // ==================== 尺寸常量 ====================
 private const val TILE_SIZE = 16   // 图样边长（像素）
 private const val YOKO = 37   // 舞台的横向图样数
