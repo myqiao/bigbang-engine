@@ -106,15 +106,15 @@ private fun map1(x: Int, y: Int): Int = ptmap1[y * YOKO + x]
 private fun map2(x: Int, y: Int): Int = ptmap2[x][y]
 
 // 把图样阵列拼到一张 592×432 画布上：0 号跳过，图样编号换算成图样表上的 16×16 源块
-private fun buildStage(map: (Int, Int) -> Int): BufferedImage {
+private fun buildStage(tileAt: (Int, Int) -> Int): BufferedImage {
     val stage = BufferedImage(YOKO * TILE, TATE * TILE, BufferedImage.TYPE_INT_RGB)
     val g = stage.createGraphics()
     for (y in 0 until TATE)
         for (x in 0 until YOKO) {
-            val p = map(x, y)
-            if (p != 0) {
-                val sx = (p % 16) * TILE
-                val sy = (p / 16) * TILE
+            val tileNo = tileAt(x, y)
+            if (tileNo != 0) {
+                val sx = (tileNo % 16) * TILE
+                val sy = (tileNo / 16) * TILE
                 val dx = x * TILE
                 val dy = y * TILE
                 g.drawImage(tileSheet, dx, dy, dx + TILE, dy + TILE, sx, sy, sx + TILE, sy + TILE, null)

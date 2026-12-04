@@ -10,7 +10,7 @@
 
 ;; ==================== 常量 ====================
 
-(def tile
+(def tile-size
   "图样边长（像素）"
   16)
 
@@ -110,20 +110,23 @@
   [x y]
   (nth (nth ptmap2 x) y))
 
+(defn- draw-tile
+  "把图样编号 tile-no 的源块贴到画布 g 的 (dx dy) 处：编号换算成图样表上的 16×16 源块"
+  [g tile-no dx dy]
+  (let [sx (* (mod tile-no 16) tile-size)
+        sy (* (quot tile-no 16) tile-size)]
+    (.drawImage g tile-sheet dx dy (+ dx tile-size) (+ dy tile-size) sx sy (+ sx tile-size) (+ sy tile-size) nil)))
+
 (defn- build-stage
-  "把图样阵列拼到一张画布上：0 号跳过，图样编号换算成图样表上的 16×16 源块"
-  [map-at]
-  (let [stage (BufferedImage. (* yoko tile) (* tate tile) BufferedImage/TYPE_INT_RGB)
+  "把图样阵列拼到一张画布上：0 号跳过，其余逐格贴块"
+  [ptmap]
+  (let [stage (BufferedImage. (* yoko tile-size) (* tate tile-size) BufferedImage/TYPE_INT_RGB)
         g (.createGraphics stage)]
     (doseq [y (range tate)
             x (range yoko)
-            :let [p (map-at x y)
-                  sx (* (mod p 16) tile)
-                  sy (* (quot p 16) tile)
-                  dx (* x tile)
-                  dy (* y tile)]
-            :when (pos? p)]
-      (.drawImage g tile-sheet dx dy (+ dx tile) (+ dy tile) sx sy (+ sx tile) (+ sy tile) nil))
+            :let [tile-no (ptmap x y)]
+            :when (pos? tile-no)]
+      (draw-tile g tile-no (* x tile-size) (* y tile-size)))
     (.dispose g)
     stage))
 
@@ -157,8 +160,8 @@
 
 (defn -main
   [& _]
-  (let [w (* yoko tile)
-        h (* tate tile)]
+  (let [w (* yoko tile-size)
+        h (* tate tile-size)]
     (form/launch {:title      "例 2：图样拼贴"
                   :background [w h Color/BLACK]
                   :interval   100
