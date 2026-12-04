@@ -1,0 +1,4 @@
+;; Clojure + Swing 桌面版例题。
+;; 运行（在 clojure/ 目录内）：clj -M -m examples.ex01
+{:paths   ["src" "resources"]
+ :deps    {org.clojure/clojure {:mvn/version "1.12.1"}}}
