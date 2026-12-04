@@ -14,20 +14,23 @@
 
 ## 每例的固定写法
 
-1. 源码放 `src/main/kotlin/exNN/`，入口文件 `ReiNN.kt`：`main` 里一份 FormConfig（update/render 挂在配置上）+ `launch(config)`；build.gradle.kts 会自动为目录 exNN 生成 `gradle exNN` 启动任务，无需改构建脚本
+1. 一例一文件：`src/main/kotlin/examples/ExNN.kt`（package examples，`fun main` 里一份 FormConfig（update/render 挂在配置上）+ `launch(config)`）；build.gradle.kts 会自动为每个 ExNN.kt 生成 `gradle exNN` 启动任务，无需改构建脚本
 2. 图片资源放 `src/main/resources/exNN/`，从 `assets/`（原书图片或 PDF 截图）拷入，classpath 加载
-3. Delphi→Swing 映射：全局变量→FormConfig.initial（不可变状态）、Timer1Timer→update（S→S）、OnPaint→render（(Graphics2D,S)→Unit）、TTimer.Interval→interval、TImage 拉伸→g.drawImage(img,x,y,w,h,null)、客户区与窗体色→FormConfig.background（Background(width,height,color)）
-4. 元件名沿用原书（image1/image2/Timer1）；画布版没有元件，图像变量按对应原书元件命名，注释用中文并标注与原书的对应关系
-5. 原书窗体 Width/Height 含边框，Swing 版一律按客户区处理（FormConfig 的 clientWidth/clientHeight），注释说明
+3. Delphi→Swing 映射：全局变量→FormConfig.init（不可变状态）、Timer1Timer→update（S→S）、OnPaint→render（(Graphics2D,S)→Unit）、TTimer.Interval→interval、TImage 拉伸→g.drawImage(img,x,y,w,h,null)、客户区与窗体色→FormConfig.background（Background(width,height,color)）
+4. 图像变量按用途命名（bgImage/icon）；注释用中文、只说干什么，不提原书/DFM/Delphi 对应关系
+5. 窗体尺寸一律按客户区处理（FormConfig.background 的宽高）
 6. **common/ 的定位**：相当于 VCL 基础件与游戏循环引擎；机械小工具可直接进 common；但**成套的抽象**（共享基类、框架式封装）必须等两个以上例题都出现重复才做——反复出现的重复好过提前抽象
 7. 新例完成后在 README 进度表对应格填 ✅
 
 ## 风格纪律
 
-- **函数式优先**：动画/游戏状态用不可变 data class 建模；例题里的纯函数命名与 FormConfig 字段一致——`update(state): state`（碰壁、碰撞等规则都在这里，可独立测试）与 `render(g, state)`；引擎只做 `state = update(state)` + repaint
+- **函数式优先**：状态统一命名为 `State`（不可变 data class 纯数据，位置与方向字段命名 dx/dy），不造 Bounce 之类的例题专名；例题里的纯函数命名与 FormConfig 字段一致——`update(state): state`（碰壁、碰撞等规则都在这里，可独立测试）与 `render(g, state)`；引擎只做 `state = update(state)` + repaint
 - 可变 `var` 收敛到最少（通常只剩 EDT 上的 `var state`，单线程读写无竞争）
-- 魔数提为 `const val` 并在注释标注来自 DFM 的哪个属性
-- 构造调用用位置参数；含函数字段的配置（FormConfig）可对 interval/initial/update/render 等语义字段命名；lambda 参数用显式名字（不用 `it`）
+- **无多余包装**：画板闭包直接读状态（PaintBox 已并入 launch），不为单例造抽象；common/ 在两个以上例题出现重复后才扩充
+- 魔数提为 `const val`，逐个 `//` 注释说明用途；顶层值（图片等）也用 `//` 注释
+- 长表达式用块语法提取局部命名：`val v = run { val x = ...; val y = ...; Foo(x, y) }`（常量初始化、main 里的 init 都这样写）
+- 文件头 docstring 一句话说明本例做什么，不展开机制叙述
+- 构造调用用位置参数；含函数字段的配置（FormConfig）可对 interval/init/update/render 等语义字段命名；lambda 参数用显式名字（不用 `it`）
 
 ## 还原参数的方法
 
