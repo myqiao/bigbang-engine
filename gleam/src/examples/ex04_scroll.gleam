@@ -1,0 +1,212 @@
+//// 例 4：大型图像的四向卷动，一幅 256×256 格的世界地图朝四个方向循环滚动
+//// 运行：打开 index.html?ex=ex04，方向键滚动，空格停止
+
+import engine.{Background, Form, launch}
+import engine/draw.{type Draw, type Rect}
+import gleam/int
+import gleam/list
+import gleam/option.{None, Some}
+
+// 卷动方向
+pub type Direction {
+  Stopped
+  Up
+  Down
+  Left
+  Right
+}
+
+// 状态：窗口左上角在世界里的格坐标、视口在窗口里的像素位移、当前方向、下一个方向
+pub type Model {
+  Model(
+    map_x: Int,
+    map_y: Int,
+    dx: Int,
+    dy: Int,
+    dir: Direction,
+    next_dir: Direction,
+  )
+}
+
+// ==================== 尺寸常量 ====================
+
+// 图样边长（像素）
+pub const tile = 16
+
+// 窗口的横向图样数和纵向图样数，比视口各多两格
+pub const window_columns = 39
+
+pub const window_rows = 29
+
+// 视口的横向图样数和纵向图样数
+pub const view_columns = 37
+
+pub const view_rows = 27
+
+// 世界每一边的格数
+pub const world_size = 256
+
+// 每拍滚动的像素数
+const scroll_step = 2
+
+// 位移在 0 和这个像素数之间往返，走满就算到了格子的边界
+const scroll_limit = 32
+
+// 位移的起始值（像素），正好是一格
+const scroll_start = 16
+
+// 图样表每行的图样数
+const sheet_columns = 16
+
+// ==================== 世界地图 ====================
+
+// 世界里第 x 列第 y 行的格子用的图样编号，判定条件自上而下取第一条成立的
+pub fn tile_no(x: Int, y: Int) -> Int {
+  let product = x * y
+  let edge = x == 0 || x == 255 || y == 0 || y == 255
+  let centre = x == 128 && y == 128
+  let near_edge = x < 5 || x > 250 || y < 5 || y > 250
+  let inner_edge = x < 15 || x > 235 || y < 15 || y > 235
+  // 以世界中心为圆心的两个正方形范围，先判定里层的再判定外层的
+  let inner_square = x > 118 && x < 138 && y > 118 && y < 138
+  let outer_square = x > 108 && x < 148 && y > 108 && y < 148
+  let between = fn(low: Int, high: Int) { product > low && product < high }
+  let rules = [
+    #(edge, 2),
+    #(centre, 2),
+    #(near_edge, 12),
+    #(inner_edge, 15),
+    #(inner_square, 15),
+    #(outer_square, 14),
+    #(between(23_000, 25_000), 13),
+    #(between(20_000, 28_000), 12),
+    #(between(17_000, 31_000), 15),
+    #(between(14_000, 34_000), 13),
+    #(between(11_000, 37_000), 14),
+    #(between(8000, 40_000), 12),
+    #(between(6000, 43_000), 15),
+    #(between(4000, 47_000), 14),
+    #(between(2000, 50_000), 13),
+    #(between(1000, 53_000), 12),
+  ]
+  case list.find(rules, fn(rule) { rule.0 }) {
+    Ok(rule) -> rule.1
+    Error(_) -> 2
+  }
+}
+
+// 格坐标越过世界的边就从对面接上
+fn wrap(cell: Int) -> Int {
+  int.bitwise_and(cell, 255)
+}
+
+// 窗口点阵图：从世界里的 (map_x map_y) 格起，取 window_columns 列 window_rows 行图样
+fn window_tiles(map_x: Int, map_y: Int) -> List(Draw) {
+  draw.grid(window_columns, window_rows, fn(x, y) {
+    let number = tile_no(wrap(map_x + x), wrap(map_y + y))
+    draw.Copy(
+      draw.SrcCopy,
+      draw.Asset("tiles"),
+      draw.cell(number, sheet_columns, tile),
+      #(x * tile, y * tile),
+    )
+  })
+}
+
+// ==================== 游戏循环 ====================
+
+// 位移到了 0 或者 scroll_limit 就是走到了格子的边界
+fn at_edge(offset: Int) -> Bool {
+  offset == 0 || offset == scroll_limit
+}
+
+// 每拍把视口位移推进一步；位移走到格子边界时窗口前进一格，并换成下一个方向
+pub fn update(model: Model) -> Model {
+  let dx = case model.dir {
+    Left -> model.dx - scroll_step
+    Right -> model.dx + scroll_step
+    _ -> model.dx
+  }
+  let dy = case model.dir {
+    Up -> model.dy - scroll_step
+    Down -> model.dy + scroll_step
+    _ -> model.dy
+  }
+  case at_edge(dx) || at_edge(dy) {
+    False -> Model(..model, dx: dx, dy: dy)
+    True -> shift(model)
+  }
+}
+
+// 窗口朝当前方向前进一格，位移回到起始值，方向换成下一个方向
+fn shift(model: Model) -> Model {
+  let map_x = case model.dir {
+    Left -> wrap(model.map_x - 1)
+    Right -> wrap(model.map_x + 1)
+    _ -> model.map_x
+  }
+  let map_y = case model.dir {
+    Up -> wrap(model.map_y - 1)
+    Down -> wrap(model.map_y + 1)
+    _ -> model.map_y
+  }
+  Model(
+    map_x: map_x,
+    map_y: map_y,
+    dx: scroll_start,
+    dy: scroll_start,
+    dir: model.next_dir,
+    next_dir: model.next_dir,
+  )
+}
+
+// 方向键定下下一个滚动方向，停着的时候立即开始滚动；空格定下滚动到格子边界后停下
+pub fn on_key(model: Model, key: String) -> Model {
+  case key {
+    "ArrowUp" -> steer(model, Up)
+    "ArrowDown" -> steer(model, Down)
+    "ArrowLeft" -> steer(model, Left)
+    "ArrowRight" -> steer(model, Right)
+    " " -> Model(..model, next_dir: Stopped)
+    _ -> model
+  }
+}
+
+// 停着时把当前方向换成新方向，滚动中只记下新方向
+fn steer(model: Model, direction: Direction) -> Model {
+  let dir = case model.dir {
+    Stopped -> direction
+    _ -> model.dir
+  }
+  Model(..model, dir: dir, next_dir: direction)
+}
+
+// 从窗口点阵图上裁出视口那么大的一块，贴到画面左上角
+pub fn view_rect(model: Model) -> Rect {
+  #(model.dx, model.dy, view_columns * tile, view_rows * tile)
+}
+
+pub fn render(model: Model) -> List(Draw) {
+  let size = #(window_columns * tile, window_rows * tile)
+  let window = draw.Bitmap(size, window_tiles(model.map_x, model.map_y))
+  [draw.Copy(draw.SrcCopy, window, view_rect(model), #(0, 0))]
+}
+
+// ==================== 运行入口 ====================
+
+pub fn main() {
+  launch(
+    Form(
+      title: "例 4：大型图像的四向卷动",
+      background: Background(640, 480, draw.silver),
+      interval: 20,
+      init: Model(109, 114, scroll_start, scroll_start, Stopped, Stopped),
+      update: update,
+      render: render,
+      on_key: Some(on_key),
+      on_mouse: None,
+      hint: "方向键滚动，空格停止",
+      assets: [#("tiles", "assets/ex04/pat-sample.bmp")],
+    ),
+  )
+}

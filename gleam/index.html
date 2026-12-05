@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Delphi 经典游戏程序设计 40 例 · Gleam 版</title>
+  <style>
+    body { margin: 0; background: #e9ebee; color: #222; font: 16px/1.5 system-ui, sans-serif; }
+    nav { padding: 16px 24px; }
+    nav a { margin-right: 16px; }
+    main { display: flex; justify-content: center; padding-bottom: 24px; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <!-- 目录页：新增例题在这里加一个链接 -->
+  <nav id="menu">
+    <a href="?ex=ex01">例 1 图标弹跳</a>
+    <a href="?ex=ex02">例 2 图样拼贴</a>
+    <a href="?ex=ex03">例 3 图样的重叠与多重地图</a>
+    <a href="?ex=ex04">例 4 大型图像的四向卷动</a>
+  </nav>
+  <main id="app"></main>
+  <script type="module">
+    const ex = new URLSearchParams(location.search).get("ex")
+    // 运行例题时目录换成一个返回链接
+    if (ex) {
+      document.getElementById("menu").innerHTML = '<a href="./">返回目录</a>'
+      const { main } = await import("./build/dev/javascript/delphi40/delphi40.mjs")
+      main()
+    }
+  </script>
+</body>
+</html>
