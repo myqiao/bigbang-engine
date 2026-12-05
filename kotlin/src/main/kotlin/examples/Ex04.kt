@@ -47,8 +47,8 @@ private const val SCROLL_LIMIT = 2 * TILE_SIZE   // 位移在 0 至 32 像素之
 private fun getTileNo(x: Int, y: Int): Int = when {
     x == 0 || x == 255 || y == 0 || y == 255 -> 2
     x == 128 && y == 128 -> 2
-    x < 5 || x > 250 || y < 5 || y > 250 -> 12
-    x < 15 || x > 235 || y < 15 || y > 235 -> 15
+    x !in 5..250 || y < 5 || y > 250 -> 12
+    x !in 15..235 || y < 15 || y > 235 -> 15
     x in 119..137 && y in 119..137 -> 15
     x in 109..147 && y in 109..147 -> 14
     x * y in 23001..24999 -> 13
