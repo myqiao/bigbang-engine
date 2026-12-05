@@ -11,7 +11,7 @@ import java.awt.Rectangle
 import java.awt.event.KeyEvent
 import java.awt.image.BufferedImage
 
-/* 例 4：大型图像的四向卷动，用 256×256 格的世界铺出可环绕滚动的窗口
+/* 例 4：大型图像的四向卷动
 
 运行：gradle ex04
  */
@@ -39,11 +39,11 @@ private const val VIEW_ROWS = BUFFER_ROWS - 2   // 视口的纵向图样数
 private const val WIDTH = VIEW_COLS * TILE_SIZE   // 视口宽度（像素）
 private const val HEIGHT = VIEW_ROWS * TILE_SIZE   // 视口高度（像素）
 private const val SCROLL_STEP = 2   // 每拍滚动的像素数
-private const val SCROLL_LIMIT = 2 * TILE_SIZE   // 位移在 0 至 32 像素之间往返
+private const val SCROLL_LIMIT = 2 * TILE_SIZE   // 像素偏移的限值，到达任一端后窗口换格
 
 // ==================== 世界地图 ====================
 
-// 世界坐标 (x y) 处的图样编号，坐标取模到 0 至 255 后传入
+// 返回世界坐标 (x, y) 处的图样编号，坐标已取模到 0 至 255
 private fun getTileNo(x: Int, y: Int): Int = when {
     x == 0 || x == 255 || y == 0 || y == 255 -> 2
     x == 128 && y == 128 -> 2
@@ -80,27 +80,27 @@ private val buffer = BufferedImage(
 private var bufferMapX = -1
 private var bufferMapY = -1
 
-// 从图样表中取出编号为 tileNo 的图样，返回与原图共享像素的一块视图
+// 从图样表里取出编号为 tileNo 的图样块
 private fun getTile(tileNo: Int): BufferedImage {
-    val sx = (tileNo and 0x0F) * TILE_SIZE   // 低 4 位取出列号，乘以边长得到横坐标
-    val sy = tileNo and 0xF0   // 高 4 位取出的是行号乘 16，直接就是纵坐标
+    val sx = (tileNo and 0x0F) * TILE_SIZE   // 图样编号的低 4 位是列号
+    val sy = tileNo and 0xF0   // 图样编号的高 4 位就是纵坐标
     return tileSheet.getSubimage(sx, sy, TILE_SIZE, TILE_SIZE)
 }
 
-// 从世界里的 (mapX mapY) 格起，取整片缓冲区大小的图样铺到画布上
-// 世界坐标按 256 取模，越过一边就从对边接上
+// 从世界坐标 (mapX, mapY) 起，取整片缓冲区大小的图样铺到画布上
+// 世界坐标按 256 环绕，越过一边从对边接上
 private fun drawWorld(g: Graphics2D, mapX: Int, mapY: Int) {
     for (row in 0 until BUFFER_ROWS)
         for (col in 0 until BUFFER_COLS) {
             val x = (mapX + col) and 0xFF
             val y = (mapY + row) and 0xFF
-            val tileNo = 12 //getTileNo(x, y)
+            val tileNo = getTileNo(x, y)
             val tile = getTile(tileNo)
             g.drawImage(tile, col * TILE_SIZE, row * TILE_SIZE, null)
         }
 }
 
-// 把从 (mapX mapY) 起的一整片图样铺进缓冲区
+// 把从 (mapX, mapY) 起的一整片图样铺进缓冲区
 private fun fillBuffer(mapX: Int, mapY: Int) {
     val g = buffer.createGraphics()
     drawWorld(g, mapX, mapY)
@@ -109,7 +109,7 @@ private fun fillBuffer(mapX: Int, mapY: Int) {
 
 // ==================== 游戏循环 ====================
 
-// 初始状态：从 (109 114) 开始，缓冲区偏移一个图样宽度
+// 初始状态：视口从 (109, 114) 开始，像素偏移量为一个图样宽度
 private val initialScrollState = ScrollState(
     109,
     114,
@@ -133,7 +133,7 @@ private fun updateOffset(s: ScrollState): ScrollState = s.copy(
     },
 )
 
-// 窗口前进一格：地图坐标沿当前方向挪一格，偏移归位，方向切到下一方向
+// 窗口换格：地图坐标沿当前方向挪一格，像素偏移量复位，方向换成此前排队的下一方向
 private fun updatePos(s: ScrollState): ScrollState {
     val mapX = when (s.dir) {
         Direction.LEFT -> (s.mapX - 1) and 0xFF
@@ -148,7 +148,8 @@ private fun updatePos(s: ScrollState): ScrollState {
     return ScrollState(mapX, mapY, TILE_SIZE, TILE_SIZE, s.nextDir, s.nextDir)
 }
 
-// 每拍先挪偏移；挪到 0 或 32 像素时窗口前进一格
+// 每拍先挪动像素偏移
+// 偏移到达 0 或上限时窗口换格
 private fun update(s: ScrollState): ScrollState {
     val moved = updateOffset(s)
     val atEdge = moved.deltaX == 0 || moved.deltaX == SCROLL_LIMIT ||
@@ -156,7 +157,7 @@ private fun update(s: ScrollState): ScrollState {
     return if (atEdge) updatePos(moved) else moved
 }
 
-// 方向键设定下一步的滚动方向，空格停止，其余按键保持原状态
+// 方向键设定滚动方向，空格停止，其余按键保持原状态
 private fun onKey(s: ScrollState, e: KeyEvent): ScrollState {
     val nextDir = when (e.keyCode) {
         KeyEvent.VK_UP -> Direction.UP
@@ -166,12 +167,12 @@ private fun onKey(s: ScrollState, e: KeyEvent): ScrollState {
         KeyEvent.VK_SPACE -> Direction.STOPPED
         else -> return s
     }
-    // 停着就直接起步，滚动中只把新方向排到下一格
+    // 停着时立即按新方向起步，滚动中等到换格再转向
     val dir = if (s.dir == Direction.STOPPED) nextDir else s.dir
     return s.copy(dir = dir, nextDir = nextDir)
 }
 
-// 窗口起点变化时重铺缓冲区，再把缓冲区里的当前视口贴到窗口左上角
+// 窗口起点变化时重铺缓冲区，再把当前视口从缓冲区贴到窗口左上角
 private fun render(g: Graphics2D, s: ScrollState) {
     if (s.mapX != bufferMapX || s.mapY != bufferMapY) {
         fillBuffer(s.mapX, s.mapY)
