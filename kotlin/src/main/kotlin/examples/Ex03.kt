@@ -11,6 +11,7 @@ import common.toMask
 import java.awt.Color
 import java.awt.Graphics2D
 import java.awt.Rectangle
+import java.awt.event.KeyEvent
 import java.awt.image.BufferedImage
 
 /* 例 3：图样的重叠与多重地图，两张地图叠成一张舞台
@@ -171,8 +172,9 @@ private val stage = punchedImage.copy().also { img ->
 // ==================== 游戏循环 ====================
 
 // 按键 1-5 依次查看底图、地图 2 单层、内容掩码、打洞图、舞台，其余按键保持原状态
-private fun onKey(s: Int, key: String): Int = when (key) {
-    "1", "2", "3", "4", "5" -> key.toInt()
+private fun onKey(s: Int, e: KeyEvent): Int = when (e.keyCode) {
+    KeyEvent.VK_1, KeyEvent.VK_2, KeyEvent.VK_3, KeyEvent.VK_4, KeyEvent.VK_5 ->
+        e.keyCode - KeyEvent.VK_0
     else -> s
 }
 

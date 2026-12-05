@@ -6,6 +6,7 @@ import common.launch
 import common.loadImage
 import java.awt.Color
 import java.awt.Graphics2D
+import java.awt.event.KeyEvent
 import java.awt.image.BufferedImage
 
 /* 例 2：图样拼贴，用 16×16 图样和两张 37×27 地图拼出画面，按键 1/2 切换地图
@@ -129,9 +130,9 @@ private val stage2 = buildStage(::map2)
 // ==================== 游戏循环 ====================
 
 // 按键 1/2 切换地图，其余按键保持原状态
-private fun onKey(s: Int, key: String): Int = when (key) {
-    "1" -> 1
-    "2" -> 2
+private fun onKey(s: Int, e: KeyEvent): Int = when (e.keyCode) {
+    KeyEvent.VK_1 -> 1
+    KeyEvent.VK_2 -> 2
     else -> s
 }
 
