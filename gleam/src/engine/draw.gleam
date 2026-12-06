@@ -1,20 +1,41 @@
 //// 画面词汇
 ////
-//// 一帧画面是一个列表，列表里的每一项是往画面上画的一笔，引擎按列表的次序依次执行
+//// 一帧画面 Scene 是按先后次序排好的一笔笔 Draw，引擎按次序依次画到画布上
+//// 例题用管道一行画一笔：从 empty_scene 起步，每个绘制函数收下前面的画面，返回接上新的一笔的画面
 //// 例题只用这个模块描述画面，不接触画布
 
-import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
-import gleam/string
 
 /// 点：横坐标、纵坐标
-pub type Point =
-  #(Int, Int)
+pub type Position {
+  Position(x: Int, y: Int)
+}
+
+/// 长宽：宽、高
+pub type Size {
+  Size(w: Int, h: Int)
+}
 
 /// 矩形：横坐标、纵坐标、宽、高
-pub type Rect =
-  #(Int, Int, Int, Int)
+pub type Rect {
+  Rect(left: Int, top: Int, w: Int, h: Int)
+}
+
+/// 横坐标 x、纵坐标 y 的点
+pub fn pos(x: Int, y: Int) -> Position {
+  Position(x, y)
+}
+
+/// 宽 w、高 h 的长宽
+pub fn size(w: Int, h: Int) -> Size {
+  Size(w, h)
+}
+
+/// 左上角在 (left top)、宽 w、高 h 的矩形
+pub fn rect(left: Int, top: Int, w: Int, h: Int) -> Rect {
+  Rect(left, top, w, h)
+}
 
 /// 颜色：红、绿、蓝三个分量，各取 0 至 255
 pub type Colour {
@@ -79,7 +100,7 @@ pub type Source {
   /// 按登记的名字引用一张图片
   Asset(name: String)
   /// 离屏位图：按步骤画出内容后当作一张图使用，新位图是黑色的
-  Bitmap(size: #(Int, Int), steps: List(Draw))
+  Bitmap(size: Size, steps: List(Draw))
 }
 
 /// 合成模式：新画上的像素怎样与画面上原有的像素合并
@@ -137,9 +158,9 @@ pub type Shape {
   /// 椭圆，画在外接矩形里
   Oval(area: Rect)
   /// 多边形：各顶点依次相连后首尾闭合
-  Polygon(points: List(Point))
+  Polygon(points: List(Position))
   /// 折线：各顶点依次相连，首尾不闭合
-  Polyline(points: List(Point))
+  Polyline(points: List(Position))
 }
 
 /// 泛洪填充的边界
@@ -152,48 +173,160 @@ pub type FloodStyle {
 
 /// 一笔：往画面上做的一步
 pub type Draw {
-  /// 把图源的一块按原尺寸贴到画面上，按合成模式与画面上已有的像素合并
-  Copy(op: RasterOp, source: Source, from: Rect, to: Point)
-  /// 把图源的一块缩放后贴满目标矩形
-  Stretch(source: Source, from: Rect, to: Rect)
+  /// 取图源 source 上 from 那一块，按原尺寸贴到画布的 to 处
+  /// 按合成模式与画面上已有的像素合并
+  Copy(op: RasterOp, source: Source, to: Position, from: Rect)
+  /// 取图源 source 上 from 那一块，缩放后贴满画布上的 to
+  Stretch(source: Source, to: Rect, from: Rect)
   /// 贴图时把图源里的一种颜色换成另一种
-  Recolour(source: Source, from: Rect, to: Point, key: Colour, colour: Colour)
+  Recolour(
+    source: Source,
+    to: Position,
+    from: Rect,
+    key: Colour,
+    colour: Colour,
+  )
   /// 把一块矩形涂成纯色或图案，按合成模式合并
   Fill(area: Rect, paint: Paint, op: RasterOp)
   /// 用画笔画一条线段
-  Line(from: Point, to: Point, pen: Pen)
+  Line(from: Position, to: Position, pen: Pen)
   /// 画一个形状，可以带填充，也可以只描边
   Shape(shape: Shape, fill: Option(Paint), pen: Option(Pen))
   /// 从一点开始向四周填充成一种颜色，填到哪儿为止由 FloodStyle 决定
-  Flood(seed: Point, colour: Colour, style: FloodStyle)
+  Flood(seed: Position, colour: Colour, style: FloodStyle)
   /// 写一行字，位置是字的左上角
-  Text(text: String, at: Point, size: Int, colour: Colour)
+  Text(text: String, at: Position, size: Int, colour: Colour)
 }
 
-/// 覆盖整张图源的矩形
-pub fn whole(width: Int, height: Int) -> Rect {
-  #(0, 0, width, height)
+// ==================== 画面 ====================
+
+/// 画面：按先后次序排好的一笔笔绘制，后面的盖在前面的上面
+pub type Scene =
+  List(Draw)
+
+/// 空场景：还没有任何绘制
+pub fn empty_scene() -> Scene {
+  []
+}
+
+/// 贴图，原样覆盖：取图源 source 上 from 那一块，贴到 to 处
+pub fn copy(scene: Scene, source: Source, to: Position, from: Rect) -> Scene {
+  list.append(scene, [Copy(SrcCopy, source, to, from)])
+}
+
+/// 贴图，取图源 source 上 from 那一块，贴到 to 处，按合成模式与画面上已有的像素合并
+pub fn copy_with(
+  scene: Scene,
+  op: RasterOp,
+  source: Source,
+  to: Position,
+  from: Rect,
+) -> Scene {
+  list.append(scene, [Copy(op, source, to, from)])
+}
+
+/// 取图源 source 上 from 那一块，缩放后贴满画布上的 to
+pub fn stretch(scene: Scene, source: Source, to: Rect, from: Rect) -> Scene {
+  list.append(scene, [Stretch(source, to, from)])
+}
+
+/// 贴图，取图源 source 上 from 那一块，贴到 to 处，把其中的 key 色换成 colour
+pub fn recolour(
+  scene: Scene,
+  source: Source,
+  to: Position,
+  from: Rect,
+  key: Colour,
+  colour: Colour,
+) -> Scene {
+  list.append(scene, [Recolour(source, to, from, key, colour)])
+}
+
+/// 把一块矩形涂成纯色或图案，原样覆盖
+pub fn fill(scene: Scene, area: Rect, paint: Paint) -> Scene {
+  list.append(scene, [Fill(area, paint, SrcCopy)])
+}
+
+/// 把一块矩形涂成纯色或图案，按合成模式合并
+pub fn fill_with(
+  scene: Scene,
+  area: Rect,
+  paint: Paint,
+  op: RasterOp,
+) -> Scene {
+  list.append(scene, [Fill(area, paint, op)])
+}
+
+/// 画一条线段
+pub fn line(scene: Scene, from: Position, to: Position, pen: Pen) -> Scene {
+  list.append(scene, [Line(from, to, pen)])
+}
+
+/// 画一个形状，可以带填充，也可以只描边
+pub fn shape(
+  scene: Scene,
+  form: Shape,
+  inside: Option(Paint),
+  pen: Option(Pen),
+) -> Scene {
+  list.append(scene, [Shape(form, inside, pen)])
+}
+
+/// 泛洪填充
+pub fn flood(
+  scene: Scene,
+  seed: Position,
+  colour: Colour,
+  style: FloodStyle,
+) -> Scene {
+  list.append(scene, [Flood(seed, colour, style)])
+}
+
+/// 写一行字，位置是字的左上角
+pub fn text(
+  scene: Scene,
+  words: String,
+  at: Position,
+  size: Int,
+  colour: Colour,
+) -> Scene {
+  list.append(scene, [Text(words, at, size, colour)])
+}
+
+/// 把后面的一段画面接到画面上
+pub fn paste(scene: Scene, rest: Scene) -> Scene {
+  list.append(scene, rest)
+}
+
+/// 对每一项各画一笔或几笔，按次序接成一段画面
+pub fn each(items: List(a), draw_item: fn(a) -> Scene) -> Scene {
+  list.flatten(list.map(items, draw_item))
+}
+
+/// 指定尺寸的空白位图：还没有任何绘制，整张是黑色的
+pub fn empty_bitmap(size: Size) -> Source {
+  Bitmap(size, empty_scene())
+}
+
+/// 造一张位图：交给 draw_on 的是一块空白的画面，在上面画完的内容就是这张位图
+pub fn create_bitmap(size: Size, draw_on: fn(Scene) -> Scene) -> Source {
+  Bitmap(size, draw_on(empty_scene()))
 }
 
 /// 矩形左上角的点
-pub fn at(rect: Rect) -> Point {
-  let #(x, y, _, _) = rect
-  #(x, y)
+pub fn at(rect: Rect) -> Position {
+  pos(rect.left, rect.top)
 }
 
 /// 序号为 index 的格子所在的矩形：每行 columns 个格子，格子边长 size，从左上角起按行数
 pub fn cell(index: Int, columns: Int, size: Int) -> Rect {
   let x = index % columns * size
   let y = index / columns * size
-  #(x, y, size, size)
+  rect(x, y, size, size)
 }
 
-/// 按行列铺满一块区域：对第 x 列第 y 行的格子各画一笔，按行依次排进列表
-pub fn grid(
-  columns: Int,
-  rows: Int,
-  draw_cell: fn(Int, Int) -> Draw,
-) -> List(Draw) {
+/// 按行列铺满一块区域：对第 x 列第 y 行的格子各画一笔，按行列次序接成一段画面
+pub fn grid(columns: Int, rows: Int, draw_cell: fn(Int, Int) -> Draw) -> Scene {
   list.repeat(0, rows)
   |> list.index_map(fn(_, y) {
     list.repeat(0, columns)
@@ -202,33 +335,9 @@ pub fn grid(
   |> list.flatten
 }
 
-// ==================== 地图文字 ====================
-
-/// 把地图文字解码成图样编号：文字一行对应一排格子，每格是一个十进制数，空格隔开
-pub fn map_rows(text: String) -> List(List(Int)) {
-  text
-  |> string.trim
-  |> string.split(
-    "
-",
-  )
-  |> list.map(fn(line) {
-    line
-    |> string.trim
-    |> string.split(" ")
-    |> list.map(decimal)
-  })
-}
-
-// 文字里的一个十进制数
-fn decimal(text: String) -> Int {
-  let assert Ok(value) = int.parse(text)
-  value
-}
-
 /// 画面里引用到的第一张不在登记表里的图片名，离屏位图里的步骤也算在内
 pub fn unknown_asset(
-  draws: List(Draw),
+  draws: Scene,
   known: fn(String) -> Bool,
 ) -> Option(String) {
   list.find_map(draws, fn(step) { unknown_in(step, known) })

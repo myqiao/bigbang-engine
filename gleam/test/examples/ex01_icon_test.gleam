@@ -12,7 +12,7 @@ pub fn icon_moves_test() {
 
 // 图标左上角碰到底板的四条边时方向反过来
 pub fn icon_bounces_test() {
-  let #(left, top, width, height) = example.panel
+  let draw.Rect(left, top, width, height) = example.panel_rect()
   let size = example.icon_size
   let left_hit = example.update(example.Model(left, 100, -1, 1))
   assert left_hit.x_add == 1
@@ -27,7 +27,7 @@ pub fn icon_bounces_test() {
 
 // 离边缘还有一格时方向不变
 pub fn icon_keeps_direction_test() {
-  let #(left, _, _, _) = example.panel
+  let draw.Rect(left, _, _, _) = example.panel_rect()
   let next = example.update(example.Model(left + 1, 100, -1, 1))
   assert next.x_add == -1
 }
@@ -37,15 +37,16 @@ pub fn icon_frame_test() {
   let frame = example.render(example.Model(320, 240, 1, 1))
   assert frame
     == [
-      draw.Stretch(draw.Asset("panel"), draw.whole(240, 180), #(
-        24,
-        24,
-        592,
-        432,
-      )),
-      draw.Copy(draw.SrcCopy, draw.Asset("icon"), draw.whole(32, 32), #(
-        320,
-        240,
-      )),
+      draw.Stretch(
+        draw.Asset("panel"),
+        example.panel_rect(),
+        draw.rect(0, 0, 240, 180),
+      ),
+      draw.Copy(
+        draw.SrcCopy,
+        draw.Asset("icon"),
+        draw.pos(320, 240),
+        draw.rect(0, 0, 32, 32),
+      ),
     ]
 }

@@ -1,8 +1,8 @@
 //// 例 1：图标弹跳，图标在底板范围内移动，碰到边缘就反弹
 //// 运行：打开 index.html?ex=ex01
 
-import engine.{Background, Form, launch}
-import engine/draw.{type Draw}
+import engine.{Form, launch}
+import engine/draw.{type Scene, Asset, rect, pos, empty_scene, stretch, copy}
 import gleam/option.{None}
 
 // ==================== 尺寸常量 ====================
@@ -13,10 +13,9 @@ pub const width = 640
 pub const height = 480
 
 // 底板的位置和尺寸（像素）：横坐标、纵坐标、宽、高，在画布上居中
-pub const panel = #(24, 24, 592, 432)
-
-// 底板原图的宽和高（像素），显示时拉伸到底板的尺寸
-const panel_image = #(240, 180)
+pub fn panel_rect() -> draw.Rect {
+  draw.rect(24, 24, 592, 432)
+}
 
 // 图标的边长（像素），图标是正方形
 pub const icon_size = 32
@@ -30,39 +29,30 @@ pub type Model {
 
 // 每拍先按图标所在位置调整移动方向，再把图标移动一步
 pub fn update(model: Model) -> Model {
-  let #(left, top, panel_width, panel_height) = panel
-  let x_add = bounce(model.x, model.x_add, left, left + panel_width - icon_size)
-  let y_add = bounce(model.y, model.y_add, top, top + panel_height - icon_size)
+  let draw.Rect(left, top, w, h) = panel_rect()
+  let x_add = bounce(model.x, model.x_add, left, left + w - icon_size)
+  let y_add = bounce(model.y, model.y_add, top, top + h - icon_size)
   Model(model.x + x_add, model.y + y_add, x_add, y_add)
 }
 
 // 图标左上角到达 low 时改成正向，到达 high 时改成反向，其余情况保持原方向
 fn bounce(position: Int, direction: Int, low: Int, high: Int) -> Int {
-  case position <= low, position >= high {
-    True, _ -> 1
-    _, True -> -1
-    _, _ -> direction
+  case position <= low || position >= high {
+    True -> -direction
+    False -> direction
   }
 }
 
 // 先画底板，再画处于当前位置的图标
-pub fn render(model: Model) -> List(Draw) {
-  let #(left, top, panel_width, panel_height) = panel
-  let #(image_width, image_height) = panel_image
-  [
-    draw.Stretch(draw.Asset("panel"), draw.whole(image_width, image_height), #(
-      left,
-      top,
-      panel_width,
-      panel_height,
-    )),
-    draw.Copy(
-      draw.SrcCopy,
-      draw.Asset("icon"),
-      draw.whole(icon_size, icon_size),
-      #(model.x, model.y),
-    ),
-  ]
+pub fn render(model: Model) -> Scene {
+  // 底板原图在整个图片里的位置和尺寸（像素），显示时拉伸到底板的尺寸
+  let dest_rect = panel_rect()
+  let src_rect = rect(0, 0, 240, 180)
+  let icon_rect = rect(0, 0, icon_size, icon_size)
+  empty_scene()
+  |> draw.fill(rect(0, 0, width, height), draw.Solid(draw.silver))
+  |> stretch(Asset("panel"), dest_rect, src_rect)
+  |> copy(Asset("icon"), pos(model.x, model.y), icon_rect)
 }
 
 // ==================== 运行入口 ====================
@@ -71,14 +61,14 @@ pub fn main() {
   launch(
     Form(
       title: "例 1：图标弹跳",
-      background: Background(width, height, draw.silver),
+      background: #(width, height, draw.black),
       interval: 50,
       init: Model(320, 240, 1, 1),
       update: update,
       render: render,
       on_key: None,
       on_mouse: None,
-      hint: "",
+      hint: "例 1：图标弹跳",
       assets: [
         #("panel", "assets/ex01/image1.png"),
         #("icon", "assets/ex01/image2.png"),

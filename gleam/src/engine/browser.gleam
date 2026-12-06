@@ -18,6 +18,14 @@ pub fn mount(canvas: Canvas) -> Canvas
 @external(javascript, "./browser.ffi.mjs", "setTitle")
 pub fn set_title(title: String) -> Nil
 
+/// 用画布底色刷整个页面
+@external(javascript, "./browser.ffi.mjs", "setPageBackground")
+pub fn set_page_background(colour: String) -> Nil
+
+/// 在画布下方写一行提示
+@external(javascript, "./browser.ffi.mjs", "setHint")
+pub fn set_hint(text: String, colour: String) -> Nil
+
 /// 加载一张图片，成功时把图片交给第二个参数，失败时调用第三个参数
 @external(javascript, "./browser.ffi.mjs", "loadImage")
 pub fn load_image(

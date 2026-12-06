@@ -5,7 +5,7 @@
 
 import engine/assets.{type Images}
 import engine/browser
-import engine/draw.{type Draw}
+import engine/draw
 import engine/paint
 import engine/render
 import gleam/int
@@ -15,9 +15,24 @@ import gleam/option.{type Option, None, Some}
 // 一帧最多折算的时间（毫秒），页面切到后台再回来时不会一次补很多拍
 const max_frame = 100
 
-/// 画布的宽、高和底色
-pub type Background {
+// 画布的宽、高和底色
+type Background {
   Background(width: Int, height: Int, colour: draw.Colour)
+}
+
+// 把例题给的宽、高、底色装进引擎自己的类型
+fn make_background(spec: #(Int, Int, draw.Colour)) -> Background {
+  let #(width, height, colour) = spec
+  Background(width, height, colour)
+}
+
+// 与底色反差最大的文字颜色：亮底用黑字，暗底用白字
+fn contrast_colour(colour: draw.Colour) -> draw.Colour {
+  let draw.Rgb(r, g, b) = colour
+  case r * 299 + g * 587 + b * 114 > 128000 {
+    True -> draw.black
+    False -> draw.white
+  }
 }
 
 /// 鼠标动作
@@ -33,19 +48,19 @@ pub type Form(model) {
     // 窗口标题
     title: String,
     // 画布的宽、高和底色
-    background: Background,
+    background: #(Int, Int, draw.Colour),
     // 每拍间隔（毫秒），每走一拍调用一次 update
     interval: Int,
     // 初始状态
     init: model,
     // 每拍推进一次状态
     update: fn(model) -> model,
-    // 由当前状态给出这一帧的画面清单
-    render: fn(model) -> List(Draw),
+    // 由当前状态画出这一帧的画面
+    render: fn(model) -> draw.Scene,
     // 按键处理，参数是按键的名字，不用键盘时填 None
     on_key: Option(fn(model, String) -> model),
     // 鼠标处理，参数是画布上的坐标和动作，不用鼠标时填 None
-    on_mouse: Option(fn(model, draw.Point, MouseAction) -> model),
+    on_mouse: Option(fn(model, draw.Position, MouseAction) -> model),
     // 写在画面左下角的一行操作提示，不需要时留空串
     hint: String,
     // 要加载的图片：名字和路径，画面清单按名字引用
@@ -66,10 +81,15 @@ type Loop(model) {
 
 /// 启动一道例题：建画布、加载图片，然后进入主循环
 pub fn launch(form: Form(model)) -> Nil {
-  let canvas =
-    browser.create_canvas(form.background.width, form.background.height)
+  let background = make_background(form.background)
+  let canvas = browser.create_canvas(background.width, background.height)
   let canvas = browser.mount(canvas)
   browser.set_title(form.title)
+  browser.set_page_background(paint.css(background.colour))
+  case form.hint {
+    "" -> Nil
+    _ -> browser.set_hint(form.hint, paint.css(contrast_colour(background.colour)))
+  }
   assets.load(form.assets, assets.empty(), fn(images) {
     start(canvas, form, images)
   })
@@ -82,7 +102,7 @@ fn start(canvas: browser.Canvas, form: Form(model), images: Images) -> Nil {
     failures ->
       report(
         canvas,
-        form.background,
+        make_background(form.background),
         list.map(failures, fn(failure) {
           let #(name, url) = failure
           "图片加载失败：" <> name <> "（" <> url <> "）"
@@ -186,7 +206,7 @@ fn call_mouse(
     _ -> Move
   }
   case form.on_mouse {
-    Some(on_mouse) -> on_mouse(model, #(x, y), kind)
+    Some(on_mouse) -> on_mouse(model, draw.pos(x, y), kind)
     None -> model
   }
 }
@@ -219,18 +239,17 @@ fn show(
   model: model,
 ) -> Result(render.Cache, Nil) {
   let draws = form.render(model)
-  let background = form.background
+  let background = make_background(form.background)
   let unknown = draw.unknown_asset(draws, fn(name) { assets.has(images, name) })
   case unknown {
     None ->
       Ok(render.frame(
         canvas,
-        #(background.width, background.height),
+        draw.size(background.width, background.height),
         background.colour,
         images,
         cache,
         draws,
-        form.hint,
       ))
     Some(name) -> {
       report(canvas, background, ["画面引用了没有登记的图片：" <> name])

@@ -1,8 +1,8 @@
 //// 例 4：大型图像的四向卷动，一幅 256×256 格的世界地图朝四个方向循环滚动
 //// 运行：打开 index.html?ex=ex04，方向键滚动，空格停止
 
-import engine.{Background, Form, launch}
-import engine/draw.{type Draw, type Rect}
+import engine.{Form, launch}
+import engine/draw
 import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
@@ -101,14 +101,14 @@ fn wrap(cell: Int) -> Int {
 }
 
 // 窗口点阵图：从世界里的 (map_x map_y) 格起，取 window_columns 列 window_rows 行图样
-fn window_tiles(map_x: Int, map_y: Int) -> List(Draw) {
+fn window_tiles(map_x: Int, map_y: Int) -> draw.Scene {
   draw.grid(window_columns, window_rows, fn(x, y) {
     let number = tile_no(wrap(map_x + x), wrap(map_y + y))
     draw.Copy(
       draw.SrcCopy,
       draw.Asset("tiles"),
+      draw.pos(x * tile, y * tile),
       draw.cell(number, sheet_columns, tile),
-      #(x * tile, y * tile),
     )
   })
 }
@@ -182,14 +182,15 @@ fn steer(model: Model, direction: Direction) -> Model {
 }
 
 // 从窗口点阵图上裁出视口那么大的一块，贴到画面左上角
-pub fn view_rect(model: Model) -> Rect {
-  #(model.dx, model.dy, view_columns * tile, view_rows * tile)
+pub fn view_rect(model: Model) -> draw.Rect {
+  draw.rect(model.dx, model.dy, view_columns * tile, view_rows * tile)
 }
 
-pub fn render(model: Model) -> List(Draw) {
-  let size = #(window_columns * tile, window_rows * tile)
+pub fn render(model: Model) -> draw.Scene {
+  let size = draw.size(window_columns * tile, window_rows * tile)
   let window = draw.Bitmap(size, window_tiles(model.map_x, model.map_y))
-  [draw.Copy(draw.SrcCopy, window, view_rect(model), #(0, 0))]
+  draw.empty_scene()
+  |> draw.copy(window, draw.pos(0, 0), view_rect(model))
 }
 
 // ==================== 运行入口 ====================
@@ -198,7 +199,7 @@ pub fn main() {
   launch(
     Form(
       title: "例 4：大型图像的四向卷动",
-      background: Background(640, 480, draw.silver),
+      background: #(640, 480, draw.silver),
       interval: 20,
       init: Model(109, 114, scroll_start, scroll_start, Stopped, Stopped),
       update: update,

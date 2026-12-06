@@ -30,33 +30,20 @@ pub fn new_cache() -> Cache {
   Cache([])
 }
 
-/// 画一帧：整幅铺上底色，按次序画每一笔，最后在左下角写提示
+/// 画一帧：整幅铺上底色，按次序画每一笔
 /// 返回值是留给下一帧的缓存
 pub fn frame(
   canvas: browser.Canvas,
-  size: #(Int, Int),
+  size: draw.Size,
   background: draw.Colour,
   images: Images,
   cache: Cache,
-  draws: List(draw.Draw),
-  hint: String,
+  draws: draw.Scene,
 ) -> Cache {
-  let #(width, height) = size
+  let draw.Size(width, height) = size
   browser.fill_rect(canvas, 0, 0, width, height, paint.css(background))
   let state =
     list.fold(draws, State(canvas, images, cache.entries, []), paint_step)
-  case hint {
-    "" -> Nil
-    _ ->
-      browser.write_text(
-        canvas,
-        hint,
-        16,
-        height - 24,
-        14,
-        paint.css(draw.black),
-      )
-  }
   Cache(state.used)
 }
 
@@ -65,10 +52,10 @@ pub fn frame(
 // 清单里的一笔
 fn paint_step(state: State, step: draw.Draw) -> State {
   case step {
-    draw.Copy(op, source, from, to) -> copy(state, op, source, from, to)
-    draw.Stretch(source, from, to) -> stretch(state, source, from, to)
-    draw.Recolour(source, from, to, key, colour) ->
-      recolour(state, source, from, to, key, colour)
+    draw.Copy(op, source, to, from) -> copy(state, op, source, to, from)
+    draw.Stretch(source, to, from) -> stretch(state, source, to, from)
+    draw.Recolour(source, to, from, key, colour) ->
+      recolour(state, source, to, from, key, colour)
     draw.Fill(area, fill, op) -> fill_area(state, area, fill, op)
     draw.Line(from, to, pen) -> line(state, from, to, pen)
     draw.Shape(outline, fill, pen) -> shape(state, outline, fill, pen)
@@ -81,12 +68,12 @@ fn copy(
   state: State,
   op: draw.RasterOp,
   source: draw.Source,
+  to: draw.Position,
   from: draw.Rect,
-  to: draw.Point,
 ) -> State {
   let #(state, bitmap) = materialise(state, source)
-  let #(x, y, width, height) = from
-  let #(dx, dy) = to
+  let draw.Rect(x, y, width, height) = from
+  let draw.Position(dx, dy) = to
   case paint.direct(op) {
     True -> {
       browser.copy_rect(
@@ -104,32 +91,38 @@ fn copy(
       state
     }
     False ->
-      blend(state, #(dx, dy, width, height), False, paint.merger(op), fn(draft) {
-        browser.copy_rect(
-          draft,
-          bitmap,
-          x,
-          y,
-          width,
-          height,
-          0,
-          0,
-          width,
-          height,
-        )
-      })
+      blend(
+        state,
+        draw.rect(dx, dy, width, height),
+        False,
+        paint.merger(op),
+        fn(draft) {
+          browser.copy_rect(
+            draft,
+            bitmap,
+            x,
+            y,
+            width,
+            height,
+            0,
+            0,
+            width,
+            height,
+          )
+        },
+      )
   }
 }
 
 fn stretch(
   state: State,
   source: draw.Source,
-  from: draw.Rect,
   to: draw.Rect,
+  from: draw.Rect,
 ) -> State {
   let #(state, bitmap) = materialise(state, source)
-  let #(sx, sy, sw, sh) = from
-  let #(dx, dy, dw, dh) = to
+  let draw.Rect(sx, sy, sw, sh) = from
+  let draw.Rect(dx, dy, dw, dh) = to
   browser.copy_rect(state.canvas, bitmap, sx, sy, sw, sh, dx, dy, dw, dh)
   state
 }
@@ -137,17 +130,17 @@ fn stretch(
 fn recolour(
   state: State,
   source: draw.Source,
+  to: draw.Position,
   from: draw.Rect,
-  to: draw.Point,
   key: draw.Colour,
   colour: draw.Colour,
 ) -> State {
   let #(state, bitmap) = materialise(state, source)
-  let #(x, y, width, height) = from
-  let #(dx, dy) = to
+  let draw.Rect(x, y, width, height) = from
+  let draw.Position(dx, dy) = to
   blend(
     state,
-    #(dx, dy, width, height),
+    draw.rect(dx, dy, width, height),
     False,
     paint.recolour(key, colour),
     fn(draft) {
@@ -162,7 +155,7 @@ fn fill_area(
   fill: draw.Paint,
   op: draw.RasterOp,
 ) -> State {
-  let #(x, y, width, height) = area
+  let draw.Rect(x, y, width, height) = area
   case fill, paint.direct(op) {
     draw.Solid(colour), True -> {
       browser.fill_rect(state.canvas, x, y, width, height, paint.css(colour))
@@ -183,22 +176,23 @@ fn fill_area(
 
 fn line(
   state: State,
-  from: draw.Point,
-  to: draw.Point,
+  from: draw.Position,
+  to: draw.Position,
   pen: draw.Pen,
 ) -> State {
-  let #(x1, y1) = from
-  let #(x2, y2) = to
+  let draw.Position(x1, y1) = from
+  let draw.Position(x2, y2) = to
   let draw.Pen(colour, width, mode) = pen
   let pad = width / 2 + 2
   let left = int.min(x1, x2) - pad
   let top = int.min(y1, y2) - pad
-  let area = #(
-    left,
-    top,
-    int.absolute_value(x2 - x1) + 2 * pad,
-    int.absolute_value(y2 - y1) + 2 * pad,
-  )
+  let area =
+    draw.rect(
+      left,
+      top,
+      int.absolute_value(x2 - x1) + 2 * pad,
+      int.absolute_value(y2 - y1) + 2 * pad,
+    )
   blend(state, area, False, paint.merger(mode), fn(draft) {
     browser.line(
       draft,
@@ -231,7 +225,7 @@ fn shape(
   case bounds(shape, pen) {
     None -> state
     Some(area) -> {
-      let #(left, top, _, _) = area
+      let draw.Rect(left, top, _, _) = area
       // 填充铺满整个形状，描边再压在上面
       let state = case fill {
         Some(draw.Solid(colour)) ->
@@ -271,11 +265,11 @@ type Stroke {
 // 边界模式填到边界色为止，表面模式只填与表面色相同的连通区域
 fn flood(
   state: State,
-  seed: draw.Point,
+  seed: draw.Position,
   colour: draw.Colour,
   style: draw.FloodStyle,
 ) -> State {
-  let #(x, y) = seed
+  let draw.Position(x, y) = seed
   let #(kind, reference) = case style {
     draw.Boundary(edge) -> #(0, edge)
     draw.Surface(tone) -> #(1, tone)
@@ -294,11 +288,11 @@ fn flood(
 fn write(
   state: State,
   text: String,
-  at: draw.Point,
+  at: draw.Position,
   size: Int,
   colour: draw.Colour,
 ) -> State {
-  let #(x, y) = at
+  let draw.Position(x, y) = at
   browser.write_text(state.canvas, text, x, y, size, paint.css(colour))
   state
 }
@@ -310,29 +304,29 @@ fn bounds(shape: draw.Shape, pen: Option(draw.Pen)) -> Option(draw.Rect) {
     None -> 0
   }
   case shape {
-    draw.Rectangle(#(x, y, width, height)) ->
-      Some(#(x - pad, y - pad, width + 2 * pad, height + 2 * pad))
-    draw.Oval(#(x, y, width, height)) ->
-      Some(#(x - pad, y - pad, width + 2 * pad, height + 2 * pad))
+    draw.Rectangle(draw.Rect(x, y, width, height)) ->
+      Some(draw.rect(x - pad, y - pad, width + 2 * pad, height + 2 * pad))
+    draw.Oval(draw.Rect(x, y, width, height)) ->
+      Some(draw.rect(x - pad, y - pad, width + 2 * pad, height + 2 * pad))
     draw.Polygon(points) -> span(points, pad)
     draw.Polyline(points) -> span(points, pad)
   }
 }
 
 // 一组点连同四周 pad 像素的包围盒，没有点时没有范围
-fn span(points: List(draw.Point), pad: Int) -> Option(draw.Rect) {
+fn span(points: List(draw.Position), pad: Int) -> Option(draw.Rect) {
   case points {
     [] -> None
-    [#(x0, y0), ..] -> {
+    [draw.Position(x0, y0), ..] -> {
       let left =
-        points |> list.map(fn(point) { point.0 }) |> list.fold(x0, int.min)
+        points |> list.map(fn(point) { point.x }) |> list.fold(x0, int.min)
       let top =
-        points |> list.map(fn(point) { point.1 }) |> list.fold(y0, int.min)
+        points |> list.map(fn(point) { point.y }) |> list.fold(y0, int.min)
       let right =
-        points |> list.map(fn(point) { point.0 }) |> list.fold(x0, int.max)
+        points |> list.map(fn(point) { point.x }) |> list.fold(x0, int.max)
       let bottom =
-        points |> list.map(fn(point) { point.1 }) |> list.fold(y0, int.max)
-      Some(#(
+        points |> list.map(fn(point) { point.y }) |> list.fold(y0, int.max)
+      Some(draw.rect(
         left - pad,
         top - pad,
         right - left + 1 + 2 * pad,
@@ -352,11 +346,11 @@ fn trace(
   thickness: Int,
 ) -> Bool {
   case shape {
-    draw.Rectangle(#(x, y, width, height)) -> {
+    draw.Rectangle(draw.Rect(x, y, width, height)) -> {
       browser.rect_path(draft, x - left, y - top, width, height, thickness)
       False
     }
-    draw.Oval(#(x, y, width, height)) -> {
+    draw.Oval(draw.Rect(x, y, width, height)) -> {
       browser.oval_path(draft, x - left, y - top, width, height, thickness)
       False
     }
@@ -374,14 +368,14 @@ fn trace(
 // 顶点依次连成路径，奇数线宽时顶点挪到像素中心上
 fn path(
   draft: browser.Canvas,
-  points: List(draw.Point),
+  points: List(draw.Position),
   left: Int,
   top: Int,
   thickness: Int,
 ) -> Nil {
   browser.path_begin(draft)
   list.each(points, fn(point) {
-    browser.path_point(draft, point.0 - left, point.1 - top, thickness)
+    browser.path_point(draft, point.x - left, point.y - top, thickness)
   })
 }
 
@@ -398,7 +392,7 @@ fn blend(
   combine: fn(Int, Int) -> Int,
   paint_draft: fn(browser.Canvas) -> Nil,
 ) -> State {
-  let #(x, y, width, height) = area
+  let draw.Rect(x, y, width, height) = area
   browser.scratch(width, height) |> paint_draft
   browser.merge(state.canvas, x, y, width, height, direct, combine)
   state
@@ -427,10 +421,10 @@ fn materialise(state: State, source: draw.Source) -> #(State, browser.Bitmap) {
 fn rasterise(
   state: State,
   source: draw.Source,
-  size: #(Int, Int),
-  steps: List(draw.Draw),
+  size: draw.Size,
+  steps: draw.Scene,
 ) -> #(State, browser.Bitmap) {
-  let #(width, height) = size
+  let draw.Size(width, height) = size
   let canvas = browser.create_canvas(width, height)
   browser.fill_rect(canvas, 0, 0, width, height, paint.css(draw.black))
   let inner = State(canvas, state.images, state.kept, state.used)

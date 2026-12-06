@@ -4,41 +4,62 @@ import engine/draw
 import examples/ex02_pattern as example
 import gleam/list
 
-// 数字键 1 把第一张地图的 999 个图样贴上，第一块图样在第 0 格
+// 第一张地图有 999 格，第一格是 7 号图样
 pub fn first_map_test() {
-  let model = example.on_key(example.Model([]), "1")
+  let model = example.on_key(example.Model(draw.empty_scene()), "1")
   assert list.length(model.stage) == 999
   let assert Ok(first) = list.first(model.stage)
   assert first
-    == draw.Copy(draw.SrcCopy, draw.Asset("tiles"), #(112, 0, 16, 16), #(0, 0))
+    == draw.Copy(
+      draw.SrcCopy,
+      draw.Asset("tiles"),
+      draw.Position(0, 0),
+      draw.Rect(112, 0, 16, 16),
+    )
 }
 
-// 第二张地图的图样在图样表里的位置和舞台上的位置都对得上列排列的编号表
+// 3 号图样在第 6 列第 4 行，4 号图样在第 7 列第 4 行
 pub fn second_map_test() {
-  let model = example.on_key(example.Model([]), "2")
+  let model = example.on_key(example.Model(draw.empty_scene()), "2")
   assert list.length(model.stage) == 999
-  // 第 6 列第 4 行是 3 号图样，第 7 列第 4 行是 4 号图样
-  let three =
-    draw.Copy(draw.SrcCopy, draw.Asset("tiles"), #(48, 0, 16, 16), #(96, 64))
-  let four =
-    draw.Copy(draw.SrcCopy, draw.Asset("tiles"), #(64, 0, 16, 16), #(112, 64))
-  assert list.contains(model.stage, three)
-  assert list.contains(model.stage, four)
+  assert list.contains(
+    model.stage,
+    draw.Copy(
+      draw.SrcCopy,
+      draw.Asset("tiles"),
+      draw.Position(96, 64),
+      draw.Rect(48, 0, 16, 16),
+    ),
+  )
+  assert list.contains(
+    model.stage,
+    draw.Copy(
+      draw.SrcCopy,
+      draw.Asset("tiles"),
+      draw.Position(112, 64),
+      draw.Rect(64, 0, 16, 16),
+    ),
+  )
 }
 
-// 不认识的按键不改状态，后按的键把图样接着贴上去
+// 不认识的按键不改状态，后按的键把舞台换成对应地图
 pub fn keys_test() {
-  let blank = example.Model([])
+  let blank = example.Model(draw.empty_scene())
   assert example.on_key(blank, "x") == blank
   let twice = blank |> example.on_key("1") |> example.on_key("2")
-  assert list.length(twice.stage) == 1998
+  assert twice == example.on_key(blank, "2")
 }
 
 // 画面是把舞台点阵图整张贴到左上角
 pub fn frame_test() {
-  let stage = draw.Bitmap(#(592, 432), [])
-  assert example.render(example.Model([]))
+  let stage = draw.Bitmap(draw.Size(592, 432), [])
+  assert example.render(example.Model(draw.empty_scene()))
     == [
-      draw.Copy(draw.SrcCopy, stage, draw.whole(592, 432), #(0, 0)),
+      draw.Copy(
+        draw.SrcCopy,
+        stage,
+        draw.Position(0, 0),
+        draw.rect(0, 0, 592, 432),
+      ),
     ]
 }

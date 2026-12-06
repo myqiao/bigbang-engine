@@ -87,10 +87,14 @@ pub fn keys_test() {
 pub fn frame_test() {
   let model = example.Model(109, 114, 18, 16, example.Right, example.Right)
   let assert [only] = example.render(model)
-  let assert draw.Copy(draw.SrcCopy, draw.Bitmap(#(624, 464), steps), area, at) =
-    only
-  assert area == #(18, 16, 592, 432)
-  assert at == #(0, 0)
+  let assert draw.Copy(
+    draw.SrcCopy,
+    draw.Bitmap(draw.Size(624, 464), steps),
+    at,
+    area,
+  ) = only
+  assert area == draw.Rect(18, 16, 592, 432)
+  assert at == draw.Position(0, 0)
   assert list.length(steps) == 1131
   // 窗口左上角那一格
   let assert Ok(first) = list.first(steps)
@@ -99,7 +103,7 @@ pub fn frame_test() {
     == draw.Copy(
       draw.SrcCopy,
       draw.Asset("tiles"),
+      draw.Position(0, 0),
       draw.cell(number, 16, 16),
-      #(0, 0),
     )
 }

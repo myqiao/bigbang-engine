@@ -29,7 +29,11 @@ export function createCanvas(width, height) {
 
 // 把画布放进页面上 id 为 app 的元素，并在画布上监听鼠标
 export function mount(canvas) {
-  document.getElementById("app").replaceChildren(canvas)
+  const app = document.getElementById("app")
+  const stage = document.createElement("div")
+  stage.id = "stage"
+  stage.appendChild(canvas)
+  app.replaceChildren(stage)
   for (const [name, action] of Object.entries(mouseActions)) {
     canvas.addEventListener(name, (event) => {
       if (mouseHandler) {
@@ -43,6 +47,27 @@ export function mount(canvas) {
 // 设置页面标题
 export function setTitle(title) {
   document.title = title
+}
+
+// 用画布底色刷整个页面，页面留白和画布外的区域跟着一起变
+export function setPageBackground(colour) {
+  document.documentElement.style.background = colour
+  document.body.style.background = colour
+}
+
+// 在画布左下方写一行提示
+export function setHint(text, colour) {
+  const stage = document.getElementById("stage")
+  let hint = document.getElementById("hint")
+  if (!hint) {
+    hint = document.createElement("div")
+    hint.id = "hint"
+    hint.style.marginTop = "10px"
+    hint.style.font = "14px/1.5 system-ui, sans-serif"
+    stage.appendChild(hint)
+  }
+  hint.textContent = text
+  hint.style.color = colour
 }
 
 // 加载一张图片，成功时把图片交给 loaded，失败时调用 failed
