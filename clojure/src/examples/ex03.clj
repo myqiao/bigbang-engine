@@ -2,6 +2,7 @@
   (:require [common.form :as form]
             [common.images :refer [load-image]])
   (:import [java.awt Color Graphics2D Rectangle]
+           [java.awt.event KeyEvent]
            [java.awt.image BufferedImage]))
 
 ;; 例 3：图样的重叠与多重地图，两张地图叠成一张舞台，可逐键查看中间结果
@@ -206,10 +207,11 @@
 
 (defn- on-key
   "按键 1-5 依次查看模板、底图、地图 2 单层、打洞图、舞台，其余按键保持原状态"
-  [s key]
-  (case key
-    ("1" "2" "3" "4" "5") (Long/parseLong key)
-    s))
+  [s ^KeyEvent e]
+  (let [key-code (.getKeyCode e)]
+    (if (<= KeyEvent/VK_1 key-code KeyEvent/VK_5)
+      (- key-code KeyEvent/VK_0)
+      s)))
 
 (defn- render
   "按状态把对应阶段的图贴到窗体左上角"

@@ -2,7 +2,7 @@
   "窗体骨架与「状态-更新-渲染」循环：
    一道例题 = 一份 config（update/render 挂在配置上）+ launch。"
   (:import [java.awt Color Dimension Graphics Graphics2D]
-           [java.awt.event ActionListener KeyAdapter KeyEvent]
+           [java.awt.event ActionListener KeyAdapter]
            [javax.swing JFrame JPanel SwingUtilities Timer]))
 
 (defn launch
@@ -10,7 +10,7 @@
    config：{:title :background :interval :init :update :render :on-key}——
    background 是客户区 [宽 高 底色] 向量（底色可省，缺省白底）；
    init 是初始状态，update 每帧推进一步，render 画一帧，interval 是帧间隔（毫秒）；
-   on-key 可选，按键时按（状态、键名）返回新状态并触发重绘，键名同 KeyEvent/getKeyText，缺省不响应键盘。
+   on-key 可选，按键时按（状态、KeyEvent）返回新状态并触发重绘，缺省不响应键盘。
    Timer 与 paintComponent 都在 EDT 上执行，
    状态单线程读写无竞争。"
   [{:keys [title background interval init update render on-key]}]
@@ -40,7 +40,7 @@
               (proxy [KeyAdapter] []
                 (keyPressed [e]
                   ;; 按键处理：on-key 返回新状态并触发重绘
-                  (swap! state on-key (KeyEvent/getKeyText (.getKeyCode e)))
+                  (swap! state on-key e)
                   (.repaint board)))))
           (doto (Timer. interval
                         (reify ActionListener

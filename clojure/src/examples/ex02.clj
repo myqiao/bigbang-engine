@@ -2,6 +2,7 @@
   (:require [common.form :as form]
             [common.images :refer [load-image]])
   (:import [java.awt Color Graphics2D]
+           [java.awt.event KeyEvent]
            [java.awt.image BufferedImage]))
 
 ;; 例 2：图样拼贴，用 16×16 图样和两张 37×27 地图拼出画面，按键 1/2 切换地图
@@ -141,12 +142,13 @@
 ;; ==================== 游戏循环 ====================
 
 (defn- on-key
-  "按键 1/2 切换地图，其余按键保持原状态"
-  [s key]
-  (case key
-    "1" 1
-    "2" 2
-    s))
+  "按下 1/2 键切换地图，其余按键保持原状态"
+  [s ^KeyEvent e]
+  (let [key-code (.getKeyCode e)]
+    (cond
+      (= key-code KeyEvent/VK_1) 1
+      (= key-code KeyEvent/VK_2) 2
+      :else s)))
 
 (defn- render
   "渲染当前画面：把当前地图的舞台画布贴到窗体左上角"
