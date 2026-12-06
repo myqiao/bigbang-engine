@@ -177,8 +177,8 @@ pub fn mask_sheet() -> Source {
   let sheet = draw.Asset("tiles")
   let size = sheet_size()
   let whole = draw.rect(0, 0, size.w, size.h)
-  draw.create_bitmap(size, fn(bitmap) {
-    bitmap
+  draw.create_bitmap(size, fn(scene) {
+    scene
     |> draw.copy(sheet, draw.pos(0, 0), whole)
     |> draw.recolour(sheet, draw.pos(0, 0), whole, draw.white, draw.black)
     |> draw.copy_with(draw.MergePaint, sheet, draw.pos(0, 0), whole)
