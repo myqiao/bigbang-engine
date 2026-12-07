@@ -9,12 +9,12 @@ import gleam/option.{None, Some}
 
 // ==================== 尺寸常量 ====================
 
-pub const columns = 37
+pub const stage_columns = 37
 
-pub const rows = 27
+pub const stage_rows = 27
 
 // 图样边长（像素）
-pub const tile = 16
+pub const tile_size = 16
 
 // 图样表每行的图样数
 const sheet_columns = 16
@@ -120,16 +120,16 @@ pub type Model {
 
 // ==================== 贴图 ====================
 
-// 把编号为 number 的图样贴到一幅空画面上，放在第 x 列第 y 行的格子，编号为 0 的格子留空
-fn placed(number: Int, x: Int, y: Int) -> scene.Scene {
-  case number {
+// 把编号为 tile_id 的图样贴到一幅空画面上，放在第 x 列第 y 行的格子，编号为 0 的格子留空
+fn placed(tile_id: Int, x: Int, y: Int) -> scene.Scene {
+  case tile_id {
     0 -> scene.empty()
     _ ->
       scene.empty()
       |> scene.copy(
         draw.Asset("tiles"),
-        draw.pos(x * tile, y * tile),
-        draw.cell(number, sheet_columns, tile),
+        draw.pos(x * tile_size, y * tile_size),
+        draw.cell(tile_id, sheet_columns, tile_size),
       )
   }
 }
@@ -139,7 +139,7 @@ fn background_tiles() -> scene.Scene {
   background_map
   |> list.index_map(fn(row, x) {
     row
-    |> list.index_map(fn(number, y) { placed(number, x, y) })
+    |> list.index_map(fn(tile_id, y) { placed(tile_id, x, y) })
     |> list.flatten
   })
   |> list.flatten
@@ -150,7 +150,7 @@ fn foreground_tiles() -> scene.Scene {
   foreground_map
   |> list.index_map(fn(row, x) {
     row
-    |> list.index_map(fn(number, y) { overlaid(number, x, y) })
+    |> list.index_map(fn(tile_id, y) { overlaid(tile_id, x, y) })
     |> list.flatten
   })
   |> list.flatten
@@ -160,10 +160,10 @@ fn foreground_tiles() -> scene.Scene {
 // 第一步用去除模版把画面上这一格刷成白色，模版的黑色部分保持原样
 // 第二步和图样按位与，图样的白色部分不盖住画面，其余部分显出图样的颜色
 // 编号为 0 的格子留空
-fn overlaid(number: Int, x: Int, y: Int) -> scene.Scene {
-  let at = draw.pos(x * tile, y * tile)
-  let from = draw.cell(number, sheet_columns, tile)
-  case number {
+fn overlaid(tile_id: Int, x: Int, y: Int) -> scene.Scene {
+  let at = draw.pos(x * tile_size, y * tile_size)
+  let from = draw.cell(tile_id, sheet_columns, tile_size)
+  case tile_id {
     0 -> scene.empty()
     _ ->
       scene.empty()

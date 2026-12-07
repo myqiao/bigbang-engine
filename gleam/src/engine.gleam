@@ -154,7 +154,7 @@ fn advance(
     None -> 0
     Some(at) -> int.min(now - at, max_frame)
   }
-  let #(count, acc) = steps(loop.acc, elapsed, loop.form.interval)
+  let #(count, acc) = ticks(loop.acc, elapsed, loop.form.interval)
   let model = repeat(loop.form.update, loop.model, count)
   let next = Loop(..loop, model: model, acc: acc, at: Some(now))
   case count > 0 && model != loop.model {
@@ -221,7 +221,7 @@ fn repeat(update: fn(model) -> model, model: model, count: Int) -> model {
 }
 
 /// 固定步长的换算：累计的时间加上这一帧的间隔，能走几拍、余下多少毫秒
-pub fn steps(acc: Int, elapsed: Int, interval: Int) -> #(Int, Int) {
+pub fn ticks(acc: Int, elapsed: Int, interval: Int) -> #(Int, Int) {
   case interval > 0 {
     True -> {
       let total = acc + elapsed

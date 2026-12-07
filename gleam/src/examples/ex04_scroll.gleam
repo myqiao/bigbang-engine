@@ -32,7 +32,7 @@ pub type Model {
 // ==================== 尺寸常量 ====================
 
 // 图样边长（像素）
-pub const tile = 16
+pub const tile_size = 16
 
 // 窗口的横向图样数和纵向图样数，比视口各多两格
 pub const window_columns = 39
@@ -62,7 +62,7 @@ const sheet_columns = 16
 // ==================== 世界地图 ====================
 
 // 世界里第 x 列第 y 行的格子用的图样编号，判定条件自上而下取第一条成立的
-pub fn tile_no(x: Int, y: Int) -> Int {
+pub fn tile_id_at(x: Int, y: Int) -> Int {
   let product = x * y
   let edge = x == 0 || x == 255 || y == 0 || y == 255
   let centre = x == 128 && y == 128
@@ -104,12 +104,12 @@ fn wrap(cell: Int) -> Int {
 // 窗口点阵图：从世界里的 (map_x map_y) 格起，取 window_columns 列 window_rows 行图样
 fn window_tiles(map_x: Int, map_y: Int) -> scene.Scene {
   scene.grid(window_columns, window_rows, fn(x, y) {
-    let number = tile_no(wrap(map_x + x), wrap(map_y + y))
+    let tile_id = tile_id_at(wrap(map_x + x), wrap(map_y + y))
     draw.Copy(
       draw.SrcCopy,
       draw.Asset("tiles"),
-      draw.pos(x * tile, y * tile),
-      draw.cell(number, sheet_columns, tile),
+      draw.pos(x * tile_size, y * tile_size),
+      draw.cell(tile_id, sheet_columns, tile_size),
     )
   })
 }
@@ -184,11 +184,11 @@ fn steer(model: Model, direction: Direction) -> Model {
 
 // 从窗口点阵图上裁出视口那么大的一块，贴到画面左上角
 pub fn view_rect(model: Model) -> draw.Rect {
-  draw.rect(model.dx, model.dy, view_columns * tile, view_rows * tile)
+  draw.rect(model.dx, model.dy, view_columns * tile_size, view_rows * tile_size)
 }
 
 pub fn render(model: Model) -> scene.Scene {
-  let size = draw.size(window_columns * tile, window_rows * tile)
+  let size = draw.size(window_columns * tile_size, window_rows * tile_size)
   let window = draw.Bitmap(size, window_tiles(model.map_x, model.map_y))
   scene.empty()
   |> scene.copy(window, draw.pos(0, 0), view_rect(model))

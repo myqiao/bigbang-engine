@@ -37,7 +37,7 @@ pub fn compose_key_test() {
 // 前景里第一列最后一格的图样编号是 7：先和模版按位或，再和图样按位与
 pub fn two_steps_test() {
   let model = example.on_key(example.Model(scene.empty(), False), "2")
-  let at = draw.pos(0, 26 * example.tile)
+  let at = draw.pos(0, 26 * example.tile_size)
   let from = draw.rect(112, 0, 16, 16)
   let or_mask = draw.Copy(draw.SrcPaint, example.mask_sheet(), at, from)
   let and_tile = draw.Copy(draw.SrcAnd, draw.Asset("tiles"), at, from)

@@ -99,10 +99,10 @@ pub fn text(
   scene: Scene,
   words: String,
   at: Position,
-  size: Int,
+  font_size: Int,
   colour: Colour,
 ) -> Scene {
-  list.append(scene, [Text(words, at, size, colour)])
+  list.append(scene, [Text(words, at, font_size, colour)])
 }
 
 /// 把后面的一段画面接到画面上

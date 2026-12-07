@@ -4,21 +4,20 @@
 import engine.{Form, launch}
 import engine/draw
 import engine/scene
+import engine/tilesheet
 import gleam/list
 import gleam/option.{None, Some}
 
 // ==================== 尺寸常量 ====================
 
 // 舞台的横向图样数和纵向图样数
-pub const columns = 37
+pub const stage_columns = 37
 
-pub const rows = 27
+pub const stage_rows = 27
 
-// 图样边长（像素）
-pub const tile = 16
-
-// 图样表每行的图样数
-const sheet_columns = 16
+// 图样表：整张图集，每行 sheet_columns 格，每格 tile_size 见方
+const sheet =
+  tilesheet.TileSheet(draw.Asset("tiles"), 16, 16)
 
 // 舞台尺寸（像素）
 const stage_size = draw.Size(592, 432)
@@ -116,14 +115,16 @@ pub type Model {
 
 // ==================== 贴图 ====================
 
-// 把一张地图的图样编号转成直接贴图的绘制指令列表，按地图顺序排列
-fn draw_tiles(map: List(Int)) -> scene.Scene {
-  list.index_map(map, fn(number, index) {
-    draw.Copy(
-      draw.SrcCopy,
-      draw.Asset("tiles"),
-      draw.pos(index % columns * tile, index / columns * tile),
-      draw.cell(number, sheet_columns, tile),
+// 把一张地图的图样编号铺成舞台画面，按地图顺序排列
+fn stage_of(map: List(Int)) -> scene.Scene {
+  list.index_map(map, fn(tile_id, index) {
+    tilesheet.tile(
+      sheet,
+      tile_id,
+      draw.pos(
+        index % stage_columns * sheet.tile_size,
+        index / stage_columns * sheet.tile_size,
+      ),
     )
   })
 }
@@ -133,10 +134,10 @@ fn draw_tiles(map: List(Int)) -> scene.Scene {
 // 数字键 1 和 2 把对应地图的图样贴到舞台上，只在按键时算一次
 pub fn on_key(model: Model, key: String) -> Model {
   case key {
-    "1" -> Model(draw_tiles(first_map))
+    "1" -> Model(stage_of(first_map))
     "2" -> {
       let tiles = second_map |> list.transpose |> list.flatten
-      Model(draw_tiles(tiles))
+      Model(stage_of(tiles))
     }
     _ -> model
   }
@@ -158,9 +159,9 @@ pub fn main() {
   launch(
     Form(
       title: "例 2：图样拼贴",
-      background: #(stage_size.w, stage_size.h, draw.black),
+      background: #(stage_size.w, stage_size.h, draw.silver),
       interval: 100,
-      init: Model(draw_tiles(first_map)),
+      init: Model(stage_of(first_map)),
       update: fn(state) { state },
       render: render,
       on_key: Some(on_key),

@@ -61,7 +61,8 @@ fn paint_step(state: State, step: draw.Draw) -> State {
     draw.Line(from, to, pen) -> line(state, from, to, pen)
     draw.Shape(outline, fill, pen) -> shape(state, outline, fill, pen)
     draw.Flood(seed, colour, style) -> flood(state, seed, colour, style)
-    draw.Text(text, at, size, colour) -> write(state, text, at, size, colour)
+    draw.Text(text, at, font_size, colour) ->
+      write(state, text, at, font_size, colour)
   }
 }
 
@@ -290,11 +291,11 @@ fn write(
   state: State,
   text: String,
   at: draw.Position,
-  size: Int,
+  font_size: Int,
   colour: draw.Colour,
 ) -> State {
   let draw.Position(x, y) = at
-  browser.write_text(state.canvas, text, x, y, size, paint.css(colour))
+  browser.write_text(state.canvas, text, x, y, font_size, paint.css(colour))
   state
 }
 

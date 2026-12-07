@@ -195,7 +195,7 @@ pub type FloodStyle {
 
 // ==================== 一笔 ====================
 
-/// 一笔：往画面上做的一步
+/// 一笔：往画面上做的一笔
 pub type Draw {
   /// 取图源 source 上 from 那一块，按原尺寸贴到画布的 to 处
   /// 按合成模式与画面上已有的像素合并
@@ -219,7 +219,7 @@ pub type Draw {
   /// 从一点开始向四周填充成一种颜色，填到哪儿为止由 FloodStyle 决定
   Flood(seed: Position, colour: Colour, style: FloodStyle)
   /// 写一行字，位置是字的左上角
-  Text(text: String, at: Position, size: Int, colour: Colour)
+  Text(text: String, at: Position, font_size: Int, colour: Colour)
 }
 
 

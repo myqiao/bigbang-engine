@@ -8,23 +8,23 @@ import gleam/list
 import gleam/option.{None, Some}
 
 // 不足一拍时不走，时间全部留作余数
-pub fn steps_short_test() {
-  assert engine.steps(0, 10, 20) == #(0, 10)
+pub fn ticks_short_test() {
+  assert engine.ticks(0, 10, 20) == #(0, 10)
 }
 
 // 累计 45 毫秒走两拍，余 5 毫秒
-pub fn steps_two_test() {
-  assert engine.steps(0, 45, 20) == #(2, 5)
+pub fn ticks_two_test() {
+  assert engine.ticks(0, 45, 20) == #(2, 5)
 }
 
 // 上一帧的余数带到这一帧一起算
-pub fn steps_carry_test() {
-  assert engine.steps(10, 15, 20) == #(1, 5)
+pub fn ticks_carry_test() {
+  assert engine.ticks(10, 15, 20) == #(1, 5)
 }
 
 // 间隔是 0 时永远不走拍
-pub fn steps_no_interval_test() {
-  assert engine.steps(3, 100, 0) == #(0, 0)
+pub fn ticks_no_interval_test() {
+  assert engine.ticks(3, 100, 0) == #(0, 0)
 }
 
 // 画面原色是 0x0F0F0F，新画上的颜色是 0xFF00FF，逐个验证 15 种合成模式

@@ -7,24 +7,24 @@ import gleam/list
 // 世界地图的图样编号按判定条件的次序取第一条成立的
 pub fn world_tile_test() {
   // 最外一圈
-  assert example.tile_no(0, 100) == 2
-  assert example.tile_no(255, 100) == 2
-  assert example.tile_no(100, 0) == 2
+  assert example.tile_id_at(0, 100) == 2
+  assert example.tile_id_at(255, 100) == 2
+  assert example.tile_id_at(100, 0) == 2
   // 正中心的那个格子
-  assert example.tile_no(128, 128) == 2
+  assert example.tile_id_at(128, 128) == 2
   // 离边 5 格以内
-  assert example.tile_no(4, 100) == 12
+  assert example.tile_id_at(4, 100) == 12
   // 离边 15 格以内
-  assert example.tile_no(10, 100) == 15
+  assert example.tile_id_at(10, 100) == 15
   // 中心 19×19 的正方形
-  assert example.tile_no(120, 120) == 15
+  assert example.tile_id_at(120, 120) == 15
   // 外面一圈 39×39 的正方形
-  assert example.tile_no(110, 110) == 14
+  assert example.tile_id_at(110, 110) == 14
   // 按两格坐标的乘积判定
-  assert example.tile_no(150, 150) == 12
-  assert example.tile_no(200, 200) == 15
+  assert example.tile_id_at(150, 150) == 12
+  assert example.tile_id_at(200, 200) == 15
   // 都不成立
-  assert example.tile_no(20, 20) == 2
+  assert example.tile_id_at(20, 20) == 2
 }
 
 // 停着的时候每拍都不变
@@ -98,12 +98,12 @@ pub fn frame_test() {
   assert list.length(steps) == 1131
   // 窗口左上角那一格
   let assert Ok(first) = list.first(steps)
-  let number = example.tile_no(109, 114)
+  let tile_id = example.tile_id_at(109, 114)
   assert first
     == draw.Copy(
       draw.SrcCopy,
       draw.Asset("tiles"),
       draw.Position(0, 0),
-      draw.cell(number, 16, 16),
+      draw.cell(tile_id, 16, 16),
     )
 }
