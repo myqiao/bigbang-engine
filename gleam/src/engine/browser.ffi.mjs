@@ -62,8 +62,6 @@ export function setHint(text, colour) {
   if (!hint) {
     hint = document.createElement("div")
     hint.id = "hint"
-    hint.style.marginTop = "10px"
-    hint.style.font = "14px/1.5 system-ui, sans-serif"
     stage.appendChild(hint)
   }
   hint.textContent = text
