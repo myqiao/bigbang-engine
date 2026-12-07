@@ -9,17 +9,17 @@ import gleam/list
 
 /// 舞台：按行排好的图样编号
 pub type Stage {
-  Stage(map: List(List(Int)))
+  Stage(data: List(List(Int)))
 }
 
 /// 用按行排好的图样编号造一张舞台
-pub fn create(map: List(List(Int))) -> Stage {
-  Stage(map)
+pub fn create(data: List(List(Int))) -> Stage {
+  Stage(data)
 }
 
 /// 舞台的横向图样数，空舞台按 0 算
 pub fn columns(stage: Stage) -> Int {
-  case list.first(stage.map) {
+  case list.first(stage.data) {
     Ok(row) -> list.length(row)
     Error(_) -> 0
   }
@@ -27,7 +27,7 @@ pub fn columns(stage: Stage) -> Int {
 
 /// 舞台的纵向图样数
 pub fn rows(stage: Stage) -> Int {
-  list.length(stage.map)
+  list.length(stage.data)
 }
 
 /// 舞台铺成画面后的像素尺寸
@@ -46,9 +46,14 @@ pub fn position(stage: Stage, index: Int, tile_size: Int) -> draw.Position {
 
 /// 把舞台铺成一幅画面：编号按行排开，逐个交给图样表贴成一笔
 pub fn to_scene(stage: Stage, sheet: tilesheet.TileSheet) -> scene.Scene {
-  stage.map
+  stage.data
   |> list.flatten
   |> list.index_map(fn(tile_id, index) {
     tilesheet.tile(sheet, tile_id, position(stage, index, sheet.tile_size))
   })
+}
+
+/// 把舞台连同图样表包成一张离屏位图
+pub fn to_bitmap(stage: Stage, sheet: tilesheet.TileSheet) -> draw.Source {
+  draw.Bitmap(size(stage, sheet.tile_size), to_scene(stage, sheet))
 }

@@ -236,7 +236,7 @@ pub fn main() {
       background: #(640, 480, draw.silver),
       interval: 100,
       init: Model(scene.empty(), False),
-      update: fn(state) { state },
+      update: fn(model) { model },
       render: render,
       on_key: Some(on_key),
       on_mouse: None,

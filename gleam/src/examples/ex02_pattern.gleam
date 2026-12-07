@@ -4,23 +4,10 @@
 import engine.{Form, launch}
 import engine/draw
 import engine/scene
+import engine/stage
 import engine/tilesheet
 import gleam/list
 import gleam/option.{None, Some}
-
-// ==================== 尺寸常量 ====================
-
-// 舞台的横向图样数和纵向图样数
-pub const stage_columns = 37
-
-pub const stage_rows = 27
-
-// 图样表：整张图集，每行 sheet_columns 格，每格 tile_size 见方
-const sheet =
-  tilesheet.TileSheet(draw.Asset("tiles"), 16, 16)
-
-// 舞台尺寸（像素）
-const stage_size = draw.Size(592, 432)
 
 // ==================== 图样数据 ====================
 
@@ -108,62 +95,83 @@ const second_map = [
   [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 12, 12],
 ]
 
-// 状态：舞台上当前显示的地图图样
+// ==================== 尺寸常量 ====================
+
+// 舞台每行的图样数，用来把一维表切成按行排的二维表
+pub const stage_columns = 37
+
+// 图样表：整张图集，每行 sheet_columns 格，每格 tile_size 见方
+const sheet =
+  tilesheet.TileSheet(draw.Asset("tiles"), 16, 16)
+
+// ==================== 状态 ====================
+
+// 两张地图的位图和舞台尺寸，启动时生成一次
+pub type Assets {
+  Assets(first: draw.Source, second: draw.Source, size: draw.Size)
+}
+
+// 状态：当前显示第几张地图
 pub type Model {
-  Model(stage: scene.Scene)
+  Model(state: Int)
+}
+
+// 初始状态：显示第一张地图
+pub fn init() -> Model {
+  Model(1)
 }
 
 // ==================== 贴图 ====================
 
-// 把一张地图的图样编号铺成舞台画面，按地图顺序排列
-fn stage_of(map: List(Int)) -> scene.Scene {
-  list.index_map(map, fn(tile_id, index) {
-    tilesheet.tile(
-      sheet,
-      tile_id,
-      draw.pos(
-        index % stage_columns * sheet.tile_size,
-        index / stage_columns * sheet.tile_size,
-      ),
-    )
-  })
+// 两张地图的位图和尺寸：只在启动时生成一次
+pub fn make_assets() -> Assets {
+  let stage1 = stage.create(list.sized_chunk(first_map, into: stage_columns))
+  let stage2 = stage.create(list.transpose(second_map))
+  let first = stage.to_bitmap(stage1, sheet)
+  let second = stage.to_bitmap(stage2, sheet)
+  let size = stage.size(stage1, sheet.tile_size)
+  Assets(first, second, size)
 }
 
 // ==================== 输入与绘制 ====================
 
-// 数字键 1 和 2 把对应地图的图样贴到舞台上，只在按键时算一次
+// 数字键 1 和 2 只换状态编号
 pub fn on_key(model: Model, key: String) -> Model {
   case key {
-    "1" -> Model(stage_of(first_map))
-    "2" -> {
-      let tiles = second_map |> list.transpose |> list.flatten
-      Model(stage_of(tiles))
-    }
+    "1" -> Model(1)
+    "2" -> Model(2)
     _ -> model
   }
 }
 
-// 画面是舞台点阵图，整张贴到左上角
-pub fn render(model: Model) -> scene.Scene {
-  scene.empty()
-  |> scene.copy(
-    draw.Bitmap(stage_size, model.stage),
-    draw.pos(0, 0),
-    draw.rect(0, 0, stage_size.w, stage_size.h),
-  )
+// 用启动时生成的两张位图造一个渲染函数，画面按状态编号取其中一张
+pub fn make_renderer(assets: Assets) -> fn(Model) -> scene.Scene {
+  fn(model: Model) {
+    let bitmap = case model.state {
+      1 -> assets.first
+      _ -> assets.second
+    }
+    scene.empty()
+    |> scene.copy(
+      bitmap,
+      draw.pos(0, 0),
+      draw.rect(0, 0, assets.size.w, assets.size.h),
+    )
+  }
 }
 
 // ==================== 运行入口 ====================
 
 pub fn main() {
+  let assets = make_assets()
   launch(
     Form(
       title: "例 2：图样拼贴",
-      background: #(stage_size.w, stage_size.h, draw.silver),
+      background: #(assets.size.w, assets.size.h, draw.silver),
       interval: 100,
-      init: Model(stage_of(first_map)),
-      update: fn(state) { state },
-      render: render,
+      init: init(),
+      update: fn(model) { model },
+      render: make_renderer(assets),
       on_key: Some(on_key),
       on_mouse: None,
       hint: "按 1 或 2 显示地图",

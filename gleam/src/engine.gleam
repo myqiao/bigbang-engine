@@ -114,8 +114,9 @@ fn start(canvas: browser.Canvas, form: Form(model), images: Images) -> Nil {
 
 // 画出第一帧，然后开始登记回调
 fn begin(canvas: browser.Canvas, form: Form(model), images: Images) -> Nil {
-  case show(canvas, form, images, render.new_cache(), form.init) {
-    Ok(cache) -> listen(canvas, images, Loop(form, form.init, 0, None, cache))
+  let model = form.init
+  case show(canvas, form, images, render.new_cache(), model) {
+    Ok(cache) -> listen(canvas, images, Loop(form, model, 0, None, cache))
     Error(_) -> Nil
   }
 }
