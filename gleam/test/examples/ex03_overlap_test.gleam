@@ -1,6 +1,7 @@
 //// 例 3 测试：去除模版、两步合成、按键、画面清单
 
 import engine/draw
+import engine/scene
 import examples/ex03_overlap as example
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -19,7 +20,7 @@ pub fn mask_sheet_test() {
 
 // 数字键 1 只把去除模版盖到画面上，舞台不动
 pub fn mask_key_test() {
-  let model = example.on_key(example.Model(draw.empty_scene(), False), "1")
+  let model = example.on_key(example.Model(scene.empty(), False), "1")
   assert model.mask_shown
   assert model.stage == []
   assert list.length(example.render(model)) == 2
@@ -27,7 +28,7 @@ pub fn mask_key_test() {
 
 // 数字键 2 贴出背景图样，前景的每个图样贴两笔
 pub fn compose_key_test() {
-  let model = example.on_key(example.Model(draw.empty_scene(), False), "2")
+  let model = example.on_key(example.Model(scene.empty(), False), "2")
   assert !model.mask_shown
   // 背景 906 格，前景 147 格每格两笔
   assert list.length(model.stage) == 906 + 147 * 2
@@ -35,7 +36,7 @@ pub fn compose_key_test() {
 
 // 前景里第一列最后一格的图样编号是 7：先和模版按位或，再和图样按位与
 pub fn two_steps_test() {
-  let model = example.on_key(example.Model(draw.empty_scene(), False), "2")
+  let model = example.on_key(example.Model(scene.empty(), False), "2")
   let at = draw.pos(0, 26 * example.tile)
   let from = draw.rect(112, 0, 16, 16)
   let or_mask = draw.Copy(draw.SrcPaint, example.mask_sheet(), at, from)

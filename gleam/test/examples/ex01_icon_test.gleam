@@ -32,11 +32,16 @@ pub fn icon_keeps_direction_test() {
   assert next.x_add == -1
 }
 
-// 先画拉伸到底板尺寸的底板，再画图标
+// 先铺满底色，再画拉伸到底板尺寸的底板，最后画图标
 pub fn icon_frame_test() {
   let frame = example.render(example.Model(320, 240, 1, 1))
   assert frame
     == [
+      draw.Fill(
+        draw.rect(0, 0, example.width, example.height),
+        draw.Solid(draw.silver),
+        draw.SrcCopy,
+      ),
       draw.Stretch(
         draw.Asset("panel"),
         example.panel_rect(),

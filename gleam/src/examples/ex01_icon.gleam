@@ -2,7 +2,8 @@
 //// 运行：打开 index.html?ex=ex01
 
 import engine.{Form, launch}
-import engine/draw.{type Scene, Asset, rect, pos, empty_scene, stretch, copy}
+import engine/draw.{Asset, pos, rect}
+import engine/scene.{type Scene, copy, empty, stretch}
 import gleam/option.{None}
 
 // ==================== 尺寸常量 ====================
@@ -49,8 +50,8 @@ pub fn render(model: Model) -> Scene {
   let dest_rect = panel_rect()
   let src_rect = rect(0, 0, 240, 180)
   let icon_rect = rect(0, 0, icon_size, icon_size)
-  empty_scene()
-  |> draw.fill(rect(0, 0, width, height), draw.Solid(draw.silver))
+  empty()
+  |> scene.fill(rect(0, 0, width, height), draw.Solid(draw.silver))
   |> stretch(Asset("panel"), dest_rect, src_rect)
   |> copy(Asset("icon"), pos(model.x, model.y), icon_rect)
 }

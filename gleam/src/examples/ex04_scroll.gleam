@@ -3,6 +3,7 @@
 
 import engine.{Form, launch}
 import engine/draw
+import engine/scene
 import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
@@ -101,8 +102,8 @@ fn wrap(cell: Int) -> Int {
 }
 
 // 窗口点阵图：从世界里的 (map_x map_y) 格起，取 window_columns 列 window_rows 行图样
-fn window_tiles(map_x: Int, map_y: Int) -> draw.Scene {
-  draw.grid(window_columns, window_rows, fn(x, y) {
+fn window_tiles(map_x: Int, map_y: Int) -> scene.Scene {
+  scene.grid(window_columns, window_rows, fn(x, y) {
     let number = tile_no(wrap(map_x + x), wrap(map_y + y))
     draw.Copy(
       draw.SrcCopy,
@@ -186,11 +187,11 @@ pub fn view_rect(model: Model) -> draw.Rect {
   draw.rect(model.dx, model.dy, view_columns * tile, view_rows * tile)
 }
 
-pub fn render(model: Model) -> draw.Scene {
+pub fn render(model: Model) -> scene.Scene {
   let size = draw.size(window_columns * tile, window_rows * tile)
   let window = draw.Bitmap(size, window_tiles(model.map_x, model.map_y))
-  draw.empty_scene()
-  |> draw.copy(window, draw.pos(0, 0), view_rect(model))
+  scene.empty()
+  |> scene.copy(window, draw.pos(0, 0), view_rect(model))
 }
 
 // ==================== 运行入口 ====================

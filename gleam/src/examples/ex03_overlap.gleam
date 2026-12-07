@@ -3,6 +3,7 @@
 
 import engine.{Form, launch}
 import engine/draw.{type Source}
+import engine/scene
 import gleam/list
 import gleam/option.{None, Some}
 
@@ -114,18 +115,18 @@ const foreground_map = [
 
 // 状态：舞台上已经贴上的图样，以及去除模版是否盖在画面上
 pub type Model {
-  Model(stage: draw.Scene, mask_shown: Bool)
+  Model(stage: scene.Scene, mask_shown: Bool)
 }
 
 // ==================== 贴图 ====================
 
 // 把编号为 number 的图样贴到一幅空画面上，放在第 x 列第 y 行的格子，编号为 0 的格子留空
-fn placed(number: Int, x: Int, y: Int) -> draw.Scene {
+fn placed(number: Int, x: Int, y: Int) -> scene.Scene {
   case number {
-    0 -> draw.empty_scene()
+    0 -> scene.empty()
     _ ->
-      draw.empty_scene()
-      |> draw.copy(
+      scene.empty()
+      |> scene.copy(
         draw.Asset("tiles"),
         draw.pos(x * tile, y * tile),
         draw.cell(number, sheet_columns, tile),
@@ -134,7 +135,7 @@ fn placed(number: Int, x: Int, y: Int) -> draw.Scene {
 }
 
 // 背景地图的图样
-fn background_tiles() -> draw.Scene {
+fn background_tiles() -> scene.Scene {
   background_map
   |> list.index_map(fn(row, x) {
     row
@@ -145,7 +146,7 @@ fn background_tiles() -> draw.Scene {
 }
 
 // 前景地图的图样：每一格分两步叠到舞台上
-fn foreground_tiles() -> draw.Scene {
+fn foreground_tiles() -> scene.Scene {
   foreground_map
   |> list.index_map(fn(row, x) {
     row
@@ -159,15 +160,15 @@ fn foreground_tiles() -> draw.Scene {
 // 第一步用去除模版把画面上这一格刷成白色，模版的黑色部分保持原样
 // 第二步和图样按位与，图样的白色部分不盖住画面，其余部分显出图样的颜色
 // 编号为 0 的格子留空
-fn overlaid(number: Int, x: Int, y: Int) -> draw.Scene {
+fn overlaid(number: Int, x: Int, y: Int) -> scene.Scene {
   let at = draw.pos(x * tile, y * tile)
   let from = draw.cell(number, sheet_columns, tile)
   case number {
-    0 -> draw.empty_scene()
+    0 -> scene.empty()
     _ ->
-      draw.empty_scene()
-      |> draw.copy_with(draw.SrcPaint, mask_sheet(), at, from)
-      |> draw.copy_with(draw.SrcAnd, draw.Asset("tiles"), at, from)
+      scene.empty()
+      |> scene.copy_with(draw.SrcPaint, mask_sheet(), at, from)
+      |> scene.copy_with(draw.SrcAnd, draw.Asset("tiles"), at, from)
   }
 }
 
@@ -177,12 +178,13 @@ pub fn mask_sheet() -> Source {
   let sheet = draw.Asset("tiles")
   let size = sheet_size()
   let whole = draw.rect(0, 0, size.w, size.h)
-  draw.create_bitmap(size, fn(scene) {
-    scene
-    |> draw.copy(sheet, draw.pos(0, 0), whole)
-    |> draw.recolour(sheet, draw.pos(0, 0), whole, draw.white, draw.black)
-    |> draw.copy_with(draw.MergePaint, sheet, draw.pos(0, 0), whole)
-  })
+  scene.bitmap(
+    size,
+    scene.empty()
+    |> scene.copy(sheet, draw.pos(0, 0), whole)
+    |> scene.recolour(sheet, draw.pos(0, 0), whole, draw.white, draw.black)
+    |> scene.copy_with(draw.MergePaint, sheet, draw.pos(0, 0), whole),
+  )
 }
 
 // ==================== 输入与绘制 ====================
@@ -194,8 +196,8 @@ pub fn on_key(model: Model, key: String) -> Model {
     "2" ->
       Model(
         stage: model.stage
-          |> draw.paste(background_tiles())
-          |> draw.paste(foreground_tiles()),
+          |> scene.paste(background_tiles())
+          |> scene.paste(foreground_tiles()),
         mask_shown: False,
       )
     _ -> model
@@ -203,12 +205,12 @@ pub fn on_key(model: Model, key: String) -> Model {
 }
 
 // 画面是舞台点阵图，去除模版显示时再盖在左上角
-pub fn render(model: Model) -> draw.Scene {
+pub fn render(model: Model) -> scene.Scene {
   let stage = stage_size()
   let sheet = sheet_size()
   let picture =
-    draw.empty_scene()
-    |> draw.copy(
+    scene.empty()
+    |> scene.copy(
       draw.Bitmap(stage, model.stage),
       draw.pos(0, 0),
       draw.rect(0, 0, stage.w, stage.h),
@@ -217,7 +219,7 @@ pub fn render(model: Model) -> draw.Scene {
     False -> picture
     True ->
       picture
-      |> draw.copy(
+      |> scene.copy(
         mask_sheet(),
         draw.pos(0, 0),
         draw.rect(0, 0, sheet.w, sheet.h),
@@ -233,7 +235,7 @@ pub fn main() {
       title: "例 3：图样的重叠与多重地图",
       background: #(640, 480, draw.silver),
       interval: 100,
-      init: Model(draw.empty_scene(), False),
+      init: Model(scene.empty(), False),
       update: fn(state) { state },
       render: render,
       on_key: Some(on_key),

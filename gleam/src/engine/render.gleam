@@ -6,6 +6,7 @@
 import engine/assets.{type Images}
 import engine/browser
 import engine/draw
+import engine/scene
 import engine/paint
 import gleam/int
 import gleam/list
@@ -38,7 +39,7 @@ pub fn frame(
   background: draw.Colour,
   images: Images,
   cache: Cache,
-  draws: draw.Scene,
+  draws: scene.Scene,
 ) -> Cache {
   let draw.Size(width, height) = size
   browser.fill_rect(canvas, 0, 0, width, height, paint.css(background))
@@ -422,7 +423,7 @@ fn rasterise(
   state: State,
   source: draw.Source,
   size: draw.Size,
-  steps: draw.Scene,
+  steps: scene.Scene,
 ) -> #(State, browser.Bitmap) {
   let draw.Size(width, height) = size
   let canvas = browser.create_canvas(width, height)

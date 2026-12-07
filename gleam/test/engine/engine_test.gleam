@@ -3,6 +3,7 @@
 import engine
 import engine/draw
 import engine/paint
+import engine/scene
 import gleam/list
 import gleam/option.{None, Some}
 
@@ -75,18 +76,18 @@ pub fn cell_test() {
 }
 
 // pos、size、rect 把数装进点、长宽、矩形
-// at 取矩形左上角的点
+// top_left 取矩形左上角的点
 pub fn pos_size_rect_test() {
   assert draw.pos(320, 240) == draw.Position(320, 240)
   assert draw.size(592, 432) == draw.Size(592, 432)
   assert draw.rect(24, 24, 592, 432) == draw.Rect(24, 24, 592, 432)
-  assert draw.at(draw.Rect(24, 30, 8, 8)) == draw.Position(24, 30)
+  assert draw.top_left(draw.Rect(24, 30, 8, 8)) == draw.Position(24, 30)
 }
 
 // 按行列铺格子：先横着走完一行再换行
 pub fn grid_test() {
   let cells =
-    draw.grid(3, 2, fn(x, y) { draw.Text("", draw.pos(x, y), 1, draw.black) })
+    scene.grid(3, 2, fn(x, y) { draw.Text("", draw.pos(x, y), 1, draw.black) })
   assert list.length(cells) == 6
   let positions =
     list.map(cells, fn(step) {
@@ -118,8 +119,8 @@ pub fn unknown_asset_test() {
   ]
   let known = fn(name) { name == "tiles" }
   let assert [first, _] = draws
-  assert draw.unknown_asset(draws, known) == Some("missing")
-  assert draw.unknown_asset([first], known) == None
+  assert scene.unknown_asset(draws, known) == Some("missing")
+  assert scene.unknown_asset([first], known) == None
 }
 
 // ==================== 画面 ====================
@@ -128,11 +129,11 @@ pub fn unknown_asset_test() {
 pub fn scene_test() {
   let area = draw.rect(0, 0, 16, 16)
   let tiles = draw.Asset("tiles")
-  assert draw.empty_scene() == []
+  assert scene.empty() == []
   let picture =
-    draw.empty_scene()
-    |> draw.fill(area, draw.Solid(draw.red))
-    |> draw.copy(tiles, draw.pos(16, 0), area)
+    scene.empty()
+    |> scene.fill(area, draw.Solid(draw.red))
+    |> scene.copy(tiles, draw.pos(16, 0), area)
   assert picture
     == [
       draw.Fill(area, draw.Solid(draw.red), draw.SrcCopy),
@@ -146,10 +147,9 @@ pub fn scene_with_test() {
   let tiles = draw.Asset("tiles")
   let paint = draw.Solid(draw.blue)
   let pasted =
-    draw.empty_scene()
-    |> draw.copy_with(draw.SrcAnd, tiles, draw.pos(0, 0), area)
-  let painted =
-    draw.empty_scene() |> draw.fill_with(area, paint, draw.MergeCopy)
+    scene.empty()
+    |> scene.copy_with(draw.SrcAnd, tiles, draw.pos(0, 0), area)
+  let painted = scene.empty() |> scene.fill_with(area, paint, draw.MergeCopy)
   assert pasted == [draw.Copy(draw.SrcAnd, tiles, draw.Position(0, 0), area)]
   assert painted == [draw.Fill(area, paint, draw.MergeCopy)]
 }
@@ -160,19 +160,18 @@ pub fn scene_step_test() {
   let tiles = draw.Asset("tiles")
   let pen = draw.Pen(draw.black, 1, draw.SrcCopy)
   let origin = draw.Position(0, 0)
-  let assert [stretched] = draw.empty_scene() |> draw.stretch(tiles, area, area)
+  let assert [stretched] = scene.empty() |> scene.stretch(tiles, area, area)
   let assert [recoloured] =
-    draw.empty_scene()
-    |> draw.recolour(tiles, origin, area, draw.white, draw.black)
-  let assert [drawn] =
-    draw.empty_scene() |> draw.line(origin, draw.pos(1, 1), pen)
+    scene.empty()
+    |> scene.recolour(tiles, origin, area, draw.white, draw.black)
+  let assert [drawn] = scene.empty() |> scene.line(origin, draw.pos(1, 1), pen)
   let assert [outlined] =
-    draw.empty_scene() |> draw.shape(draw.Rectangle(area), None, Some(pen))
+    scene.empty() |> scene.shape(draw.Rectangle(area), None, Some(pen))
   let assert [poured] =
-    draw.empty_scene()
-    |> draw.flood(origin, draw.red, draw.Boundary(draw.black))
+    scene.empty()
+    |> scene.flood(origin, draw.red, draw.Boundary(draw.black))
   let assert [written] =
-    draw.empty_scene() |> draw.text("a", origin, 16, draw.white)
+    scene.empty() |> scene.text("a", origin, 16, draw.white)
   assert stretched == draw.Stretch(tiles, area, area)
   assert recoloured
     == draw.Recolour(tiles, origin, area, draw.white, draw.black)
@@ -185,32 +184,30 @@ pub fn scene_step_test() {
 // each 对每一项各画一段，paste 把后一段接在前一段后面
 pub fn each_test() {
   let block = fn(colour) {
-    draw.empty_scene() |> draw.fill(draw.rect(0, 0, 1, 1), draw.Solid(colour))
+    scene.empty() |> scene.fill(draw.rect(0, 0, 1, 1), draw.Solid(colour))
   }
   let red = block(draw.red)
   let blue = block(draw.blue)
-  assert draw.each([draw.red, draw.blue], block) == draw.paste(red, blue)
-  assert draw.each([], block) == draw.empty_scene()
-  assert draw.paste(red, draw.empty_scene()) == red
+  assert scene.each([draw.red, draw.blue], block) == scene.paste(red, blue)
+  assert scene.each([], block) == scene.empty()
+  assert scene.paste(red, scene.empty()) == red
 }
 
-// 空白位图是指定尺寸、没有任何绘制的一张位图
-pub fn empty_bitmap_test() {
-  let size = draw.Size(8, 8)
-  assert draw.empty_bitmap(size) == draw.Bitmap(size, [])
+// bitmap 把一段画面记成离屏位图：没有步骤的是空白位图
+pub fn bitmap_test() {
+  let area = draw.Size(8, 8)
+  let square = draw.rect(0, 0, 8, 8)
+  let red = draw.Fill(square, draw.Solid(draw.red), draw.SrcCopy)
+  assert scene.bitmap(area, []) == draw.Bitmap(area, [])
+  assert scene.bitmap(area, [red]) == draw.Bitmap(area, [red])
 }
 
-// create_bitmap 交给回调的是一块空白的画面
-// 回调画完的内容就是位图的内容
-pub fn create_bitmap_test() {
-  let size = draw.Size(8, 8)
-  let area = draw.rect(0, 0, 8, 8)
-  let untouched = draw.create_bitmap(size, fn(bitmap) { bitmap })
-  let painted =
-    draw.create_bitmap(size, fn(bitmap) {
-      bitmap |> draw.fill(area, draw.Solid(draw.red))
-    })
-  let red = draw.Fill(area, draw.Solid(draw.red), draw.SrcCopy)
-  assert untouched == draw.Bitmap(size, [])
-  assert painted == draw.Bitmap(size, [red])
+// crop 把图源上的一块取成等大的新位图，块内内容原样贴在左上角
+pub fn crop_test() {
+  let source = draw.Asset("tiles")
+  let from = draw.rect(16, 32, 8, 8)
+  assert scene.crop(source, from)
+    == draw.Bitmap(draw.Size(8, 8), [
+      draw.Copy(draw.SrcCopy, source, draw.Position(0, 0), from),
+    ])
 }

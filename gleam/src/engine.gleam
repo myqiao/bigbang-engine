@@ -6,6 +6,7 @@
 import engine/assets.{type Images}
 import engine/browser
 import engine/draw
+import engine/scene
 import engine/paint
 import engine/render
 import gleam/int
@@ -56,7 +57,7 @@ pub type Form(model) {
     // 每拍推进一次状态
     update: fn(model) -> model,
     // 由当前状态画出这一帧的画面
-    render: fn(model) -> draw.Scene,
+    render: fn(model) -> scene.Scene,
     // 按键处理，参数是按键的名字，不用键盘时填 None
     on_key: Option(fn(model, String) -> model),
     // 鼠标处理，参数是画布上的坐标和动作，不用鼠标时填 None
@@ -240,7 +241,7 @@ fn show(
 ) -> Result(render.Cache, Nil) {
   let draws = form.render(model)
   let background = make_background(form.background)
-  let unknown = draw.unknown_asset(draws, fn(name) { assets.has(images, name) })
+  let unknown = scene.unknown_asset(draws, fn(name) { assets.has(images, name) })
   case unknown {
     None ->
       Ok(render.frame(

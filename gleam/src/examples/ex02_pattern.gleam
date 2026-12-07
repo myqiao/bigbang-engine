@@ -3,6 +3,7 @@
 
 import engine.{Form, launch}
 import engine/draw
+import engine/scene
 import gleam/list
 import gleam/option.{None, Some}
 
@@ -110,13 +111,13 @@ const second_map = [
 
 // 状态：舞台上当前显示的地图图样
 pub type Model {
-  Model(stage: draw.Scene)
+  Model(stage: scene.Scene)
 }
 
 // ==================== 贴图 ====================
 
 // 把一张地图的图样编号转成直接贴图的绘制指令列表，按地图顺序排列
-fn draw_tiles(map: List(Int)) -> draw.Scene {
+fn draw_tiles(map: List(Int)) -> scene.Scene {
   list.index_map(map, fn(number, index) {
     draw.Copy(
       draw.SrcCopy,
@@ -142,9 +143,9 @@ pub fn on_key(model: Model, key: String) -> Model {
 }
 
 // 画面是舞台点阵图，整张贴到左上角
-pub fn render(model: Model) -> draw.Scene {
-  draw.empty_scene()
-  |> draw.copy(
+pub fn render(model: Model) -> scene.Scene {
+  scene.empty()
+  |> scene.copy(
     draw.Bitmap(stage_size, model.stage),
     draw.pos(0, 0),
     draw.rect(0, 0, stage_size.w, stage_size.h),
