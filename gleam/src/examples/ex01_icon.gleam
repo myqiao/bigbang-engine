@@ -3,7 +3,7 @@
 
 import engine.{Form, launch}
 import engine/draw.{Asset, pos, rect}
-import engine/scene.{type Scene, copy, empty, stretch}
+import engine/scene.{type Scene, copy, empty, fill, stretch}
 import gleam/option.{None}
 
 // ==================== 尺寸常量 ====================
@@ -44,16 +44,25 @@ fn bounce(position: Int, direction: Int, low: Int, high: Int) -> Int {
   }
 }
 
-// 先画底板，再画处于当前位置的图标
-pub fn render(model: Model) -> Scene {
-  // 底板原图在整个图片里的位置和尺寸（像素），显示时拉伸到底板的尺寸
-  let dest_rect = panel_rect()
+// ==================== 绘制 ====================
+
+// 底色和拉伸到底板位置的底板
+fn background() -> Scene {
+  // 底板原图在整个图片里的位置和尺寸（像素）
   let src_rect = rect(0, 0, 240, 180)
-  let icon_rect = rect(0, 0, icon_size, icon_size)
   empty()
-  |> scene.fill(rect(0, 0, width, height), draw.Solid(draw.silver))
-  |> stretch(Asset("panel"), dest_rect, src_rect)
-  |> copy(Asset("icon"), pos(model.x, model.y), icon_rect)
+  |> fill(rect(0, 0, width, height), draw.Solid(draw.silver))
+  |> stretch(Asset("panel"), panel_rect(), src_rect)
+}
+
+// 先铺背景，再画处于当前位置的图标
+pub fn render(model: Model) -> Scene {
+  background()
+  |> copy(
+    Asset("icon"),
+    pos(model.x, model.y),
+    rect(0, 0, icon_size, icon_size),
+  )
 }
 
 // ==================== 运行入口 ====================

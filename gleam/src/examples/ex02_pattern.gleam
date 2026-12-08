@@ -97,19 +97,17 @@ const second_map = [
 
 // ==================== 尺寸常量 ====================
 
-// 舞台每行的图样数，用来把一维表切成按行排的二维表
+// 舞台的横向图样数，用来把一维表切成按行排的二维表
 pub const stage_columns = 37
 
-// 图样表：整张图集，每行 sheet_columns 格，每格 tile_size 见方
+// 舞台的纵向图样数，用来算舞台高度
+pub const stage_rows = 27
+
+// 图样表：整张图集，每行 16 格，每格 16 像素见方
 const sheet =
   tilesheet.TileSheet(draw.Asset("tiles"), 16, 16)
 
 // ==================== 状态 ====================
-
-// 两张地图的位图和舞台尺寸，启动时生成一次
-pub type Assets {
-  Assets(first: draw.Source, second: draw.Source, size: draw.Size)
-}
 
 // 状态：当前显示第几张地图
 pub type Model {
@@ -123,14 +121,20 @@ pub fn init() -> Model {
 
 // ==================== 贴图 ====================
 
-// 两张地图的位图和尺寸：只在启动时生成一次
-pub fn make_assets() -> Assets {
-  let stage1 = stage.create(list.sized_chunk(first_map, into: stage_columns))
-  let stage2 = stage.create(list.transpose(second_map))
-  let first = stage.to_bitmap(stage1, sheet)
-  let second = stage.to_bitmap(stage2, sheet)
-  let size = stage.size(stage1, sheet.tile_size)
-  Assets(first, second, size)
+// 第一张地图的画面：一维表按舞台列数切成按行排的二维表
+fn first_stage() -> scene.Scene {
+  first_map
+  |> list.sized_chunk(into: stage_columns)
+  |> stage.create
+  |> stage.to_scene(sheet)
+}
+
+// 第二张地图的画面：二维表按列存放，先转置成按行排
+fn second_stage() -> scene.Scene {
+  second_map
+  |> list.transpose
+  |> stage.create
+  |> stage.to_scene(sheet)
 }
 
 // ==================== 输入与绘制 ====================
@@ -144,34 +148,27 @@ pub fn on_key(model: Model, key: String) -> Model {
   }
 }
 
-// 用启动时生成的两张位图造一个渲染函数，画面按状态编号取其中一张
-pub fn make_renderer(assets: Assets) -> fn(Model) -> scene.Scene {
-  fn(model: Model) {
-    let bitmap = case model.state {
-      1 -> assets.first
-      _ -> assets.second
-    }
-    scene.empty()
-    |> scene.copy(
-      bitmap,
-      draw.pos(0, 0),
-      draw.rect(0, 0, assets.size.w, assets.size.h),
-    )
+// 画面按状态编号取对应地图的指令
+pub fn render(model: Model) -> scene.Scene {
+  case model.state {
+    1 -> first_stage()
+    _ -> second_stage()
   }
 }
 
 // ==================== 运行入口 ====================
 
 pub fn main() {
-  let assets = make_assets()
+  let width = stage_columns * sheet.tile_size
+  let height = stage_rows * sheet.tile_size
   launch(
     Form(
       title: "例 2：图样拼贴",
-      background: #(assets.size.w, assets.size.h, draw.silver),
+      background: #(width, height, draw.silver),
       interval: 100,
       init: init(),
       update: fn(model) { model },
-      render: make_renderer(assets),
+      render: render,
       on_key: Some(on_key),
       on_mouse: None,
       hint: "按 1 或 2 显示地图",
