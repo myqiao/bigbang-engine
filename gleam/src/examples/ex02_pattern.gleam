@@ -97,11 +97,8 @@ const second_map = [
 
 // ==================== 尺寸常量 ====================
 
-// 舞台的横向图样数，用来把一维表切成按行排的二维表
-pub const stage_columns = 37
 
-// 舞台的纵向图样数，用来算舞台高度
-pub const stage_rows = 27
+pub const stage = stage.Stage(37, 27)
 
 // 图样表：整张图集，每行 16 格，每格 16 像素见方
 const sheet =
@@ -122,19 +119,14 @@ pub fn init() -> Model {
 // ==================== 贴图 ====================
 
 // 第一张地图的画面：一维表按舞台列数切成按行排的二维表
-fn first_stage() -> scene.Scene {
-  first_map
-  |> list.sized_chunk(into: stage_columns)
-  |> stage.create
-  |> stage.to_scene(sheet)
+fn first_scene() -> scene.Scene {
+  stage.to_scene(stage, first_map, sheet)
 }
 
 // 第二张地图的画面：二维表按列存放，先转置成按行排
-fn second_stage() -> scene.Scene {
-  second_map
-  |> list.transpose
-  |> stage.create
-  |> stage.to_scene(sheet)
+fn second_scene() -> scene.Scene {
+  let data = second_map |> list.transpose |> list.flatten
+  stage.to_scene(stage, data, sheet)
 }
 
 // ==================== 输入与绘制 ====================
@@ -151,20 +143,19 @@ pub fn on_key(model: Model, key: String) -> Model {
 // 画面按状态编号取对应地图的指令
 pub fn render(model: Model) -> scene.Scene {
   case model.state {
-    1 -> first_stage()
-    _ -> second_stage()
+    1 -> first_scene()
+    _ -> second_scene()
   }
 }
 
 // ==================== 运行入口 ====================
 
 pub fn main() {
-  let width = stage_columns * sheet.tile_size
-  let height = stage_rows * sheet.tile_size
+  let size = stage.size(stage, sheet)
   launch(
     Form(
       title: "例 2：图样拼贴",
-      background: #(width, height, draw.silver),
+      background: #(size.w, size.h, draw.silver),
       interval: 100,
       init: init(),
       update: fn(model) { model },
