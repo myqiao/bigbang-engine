@@ -44,7 +44,9 @@ pub fn icon_keeps_direction_test() {
 
 // 先铺满底色，再画拉伸到面板位置的底板，最后画图标
 pub fn icon_frame_test() {
-  let frame = example.render(example.Model(320, 240, 1, 1))
+  // 渲染函数只造一次，复用静态底板和图标
+  let render = example.renderer()
+  let frame = render(example.Model(320, 240, 1, 1))
   assert frame
     == [
       draw.Fill(

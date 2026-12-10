@@ -3,36 +3,48 @@
 
 import engine.{Form, launch}
 import engine/draw.{Asset, rect}
-import engine/imagelayer
+import engine/imagelayer.{type ImageLayer, empty, fill, from_source, paste}
 import engine/scene.{type Scene}
 import gleam/option.{None}
 
 // ==================== 尺寸常量 ====================
 
+// 画布宽高
 const width = 640
 const height = 480
-const bg_rect = draw.Rect(24, 24, 592, 432)
-
-fn bgimage() -> imagelayer.ImageLayer {
-    imagelayer.from_source(
-      bg_rect.w, bg_rect.h,
-      Asset("panel"),
-      rect(0, 0, 240, 180)
-    )
-}
-
-fn panel() -> imagelayer.ImageLayer {
-    imagelayer.empty(width, height)
-    |> imagelayer.fill(draw.silver)
-    |> imagelayer.paste(bgimage(), draw.pos(bg_rect.left, bg_rect.top))
-}
-
-fn icon() -> imagelayer.ImageLayer {
-    imagelayer.from_source(32, 32, Asset("icon"), rect(0, 0, 32, 32))
-}
 
 // 图标的边长（像素），图标是正方形
 pub const icon_size = 32
+
+// 底板在画布中的位置和大小
+const bg_rect = draw.Rect(24, 24, 592, 432)
+
+// 例 1 的静态层：底板和图标
+type Assets {
+  Assets(panel: ImageLayer, icon: ImageLayer)
+}
+
+// 预先造好底板和图标，渲染时只贴图标
+fn assets() -> Assets {
+  let draw.Rect(left, top, w, h) = bg_rect
+
+  // 底板层按 bg_rect 的尺寸拉伸图源
+  let bg = from_source(w, h, Asset("panel"), rect(0, 0, 240, 180))
+
+  let panel =
+    empty(width, height)
+    |> fill(draw.silver)
+    |> paste(bg, draw.pos(left, top))
+
+  let icon =
+    from_source(
+      icon_size,
+      icon_size,
+      Asset("icon"),
+      rect(0, 0, icon_size, icon_size),
+    )
+  Assets(panel, icon)
+}
 
 // 状态：图标左上角的位置和每拍移动的方向
 pub type Model {
@@ -59,12 +71,15 @@ fn bounce(position: Int, direction: Int, low: Int, high: Int) -> Int {
 
 // ==================== 绘制 ====================
 
-
-// 先铺背景，再画处于当前位置的图标
-pub fn render(model: Model) -> Scene {
-  panel()
-  |> imagelayer.paste(icon(), draw.pos(model.x, model.y))
-  |> imagelayer.draw
+// 造一次静态层，返回每帧只贴图标的渲染函数
+pub fn renderer() -> fn(Model) -> Scene {
+  let Assets(panel, icon) = assets()
+  fn(model: Model) -> Scene {
+    // 每帧把图标贴到当前坐标
+    panel
+    |> paste(icon, draw.pos(model.x, model.y))
+    |> imagelayer.draw
+  }
 }
 
 // ==================== 运行入口 ====================
@@ -77,7 +92,7 @@ pub fn main() {
       interval: 50,
       init: Model(320, 240, 1, 1),
       update: update,
-      render: render,
+      render: renderer(),
       on_key: None,
       on_mouse: None,
       hint: "例 1：图标弹跳",
