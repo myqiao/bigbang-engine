@@ -24,7 +24,7 @@ fn bgimage() -> imagelayer.ImageLayer {
 fn panel() -> imagelayer.ImageLayer {
     imagelayer.empty(width, height)
     |> imagelayer.fill(draw.silver)
-    |> imagelayer.paste(bgimage(), draw.pos(24, 24))
+    |> imagelayer.paste(bgimage(), draw.pos(bg_rect.left, bg_rect.top))
 }
 
 fn icon() -> imagelayer.ImageLayer {
