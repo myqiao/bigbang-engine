@@ -4,7 +4,7 @@
 import engine.{Form, launch}
 import engine/draw
 import engine/scene
-import engine/stage
+import engine/tilelayer
 import engine/tilesheet
 import gleam/list
 import gleam/option.{None, Some}
@@ -98,11 +98,13 @@ const second_map = [
 // ==================== 尺寸常量 ====================
 
 
-pub const stage = stage.Stage(37, 27)
+
 
 // 图样表：整张图集，每行 16 格，每格 16 像素见方
 const sheet =
   tilesheet.TileSheet(draw.Asset("tiles"), 16, 16)
+
+const layer = tilelayer.TileLayer(37, 27, sheet)
 
 // ==================== 状态 ====================
 
@@ -120,13 +122,13 @@ pub fn init() -> Model {
 
 // 第一张地图的画面：一维表按舞台列数切成按行排的二维表
 fn first_scene() -> scene.Scene {
-  stage.to_scene(stage, first_map, sheet)
+  tilelayer.draw(layer, first_map)
 }
 
 // 第二张地图的画面：二维表按列存放，先转置成按行排
 fn second_scene() -> scene.Scene {
   let data = second_map |> list.transpose |> list.flatten
-  stage.to_scene(stage, data, sheet)
+  tilelayer.draw(layer, data)
 }
 
 // ==================== 输入与绘制 ====================
@@ -151,11 +153,11 @@ pub fn render(model: Model) -> scene.Scene {
 // ==================== 运行入口 ====================
 
 pub fn main() {
-  let size = stage.size(stage, sheet)
+  let size = tilelayer.size(layer)
   launch(
     Form(
       title: "例 2：图样拼贴",
-      background: #(size.w, size.h, draw.silver),
+      background: #(size.w, size.h, draw.black),
       interval: 100,
       init: init(),
       update: fn(model) { model },

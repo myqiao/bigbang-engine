@@ -53,6 +53,7 @@ pub fn frame(
 // 清单里的一笔
 fn paint_step(state: State, step: draw.Draw) -> State {
   case step {
+    draw.Empty -> state
     draw.Copy(op, source, to, from) -> copy(state, op, source, to, from)
     draw.Stretch(source, to, from) -> stretch(state, source, to, from)
     draw.Recolour(source, to, from, key, colour) ->

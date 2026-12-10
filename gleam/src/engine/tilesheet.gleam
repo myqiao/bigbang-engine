@@ -23,17 +23,23 @@ pub fn rect(sheet: TileSheet, tile_id: Int) -> draw.Rect {
   draw.rect(col * size, row * size, size, size)
 }
 
-/// 编号为 tile_id 的图样贴到画布上 to 处的那一笔
+/// 编号为 tile_id 的图样贴到画布上 to 处的那一笔；编号 0 是空格，返回空笔
 pub fn tile(sheet: TileSheet, tile_id: Int, to: draw.Position) -> draw.Draw {
-  draw.Copy(draw.SrcCopy, sheet.source, to, rect(sheet, tile_id))
+  case tile_id {
+    0 -> draw.Empty
+    _ -> draw.Copy(draw.SrcCopy, sheet.source, to, rect(sheet, tile_id))
+  }
 }
 
-/// 编号为 tile_id 的图样贴到画布上 to 处、按合成模式 op 合并的那一笔
+/// 编号为 tile_id 的图样贴到画布上 to 处、按合成模式 op 合并的那一笔；编号 0 返回空笔
 pub fn tile_with(
   op: draw.RasterOp,
   sheet: TileSheet,
   tile_id: Int,
   to: draw.Position,
 ) -> draw.Draw {
-  draw.Copy(op, sheet.source, to, rect(sheet, tile_id))
+  case tile_id {
+    0 -> draw.Empty
+    _ -> draw.Copy(op, sheet.source, to, rect(sheet, tile_id))
+  }
 }

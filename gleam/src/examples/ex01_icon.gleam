@@ -2,20 +2,33 @@
 //// 运行：打开 index.html?ex=ex01
 
 import engine.{Form, launch}
-import engine/draw.{Asset, pos, rect}
-import engine/scene.{type Scene, copy, empty, fill, stretch}
+import engine/draw.{Asset, rect}
+import engine/imagelayer
+import engine/scene.{type Scene}
 import gleam/option.{None}
 
 // ==================== 尺寸常量 ====================
 
-// 画布的宽和高（像素）
-pub const width = 640
+const width = 640
+const height = 480
+const bg_rect = draw.Rect(24, 24, 592, 432)
 
-pub const height = 480
+fn bgimage() -> imagelayer.ImageLayer {
+    imagelayer.from_source(
+      bg_rect.w, bg_rect.h,
+      Asset("panel"),
+      rect(0, 0, 240, 180)
+    )
+}
 
-// 底板的位置和尺寸（像素）：横坐标、纵坐标、宽、高，在画布上居中
-pub fn panel_rect() -> draw.Rect {
-  draw.rect(24, 24, 592, 432)
+fn panel() -> imagelayer.ImageLayer {
+    imagelayer.empty(width, height)
+    |> imagelayer.fill(draw.silver)
+    |> imagelayer.paste(bgimage(), draw.pos(24, 24))
+}
+
+fn icon() -> imagelayer.ImageLayer {
+    imagelayer.from_source(32, 32, Asset("icon"), rect(0, 0, 32, 32))
 }
 
 // 图标的边长（像素），图标是正方形
@@ -30,7 +43,7 @@ pub type Model {
 
 // 每拍先按图标所在位置调整移动方向，再把图标移动一步
 pub fn update(model: Model) -> Model {
-  let draw.Rect(left, top, w, h) = panel_rect()
+  let draw.Rect(left, top, w, h) = bg_rect
   let x_add = bounce(model.x, model.x_add, left, left + w - icon_size)
   let y_add = bounce(model.y, model.y_add, top, top + h - icon_size)
   Model(model.x + x_add, model.y + y_add, x_add, y_add)
@@ -46,23 +59,12 @@ fn bounce(position: Int, direction: Int, low: Int, high: Int) -> Int {
 
 // ==================== 绘制 ====================
 
-// 底色和拉伸到底板位置的底板
-fn background() -> Scene {
-  // 底板原图在整个图片里的位置和尺寸（像素）
-  let src_rect = rect(0, 0, 240, 180)
-  empty()
-  |> fill(rect(0, 0, width, height), draw.Solid(draw.silver))
-  |> stretch(Asset("panel"), panel_rect(), src_rect)
-}
 
 // 先铺背景，再画处于当前位置的图标
 pub fn render(model: Model) -> Scene {
-  background()
-  |> copy(
-    Asset("icon"),
-    pos(model.x, model.y),
-    rect(0, 0, icon_size, icon_size),
-  )
+  panel()
+  |> imagelayer.paste(icon(), draw.pos(model.x, model.y))
+  |> imagelayer.draw
 }
 
 // ==================== 运行入口 ====================

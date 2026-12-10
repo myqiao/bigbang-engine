@@ -197,6 +197,8 @@ pub type FloodStyle {
 
 /// 一笔：往画面上做的一笔
 pub type Draw {
+  /// 空笔：不画任何东西，用来占位
+  Empty
   /// 取图源 source 上 from 那一块，按原尺寸贴到画布的 to 处
   /// 按合成模式与画面上已有的像素合并
   Copy(op: RasterOp, source: Source, to: Position, from: Rect)

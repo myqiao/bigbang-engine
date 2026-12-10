@@ -6,8 +6,9 @@
 import engine/draw.{
   type Colour, type Draw, type FloodStyle, type Paint, type Pen, type Position,
   type RasterOp, type Rect, type Shape, type Size, type Source, Asset, Bitmap,
-  Copy, Fill, Flood, Line, Pattern, Recolour, Shape as ShapeOp, Solid, SrcCopy,
-  Stretch, Text, pos, size,
+  Copy, Empty, Fill, Flood, Line, Oval, Pattern, Polygon, Polyline, Recolour, Rectangle, Shape as ShapeOp, Solid,
+  SrcCopy,
+  Stretch, Text, pos, rect, size,
 }
 import gleam/list
 import gleam/option.{type Option, None, Some, from_result}
@@ -110,6 +111,50 @@ pub fn paste(scene: Scene, rest: Scene) -> Scene {
   list.append(scene, rest)
 }
 
+/// 把整段画面平移：每笔的目标位置和图形都加上 offset，取图区域不变
+pub fn shift(scene: Scene, offset: Position) -> Scene {
+  list.map(scene, fn(step) { shift_draw(step, offset) })
+}
+
+fn shift_draw(step: Draw, offset: Position) -> Draw {
+  case step {
+    Empty -> Empty
+    Copy(op, source, to, from) ->
+      Copy(op, source, shift_position(to, offset), from)
+    Stretch(source, to, from) ->
+      Stretch(source, shift_rect(to, offset), from)
+    Recolour(source, to, from, key, colour) ->
+      Recolour(source, shift_position(to, offset), from, key, colour)
+    Fill(area, paint, op) -> Fill(shift_rect(area, offset), paint, op)
+    Line(from, to, pen) ->
+      Line(shift_position(from, offset), shift_position(to, offset), pen)
+    ShapeOp(form, fill, pen) -> ShapeOp(shift_shape(form, offset), fill, pen)
+    Flood(seed, colour, style) ->
+      Flood(shift_position(seed, offset), colour, style)
+    Text(words, at, font_size, colour) ->
+      Text(words, shift_position(at, offset), font_size, colour)
+  }
+}
+
+fn shift_position(point: Position, offset: Position) -> Position {
+  pos(point.x + offset.x, point.y + offset.y)
+}
+
+fn shift_rect(area: Rect, offset: Position) -> Rect {
+  rect(area.left + offset.x, area.top + offset.y, area.w, area.h)
+}
+
+fn shift_shape(form: Shape, offset: Position) -> Shape {
+  case form {
+    Rectangle(area) -> Rectangle(shift_rect(area, offset))
+    Oval(area) -> Oval(shift_rect(area, offset))
+    Polygon(points) ->
+      Polygon(list.map(points, fn(point) { shift_position(point, offset) }))
+    Polyline(points) ->
+      Polyline(list.map(points, fn(point) { shift_position(point, offset) }))
+  }
+}
+
 /// 对每一项各画一笔或几笔，按次序接成一段画面
 pub fn each(items: List(a), draw_item: fn(a) -> Scene) -> Scene {
   list.flatten(list.map(items, draw_item))
@@ -146,6 +191,7 @@ pub fn unknown_asset(
 
 fn unknown_in(step: Draw, known: fn(String) -> Bool) -> Result(String, Nil) {
   case step {
+    Empty -> Error(Nil)
     Copy(_, source, _, _) -> unknown_source(source, known)
     Stretch(source, _, _) -> unknown_source(source, known)
     Recolour(source, _, _, _, _) -> unknown_source(source, known)

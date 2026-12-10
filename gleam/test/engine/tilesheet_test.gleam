@@ -28,4 +28,6 @@ pub fn tile_test() {
       draw.Position(16, 32),
       draw.Rect(112, 0, 16, 16),
     )
+  assert tilesheet.tile(sheet, 0, draw.pos(16, 32)) == draw.Empty
+  assert tilesheet.tile_with(draw.SrcAnd, sheet, 0, draw.pos(16, 32)) == draw.Empty
 }
