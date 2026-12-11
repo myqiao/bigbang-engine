@@ -25,8 +25,7 @@ pub fn tile_id_at(x: Int, y: Int) -> Int {
   let outer_square = x > 108 && x < 148 && y > 108 && y < 148
   let between = fn(low: Int, high: Int) { product > low && product < high }
   let rules = [
-    #(edge, 2),
-    #(centre, 2),
+    #(edge || centre, 2),
     #(near_edge, 12),
     #(inner_edge, 15),
     #(inner_square, 15),
@@ -51,38 +50,13 @@ pub fn tile_id_at(x: Int, y: Int) -> Int {
 // ==================== 尺寸常量 ====================
 
 // 图样边长（像素）
-pub const tile_size = 16
-
-// 窗口的横向图样数和纵向图样数
-pub const window_columns = 39
-
-pub const window_rows = 29
-
-// 视口的横向图样数和纵向图样数
-pub const view_columns = 37
-
-pub const view_rows = 27
-
-// 世界每一边的格数
-pub const world_size = 256
-
-// 每拍滚动的像素数
-const scroll_step = 2
-
-// 位移在 0 和这个像素数之间往返，走满两格就是到了格子的边界
-const scroll_limit = 32
-
-// 位移的起始值，正好一格
-const scroll_start = 16
-
-// 图样表每行的图样数
-const sheet_columns = 16
+const tile_size = 16
 
 // 图样表：整张图集，每行 16 格，每格 16 像素见方
-const sheet = tilesheet.TileSheet(draw.Asset("tiles"), sheet_columns, tile_size)
+const sheet = tilesheet.TileSheet(draw.Asset("tiles"), 16, tile_size)
 
 // 窗口：39 列、29 行的图样网格，比视口多两格
-const window = tilelayer.TileLayer(window_columns, window_rows, sheet)
+const window = tilelayer.TileLayer(39, 29, sheet)
 
 // ==================== 状态 ====================
 
@@ -107,15 +81,12 @@ pub type Model {
   )
 }
 
-// 窗口在世界里的起始格坐标
-const start_map_x = 109
-
-const start_map_y = 114
-
 // ==================== 画面 ====================
 
 // 格坐标越过世界的边就从对面接上
 fn wrap(cell: Int) -> Int {
+  // 世界每一边的格数
+  let world_size = 256
   int.bitwise_and(cell, world_size - 1)
 }
 
@@ -126,16 +97,17 @@ fn window_layer(model: Model) -> imagelayer.ImageLayer {
   })
 }
 
+// 视口的像素尺寸：窗口少两格
+fn view_size() -> draw.Size {
+  let draw.Size(w, h) = tilelayer.size(window)
+  draw.size(w - 2 * tile_size, h - 2 * tile_size)
+}
+
 // 视口：从窗口的点阵图上裁出视口大小的一块
 fn viewport(model: Model) -> imagelayer.ImageLayer {
   // 视口在窗口里截取的矩形，左上角是像素位移
-  let view_rect =
-    draw.rect(
-      model.dx,
-      model.dy,
-      view_columns * tile_size,
-      view_rows * tile_size,
-    )
+  let draw.Size(width, height) = view_size()
+  let view_rect = draw.rect(model.dx, model.dy, width, height)
   imagelayer.copy(window_layer(model), view_rect)
 }
 
@@ -146,9 +118,9 @@ pub fn render(model: Model) -> scene.Scene {
 
 // ==================== 游戏循环 ====================
 
-// 位移到了 0 或者 scroll_limit 就是走到了格子的边界
+// 位移到了 0 或者两格就是走到了格子的边界
 fn at_edge(offset: Int) -> Bool {
-  offset == 0 || offset == scroll_limit
+  offset == 0 || offset == 2 * tile_size
 }
 
 // 每个方向走一格时的横纵增量，停着时都是 0
@@ -164,6 +136,9 @@ fn direction_delta(direction: Direction) -> #(Int, Int) {
 
 // 每拍把视口位移推进一步；位移走到格子边界时窗口前进一格，并换成下一个方向
 pub fn update(model: Model) -> Model {
+  // 每拍滚动的像素数
+  let scroll_step = 2
+
   let #(step_x, step_y) = direction_delta(model.dir)
   let moved =
     Model(
@@ -183,8 +158,8 @@ fn shift(model: Model) -> Model {
   Model(
     wrap(model.map_x + step_x),
     wrap(model.map_y + step_y),
-    scroll_start,
-    scroll_start,
+    tile_size,
+    tile_size,
     model.next_dir,
     model.next_dir,
   )
@@ -215,29 +190,18 @@ fn steer(model: Model, direction: Direction) -> Model {
 // ==================== 运行入口 ====================
 
 pub fn main() {
-  launch(
-    Form(
-      title: "例 4：大型图像的四向卷动",
-      background: #(
-        view_columns * tile_size,
-        view_rows * tile_size,
-        draw.silver,
-      ),
-      interval: 20,
-      init: Model(
-        start_map_x,
-        start_map_y,
-        scroll_start,
-        scroll_start,
-        Stopped,
-        Stopped,
-      ),
-      update: update,
-      render: render,
-      on_key: Some(on_key),
-      on_mouse: None,
-      hint: "方向键滚动，空格停止",
-      assets: [#("tiles", "assets/ex04/pat-sample.bmp")],
-    ),
-  )
+  let draw.Size(width, height) = view_size()
+  launch(Form(
+    title: "例 4：大型图像的四向卷动",
+    background: #(width, height, draw.silver),
+    interval: 20,
+    // 窗口在世界里的起始格坐标
+    init: Model(109, 114, tile_size, tile_size, Stopped, Stopped),
+    update: update,
+    render: render,
+    on_key: Some(on_key),
+    on_mouse: None,
+    hint: "方向键滚动，空格停止",
+    assets: [#("tiles", "assets/ex04/pat-sample.bmp")],
+  ))
 }
