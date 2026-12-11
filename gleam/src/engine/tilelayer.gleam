@@ -28,7 +28,10 @@ pub fn position(layer: TileLayer, index: Int) -> draw.Position {
 }
 
 /// 把图块层铺成图像层：编号按行排开，逐个交给图样表贴成一笔
-pub fn to_imagelayer(layer: TileLayer, data: List(Int)) -> imagelayer.ImageLayer {
+pub fn to_imagelayer(
+  layer: TileLayer,
+  data: List(Int),
+) -> imagelayer.ImageLayer {
   let sheet = layer.sheet
   let layer_size = size(layer)
   let steps =
@@ -37,4 +40,25 @@ pub fn to_imagelayer(layer: TileLayer, data: List(Int)) -> imagelayer.ImageLayer
       tilesheet.tile(sheet, tile_id, position(layer, index))
     })
   imagelayer.ImageLayer(layer_size.w, layer_size.h, steps)
+}
+
+/// 把图块层铺成图像层：每个格子的编号由取值函数按列号、行号算出来
+pub fn to_imagelayer_with(
+  layer: TileLayer,
+  tile_id_at: fn(Int, Int) -> Int,
+) -> imagelayer.ImageLayer {
+  let data =
+    range(0, layer.rows * layer.columns)
+    |> list.map(fn(index) {
+      tile_id_at(index % layer.columns, index / layer.columns)
+    })
+  to_imagelayer(layer, data)
+}
+
+// 从 from 开始每次加一，到 to 之前停下，返回这一串整数
+fn range(from: Int, to: Int) -> List(Int) {
+  case from < to {
+    True -> [from, ..range(from + 1, to)]
+    False -> []
+  }
 }

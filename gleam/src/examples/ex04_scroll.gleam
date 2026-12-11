@@ -3,61 +3,13 @@
 
 import engine.{Form, launch}
 import engine/draw
+import engine/imagelayer
 import engine/scene
+import engine/tilelayer
+import engine/tilesheet
 import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
-
-// 卷动方向
-pub type Direction {
-  Stopped
-  Up
-  Down
-  Left
-  Right
-}
-
-// 状态：窗口左上角在世界里的格坐标、视口在窗口里的像素位移、当前方向、下一个方向
-pub type Model {
-  Model(
-    map_x: Int,
-    map_y: Int,
-    dx: Int,
-    dy: Int,
-    dir: Direction,
-    next_dir: Direction,
-  )
-}
-
-// ==================== 尺寸常量 ====================
-
-// 图样边长（像素）
-pub const tile_size = 16
-
-// 窗口的横向图样数和纵向图样数，比视口各多两格
-pub const window_columns = 39
-
-pub const window_rows = 29
-
-// 视口的横向图样数和纵向图样数
-pub const view_columns = 37
-
-pub const view_rows = 27
-
-// 世界每一边的格数
-pub const world_size = 256
-
-// 每拍滚动的像素数
-const scroll_step = 2
-
-// 位移在 0 和这个像素数之间往返，走满就算到了格子的边界
-const scroll_limit = 32
-
-// 位移的起始值（像素），正好是一格
-const scroll_start = 16
-
-// 图样表每行的图样数
-const sheet_columns = 16
 
 // ==================== 世界地图 ====================
 
@@ -96,22 +48,100 @@ pub fn tile_id_at(x: Int, y: Int) -> Int {
   }
 }
 
-// 格坐标越过世界的边就从对面接上
-fn wrap(cell: Int) -> Int {
-  int.bitwise_and(cell, 255)
+// ==================== 尺寸常量 ====================
+
+// 图样边长（像素）
+pub const tile_size = 16
+
+// 窗口的横向图样数和纵向图样数
+pub const window_columns = 39
+
+pub const window_rows = 29
+
+// 视口的横向图样数和纵向图样数
+pub const view_columns = 37
+
+pub const view_rows = 27
+
+// 世界每一边的格数
+pub const world_size = 256
+
+// 每拍滚动的像素数
+const scroll_step = 2
+
+// 位移在 0 和这个像素数之间往返，走满两格就是到了格子的边界
+const scroll_limit = 32
+
+// 位移的起始值，正好一格
+const scroll_start = 16
+
+// 图样表每行的图样数
+const sheet_columns = 16
+
+// 图样表：整张图集，每行 16 格，每格 16 像素见方
+const sheet = tilesheet.TileSheet(draw.Asset("tiles"), sheet_columns, tile_size)
+
+// 窗口：39 列、29 行的图样网格，比视口多两格
+const window = tilelayer.TileLayer(window_columns, window_rows, sheet)
+
+// ==================== 状态 ====================
+
+// 卷动方向
+pub type Direction {
+  Stopped
+  Up
+  Down
+  Left
+  Right
 }
 
-// 窗口点阵图：从世界里的 (map_x map_y) 格起，取 window_columns 列 window_rows 行图样
-fn window_tiles(map_x: Int, map_y: Int) -> scene.Scene {
-  scene.grid(window_columns, window_rows, fn(x, y) {
-    let tile_id = tile_id_at(wrap(map_x + x), wrap(map_y + y))
-    draw.Copy(
-      draw.SrcCopy,
-      draw.Asset("tiles"),
-      draw.pos(x * tile_size, y * tile_size),
-      draw.cell(tile_id, sheet_columns, tile_size),
-    )
+// 状态：窗口左上角在世界里的格坐标、视口在窗口里的像素位移、当前方向、下一个方向
+pub type Model {
+  Model(
+    map_x: Int,
+    map_y: Int,
+    dx: Int,
+    dy: Int,
+    dir: Direction,
+    next_dir: Direction,
+  )
+}
+
+// 窗口在世界里的起始格坐标
+const start_map_x = 109
+
+const start_map_y = 114
+
+// ==================== 画面 ====================
+
+// 格坐标越过世界的边就从对面接上
+fn wrap(cell: Int) -> Int {
+  int.bitwise_and(cell, world_size - 1)
+}
+
+// 窗口的点阵图：窗口里每个格子的编号按世界坐标算出来
+fn window_layer(model: Model) -> imagelayer.ImageLayer {
+  tilelayer.to_imagelayer_with(window, fn(x, y) {
+    tile_id_at(wrap(model.map_x + x), wrap(model.map_y + y))
   })
+}
+
+// 视口：从窗口的点阵图上裁出视口大小的一块
+fn viewport(model: Model) -> imagelayer.ImageLayer {
+  // 视口在窗口里截取的矩形，左上角是像素位移
+  let view_rect =
+    draw.rect(
+      model.dx,
+      model.dy,
+      view_columns * tile_size,
+      view_rows * tile_size,
+    )
+  imagelayer.copy(window_layer(model), view_rect)
+}
+
+// 画面：把裁好的视口贴到画布左上角
+pub fn render(model: Model) -> scene.Scene {
+  viewport(model) |> imagelayer.draw
 }
 
 // ==================== 游戏循环 ====================
@@ -139,7 +169,7 @@ pub fn update(model: Model) -> Model {
   }
 }
 
-// 窗口朝当前方向前进一格，位移回到起始值，方向换成下一个方向
+// 窗口朝当前方向前进一格，两个位移都回到起始值，方向换成下一个方向
 fn shift(model: Model) -> Model {
   let map_x = case model.dir {
     Left -> wrap(model.map_x - 1)
@@ -174,24 +204,13 @@ pub fn on_key(model: Model, key: String) -> Model {
 }
 
 // 停着时把当前方向换成新方向，滚动中只记下新方向
+// 滚动中立即转向会让另一方向的位移停在半格，换格时两个位移都复位到 16，画面会跳一下
 fn steer(model: Model, direction: Direction) -> Model {
   let dir = case model.dir {
     Stopped -> direction
     _ -> model.dir
   }
   Model(..model, dir: dir, next_dir: direction)
-}
-
-// 从窗口点阵图上裁出视口那么大的一块，贴到画面左上角
-pub fn view_rect(model: Model) -> draw.Rect {
-  draw.rect(model.dx, model.dy, view_columns * tile_size, view_rows * tile_size)
-}
-
-pub fn render(model: Model) -> scene.Scene {
-  let size = draw.size(window_columns * tile_size, window_rows * tile_size)
-  let window = draw.Bitmap(size, window_tiles(model.map_x, model.map_y))
-  scene.empty()
-  |> scene.copy(window, draw.pos(0, 0), view_rect(model))
 }
 
 // ==================== 运行入口 ====================
@@ -202,7 +221,14 @@ pub fn main() {
       title: "例 4：大型图像的四向卷动",
       background: #(640, 480, draw.silver),
       interval: 20,
-      init: Model(109, 114, scroll_start, scroll_start, Stopped, Stopped),
+      init: Model(
+        start_map_x,
+        start_map_y,
+        scroll_start,
+        scroll_start,
+        Stopped,
+        Stopped,
+      ),
       update: update,
       render: render,
       on_key: Some(on_key),
