@@ -111,6 +111,29 @@ pub const aqua = Rgb(0, 255, 255)
 /// 白色
 pub const white = Rgb(255, 255, 255)
 
+// 淡色的 7 种：在原色里掺入白色，整体更浅
+
+/// 淡灰色
+pub const lightgray = Rgb(211, 211, 211)
+
+/// 淡紫色
+pub const plum = Rgb(221, 160, 221)
+
+/// 淡蓝色
+pub const lightblue = Rgb(173, 216, 230)
+
+/// 淡绿色
+pub const lightgreen = Rgb(144, 238, 144)
+
+/// 淡黄色
+pub const lightyellow = Rgb(255, 255, 224)
+
+/// 浅红色
+pub const lightcoral = Rgb(240, 128, 128)
+
+/// 淡青色
+pub const lightcyan = Rgb(224, 255, 255)
+
 // ==================== 图源 ====================
 
 /// 图源：贴图时取像素的地方

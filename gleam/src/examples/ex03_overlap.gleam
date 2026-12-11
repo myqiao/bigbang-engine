@@ -1,4 +1,4 @@
-//// 例 3：图样的重叠与多重地图，先把背景地图逐格铺出来
+//// 例 3：图样的重叠与多重地图，按 1 到 7 一步步查看合成过程
 //// 运行：打开 index.html?ex=ex03
 
 import engine.{Form, launch}
@@ -8,7 +8,7 @@ import engine/scene
 import engine/tilelayer
 import engine/tilesheet
 import gleam/list
-import gleam/option.{None}
+import gleam/option.{None, Some}
 
 // ==================== 图样数据 ====================
 
@@ -53,6 +53,47 @@ const background_map = [
   [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0],
 ]
 
+// 前景地图的图样编号：二维表，按第 x 列第 y 行取值
+const foreground_map = [
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 17, 17, 17, 17, 17, 17, 17, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 18, 18, 18, 18, 18, 18, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 17, 17, 17, 17, 17, 17, 17, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 18, 18, 18, 18, 18, 18, 18, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 17, 17, 17, 17, 17, 17, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 18, 18, 18, 18, 18, 18, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 17, 17, 17, 17, 17, 17, 17, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 18, 18, 18, 18, 18, 18, 18, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7],
+]
+
 // ==================== 尺寸常量 ====================
 
 // 舞台的列数和行数，每一格对应一个图样
@@ -66,15 +107,105 @@ const sheet = tilesheet.TileSheet(draw.Asset("tiles"), 16, 16)
 // 舞台：37 列、27 行的图样网格
 const stage = tilelayer.TileLayer(stage_columns, stage_rows, sheet)
 
-// ==================== 背景图 ====================
+// ==================== 状态 ====================
 
-// 第一幅图：把背景地图逐格铺出来
-fn background_scene() -> scene.Scene {
-  background_map
-  |> list.transpose
-  |> list.flatten
-  |> tilelayer.to_imagelayer(stage, _)
-  |> imagelayer.draw
+// 状态：当前显示第几幅图
+pub type Model {
+  Model(state: Int)
+}
+
+// 初始状态：显示第一幅背景图
+pub fn init() -> Model {
+  Model(1)
+}
+
+// ==================== 贴图 ====================
+
+// 淡紫色底图：整块画布铺满淡紫色的层
+fn grey_background() -> imagelayer.ImageLayer {
+  let size = tilelayer.size(stage)
+  imagelayer.fill(imagelayer.empty(size.w, size.h), draw.plum)
+}
+
+// 第一幅：底图上逐格铺出背景地图
+fn background_scene() -> imagelayer.ImageLayer {
+  let tiles =
+    background_map
+    |> list.transpose
+    |> list.flatten
+    |> tilelayer.to_imagelayer(stage, _)
+  imagelayer.paste(grey_background(), tiles, draw.pos(0, 0))
+}
+
+// 第二幅：底图上逐格铺出前景地图
+fn foreground_scene() -> imagelayer.ImageLayer {
+  let tiles =
+    foreground_map
+    |> list.transpose
+    |> list.flatten
+    |> tilelayer.to_imagelayer(stage, _)
+  imagelayer.paste(grey_background(), tiles, draw.pos(0, 0))
+}
+
+// 第三幅：淡紫色换成白色，得到白底前景
+fn white_foreground_layer1() -> imagelayer.ImageLayer {
+  foreground_scene()
+  |> imagelayer.recolour(draw.plum, draw.white)
+}
+
+// 第四幅：白色换成黑色，得到黑底前景
+fn white_foreground_layer2() -> imagelayer.ImageLayer {
+  white_foreground_layer1()
+  |> imagelayer.recolour(draw.white, draw.black)
+}
+
+// 第五幅：非黑色换成白色，得到黑白模版
+fn white_foreground_layer3() -> imagelayer.ImageLayer {
+  white_foreground_layer2()
+  |> imagelayer.recolour_except(draw.black, draw.white)
+}
+
+// 第六幅：打洞图，底图或上模版，模版白色的地方变白
+fn background_scene2() -> imagelayer.ImageLayer {
+  white_foreground_layer3()
+  |> imagelayer.or(background_scene())
+}
+
+// 第七幅：打洞图与白底前景按位与，把前景图样贴回洞里
+fn background_scene3() -> imagelayer.ImageLayer {
+  background_scene2()
+  |> imagelayer.and(white_foreground_layer1())
+}
+
+
+
+// ==================== 输入与绘制 ====================
+
+// 数字键 1、2、3 只换状态编号
+pub fn on_key(model: Model, key: String) -> Model {
+  case key {
+    "1" -> Model(1)
+    "2" -> Model(2)
+    "3" -> Model(3)
+    "4" -> Model(4)
+    "5" -> Model(5)
+    "6" -> Model(6)
+    "7" -> Model(7)
+    _ -> model
+  }
+}
+
+// 画面按状态编号取对应那幅图
+pub fn render(model: Model) -> scene.Scene {
+  case model.state {
+    1 -> background_scene() |> imagelayer.draw
+    2 -> foreground_scene() |> imagelayer.draw
+    3 -> white_foreground_layer1() |> imagelayer.draw
+    4 -> white_foreground_layer2() |> imagelayer.draw
+    5 -> white_foreground_layer3() |> imagelayer.draw
+    6 -> background_scene2() |> imagelayer.draw
+    _ -> background_scene3() |> imagelayer.draw
+  }
 }
 
 // ==================== 运行入口 ====================
@@ -86,12 +217,12 @@ pub fn main() {
       title: "例 3：图样的重叠与多重地图",
       background: #(size.w, size.h, draw.black),
       interval: 100,
-      init: Nil,
+      init: init(),
       update: fn(model) { model },
-      render: fn(_) { background_scene() },
-      on_key: None,
+      render: render,
+      on_key: Some(on_key),
       on_mouse: None,
-      hint: "例 3：图样的重叠与多重地图",
+      hint: "按 1 到 7 一步步查看合成过程",
       assets: [#("tiles", "assets/ex02/pat-sample.bmp")],
     ),
   )
