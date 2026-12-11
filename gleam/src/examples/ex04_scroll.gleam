@@ -151,43 +151,42 @@ fn at_edge(offset: Int) -> Bool {
   offset == 0 || offset == scroll_limit
 }
 
+// 每个方向走一格时的横纵增量，停着时都是 0
+fn direction_delta(direction: Direction) -> #(Int, Int) {
+  case direction {
+    Up -> #(0, -1)
+    Down -> #(0, 1)
+    Left -> #(-1, 0)
+    Right -> #(1, 0)
+    Stopped -> #(0, 0)
+  }
+}
+
 // 每拍把视口位移推进一步；位移走到格子边界时窗口前进一格，并换成下一个方向
 pub fn update(model: Model) -> Model {
-  let dx = case model.dir {
-    Left -> model.dx - scroll_step
-    Right -> model.dx + scroll_step
-    _ -> model.dx
-  }
-  let dy = case model.dir {
-    Up -> model.dy - scroll_step
-    Down -> model.dy + scroll_step
-    _ -> model.dy
-  }
-  case at_edge(dx) || at_edge(dy) {
-    False -> Model(..model, dx: dx, dy: dy)
-    True -> shift(model)
+  let #(step_x, step_y) = direction_delta(model.dir)
+  let moved =
+    Model(
+      ..model,
+      dx: model.dx + step_x * scroll_step,
+      dy: model.dy + step_y * scroll_step,
+    )
+  case at_edge(moved.dx) || at_edge(moved.dy) {
+    True -> shift(moved)
+    False -> moved
   }
 }
 
 // 窗口朝当前方向前进一格，两个位移都回到起始值，方向换成下一个方向
 fn shift(model: Model) -> Model {
-  let map_x = case model.dir {
-    Left -> wrap(model.map_x - 1)
-    Right -> wrap(model.map_x + 1)
-    _ -> model.map_x
-  }
-  let map_y = case model.dir {
-    Up -> wrap(model.map_y - 1)
-    Down -> wrap(model.map_y + 1)
-    _ -> model.map_y
-  }
+  let #(step_x, step_y) = direction_delta(model.dir)
   Model(
-    map_x: map_x,
-    map_y: map_y,
-    dx: scroll_start,
-    dy: scroll_start,
-    dir: model.next_dir,
-    next_dir: model.next_dir,
+    wrap(model.map_x + step_x),
+    wrap(model.map_y + step_y),
+    scroll_start,
+    scroll_start,
+    model.next_dir,
+    model.next_dir,
   )
 }
 
@@ -219,7 +218,11 @@ pub fn main() {
   launch(
     Form(
       title: "例 4：大型图像的四向卷动",
-      background: #(640, 480, draw.silver),
+      background: #(
+        view_columns * tile_size,
+        view_rows * tile_size,
+        draw.silver,
+      ),
       interval: 20,
       init: Model(
         start_map_x,
