@@ -69,6 +69,104 @@ pub fn stretch(layer: ImageLayer, to: draw.Rect) -> ImageLayer {
   ImageLayer(to.w, to.h, steps)
 }
 
+// ==================== 图像处理 ====================
+
+/// 制作黑白遮罩：白色像素变黑，其余像素变白
+pub fn mask(layer: ImageLayer) -> ImageLayer {
+  let source = to_bitmap(layer)
+  let whole = rect(layer)
+  let mask_source =
+    scene.bitmap(
+      size(layer),
+      scene.empty()
+      |> scene.copy(source, draw.pos(0, 0), whole)
+      |> scene.recolour(source, draw.pos(0, 0), whole, draw.white, draw.black)
+      |> scene.copy_with(draw.MergePaint, source, draw.pos(0, 0), whole),
+    )
+  ImageLayer(
+    ..layer,
+    scene: scene.copy(scene.empty(), mask_source, draw.pos(0, 0), whole),
+  )
+}
+
+/// 把层里所有 key 颜色的像素换成 colour
+pub fn recolour(
+  layer: ImageLayer,
+  key: draw.Colour,
+  colour: draw.Colour,
+) -> ImageLayer {
+  let source = to_bitmap(layer)
+  let steps =
+    scene.recolour(
+      scene.empty(),
+      source,
+      draw.pos(0, 0),
+      rect(layer),
+      key,
+      colour,
+    )
+  ImageLayer(..layer, scene: steps)
+}
+
+/// 把层里所有不是 key 颜色的像素换成 colour
+pub fn recolour_except(
+  layer: ImageLayer,
+  key: draw.Colour,
+  colour: draw.Colour,
+) -> ImageLayer {
+  let source = to_bitmap(layer)
+  let steps =
+    scene.recolour_except(
+      scene.empty(),
+      source,
+      draw.pos(0, 0),
+      rect(layer),
+      key,
+      colour,
+    )
+  ImageLayer(..layer, scene: steps)
+}
+
+// ==================== 像素运算 ====================
+
+/// 底层与另一层逐像素按位与，结果尺寸取底层
+pub fn and(base: ImageLayer, other: ImageLayer) -> ImageLayer {
+  bitwise(base, other, draw.SrcAnd)
+}
+
+/// 底层与另一层逐像素按位或
+pub fn or(base: ImageLayer, other: ImageLayer) -> ImageLayer {
+  bitwise(base, other, draw.SrcPaint)
+}
+
+/// 底层与另一层逐像素按位异或
+pub fn xor(base: ImageLayer, other: ImageLayer) -> ImageLayer {
+  bitwise(base, other, draw.SrcInvert)
+}
+
+/// 另一层与底层的反码相与，底层被另一层擦除
+pub fn erase(base: ImageLayer, other: ImageLayer) -> ImageLayer {
+  bitwise(base, other, draw.SrcErase)
+}
+
+/// 底层与另一层的反码相或
+pub fn merge_paint(base: ImageLayer, other: ImageLayer) -> ImageLayer {
+  bitwise(base, other, draw.MergePaint)
+}
+
+// 把底层的整幅内容和另一层按合成模式叠起来
+fn bitwise(
+  base: ImageLayer,
+  other: ImageLayer,
+  op: draw.RasterOp,
+) -> ImageLayer {
+  let steps =
+    scene.empty()
+    |> scene.copy(to_bitmap(base), draw.pos(0, 0), rect(base))
+    |> scene.copy_with(op, to_bitmap(other), draw.pos(0, 0), rect(other))
+  ImageLayer(..base, scene: steps)
+}
+
 // ==================== 复制与粘贴 ====================
 
 /// 从层里复制一块，得到一个独立的小层

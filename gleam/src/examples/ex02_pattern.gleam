@@ -3,6 +3,7 @@
 
 import engine.{Form, launch}
 import engine/draw
+import engine/imagelayer
 import engine/scene
 import engine/tilelayer
 import engine/tilesheet
@@ -122,13 +123,13 @@ pub fn init() -> Model {
 
 // 第一张地图的画面：一维表按舞台列数切成按行排的二维表
 fn first_scene() -> scene.Scene {
-  tilelayer.draw(layer, first_map)
+  tilelayer.to_imagelayer(layer, first_map) |> imagelayer.draw
 }
 
 // 第二张地图的画面：二维表按列存放，先转置成按行排
 fn second_scene() -> scene.Scene {
   let data = second_map |> list.transpose |> list.flatten
-  tilelayer.draw(layer, data)
+  tilelayer.to_imagelayer(layer, data) |> imagelayer.draw
 }
 
 // ==================== 输入与绘制 ====================

@@ -3,7 +3,7 @@
 //// 图块层只管编号怎么排，贴图交给图样表；编号按行从左往右数，每行长度相同
 
 import engine/draw
-import engine/scene
+import engine/imagelayer
 import engine/tilesheet.{type TileSheet}
 import gleam/list
 
@@ -27,11 +27,14 @@ pub fn position(layer: TileLayer, index: Int) -> draw.Position {
   )
 }
 
-/// 把图块层铺成一幅画面：编号按行排开，逐个交给图样表贴成一笔
-pub fn draw(layer: TileLayer, data: List(Int)) -> scene.Scene {
+/// 把图块层铺成图像层：编号按行排开，逐个交给图样表贴成一笔
+pub fn to_imagelayer(layer: TileLayer, data: List(Int)) -> imagelayer.ImageLayer {
   let sheet = layer.sheet
-  data
-  |> list.index_map(fn(tile_id, index) {
-    tilesheet.tile(sheet, tile_id, position(layer, index))
-  })
+  let layer_size = size(layer)
+  let steps =
+    data
+    |> list.index_map(fn(tile_id, index) {
+      tilesheet.tile(sheet, tile_id, position(layer, index))
+    })
+  imagelayer.ImageLayer(layer_size.w, layer_size.h, steps)
 }

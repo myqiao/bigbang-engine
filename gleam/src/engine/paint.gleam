@@ -68,6 +68,18 @@ pub fn recolour(key: Colour, colour: Colour) -> fn(Int, Int) -> Int {
   }
 }
 
+/// 反选换色规则：不等于 key 的像素换成 colour，等于 key 的像素保持原色
+pub fn recolour_except(key: Colour, colour: Colour) -> fn(Int, Int) -> Int {
+  let kept = packed(key)
+  let replacement = packed(colour)
+  fn(_, source) {
+    case source == kept {
+      True -> source
+      False -> replacement
+    }
+  }
+}
+
 /// 这一笔能否直接盖到画面上
 pub fn direct(op: draw.RasterOp) -> Bool {
   case op {

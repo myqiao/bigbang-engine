@@ -58,6 +58,8 @@ fn paint_step(state: State, step: draw.Draw) -> State {
     draw.Stretch(source, to, from) -> stretch(state, source, to, from)
     draw.Recolour(source, to, from, key, colour) ->
       recolour(state, source, to, from, key, colour)
+    draw.RecolourExcept(source, to, from, key, colour) ->
+      recolour_except(state, source, to, from, key, colour)
     draw.Fill(area, fill, op) -> fill_area(state, area, fill, op)
     draw.Line(from, to, pen) -> line(state, from, to, pen)
     draw.Shape(outline, fill, pen) -> shape(state, outline, fill, pen)
@@ -146,6 +148,28 @@ fn recolour(
     draw.rect(dx, dy, width, height),
     False,
     paint.recolour(key, colour),
+    fn(draft) {
+      browser.copy_rect(draft, bitmap, x, y, width, height, 0, 0, width, height)
+    },
+  )
+}
+
+fn recolour_except(
+  state: State,
+  source: draw.Source,
+  to: draw.Position,
+  from: draw.Rect,
+  key: draw.Colour,
+  colour: draw.Colour,
+) -> State {
+  let #(state, bitmap) = materialise(state, source)
+  let draw.Rect(x, y, width, height) = from
+  let draw.Position(dx, dy) = to
+  blend(
+    state,
+    draw.rect(dx, dy, width, height),
+    False,
+    paint.recolour_except(key, colour),
     fn(draft) {
       browser.copy_rect(draft, bitmap, x, y, width, height, 0, 0, width, height)
     },

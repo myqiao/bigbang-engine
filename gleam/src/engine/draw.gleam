@@ -212,6 +212,14 @@ pub type Draw {
     key: Colour,
     colour: Colour,
   )
+  /// 贴图时把图源里除 key 以外的颜色都换成 colour
+  RecolourExcept(
+    source: Source,
+    to: Position,
+    from: Rect,
+    key: Colour,
+    colour: Colour,
+  )
   /// 把一块矩形涂成纯色或图案，按合成模式合并
   Fill(area: Rect, paint: Paint, op: RasterOp)
   /// 用画笔画一条线段

@@ -6,7 +6,7 @@
 import engine/draw.{
   type Colour, type Draw, type FloodStyle, type Paint, type Pen, type Position,
   type RasterOp, type Rect, type Shape, type Size, type Source, Asset, Bitmap,
-  Copy, Empty, Fill, Flood, Line, Oval, Pattern, Polygon, Polyline, Recolour, Rectangle, Shape as ShapeOp, Solid,
+  Copy, Empty, Fill, Flood, Line, Oval, Pattern, Polygon, Polyline, Recolour, RecolourExcept, Rectangle, Shape as ShapeOp, Solid,
   SrcCopy,
   Stretch, Text, pos, rect, size,
 }
@@ -53,6 +53,18 @@ pub fn recolour(
   colour: Colour,
 ) -> Scene {
   list.append(scene, [Recolour(source, to, from, key, colour)])
+}
+
+/// 贴图，取图源 source 上 from 那一块，贴到 to 处，把除 key 以外的颜色换成 colour
+pub fn recolour_except(
+  scene: Scene,
+  source: Source,
+  to: Position,
+  from: Rect,
+  key: Colour,
+  colour: Colour,
+) -> Scene {
+  list.append(scene, [RecolourExcept(source, to, from, key, colour)])
 }
 
 /// 把一块矩形涂成纯色或图案，原样覆盖
@@ -125,6 +137,8 @@ fn shift_draw(step: Draw, offset: Position) -> Draw {
       Stretch(source, shift_rect(to, offset), from)
     Recolour(source, to, from, key, colour) ->
       Recolour(source, shift_position(to, offset), from, key, colour)
+    RecolourExcept(source, to, from, key, colour) ->
+      RecolourExcept(source, shift_position(to, offset), from, key, colour)
     Fill(area, paint, op) -> Fill(shift_rect(area, offset), paint, op)
     Line(from, to, pen) ->
       Line(shift_position(from, offset), shift_position(to, offset), pen)
@@ -195,6 +209,7 @@ fn unknown_in(step: Draw, known: fn(String) -> Bool) -> Result(String, Nil) {
     Copy(_, source, _, _) -> unknown_source(source, known)
     Stretch(source, _, _) -> unknown_source(source, known)
     Recolour(source, _, _, _, _) -> unknown_source(source, known)
+    RecolourExcept(source, _, _, _, _) -> unknown_source(source, known)
     Fill(_, paint, _) -> unknown_paint(paint, known)
     Line(_, _, _) -> Error(Nil)
     ShapeOp(_, fill, _) ->
