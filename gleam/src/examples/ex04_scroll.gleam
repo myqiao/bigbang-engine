@@ -193,7 +193,7 @@ pub fn main() {
   let draw.Size(width, height) = view_size()
   launch(Form(
     title: "例 4：大型图像的四向卷动",
-    background: #(width, height, draw.silver),
+    background: #(width, height, draw.black),
     interval: 20,
     // 窗口在世界里的起始格坐标
     init: Model(109, 114, tile_size, tile_size, Stopped, Stopped),
