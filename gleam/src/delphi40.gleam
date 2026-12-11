@@ -5,6 +5,7 @@ import examples/ex01_icon
 import examples/ex02_pattern
 import examples/ex03_overlap
 import examples/ex04_scroll
+import examples/ex05_composite
 
 @external(javascript, "./delphi40.ffi.mjs", "exampleId")
 fn example_id() -> String
@@ -15,6 +16,7 @@ pub fn main() {
     "ex02" -> ex02_pattern.main()
     "ex03" -> ex03_overlap.main()
     "ex04" -> ex04_scroll.main()
+    "ex05" -> ex05_composite.main()
     _ -> Nil
   }
 }
