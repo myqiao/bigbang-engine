@@ -2,9 +2,8 @@ package examples
 
 import common.Background
 import common.FormConfig
+import common.Picture
 import common.launch
-import common.loadImage
-import common.scaleTo
 import java.awt.Color
 import java.awt.Graphics2D
 
@@ -28,11 +27,11 @@ private const val ICON_SIZE = 32  // 图标边长（像素）
 private val bgImage = run {
     val w = WIDTH - 2 * MARGIN
     val h = HEIGHT - 2 * MARGIN
-    scaleTo(loadImage("/ex01/image1.png"), w, h)
+    Picture("/ex01/image1.png").scale(w, h)
 }
 
 // 图标图片：保持原始尺寸
-private val icon = loadImage("/ex01/image2.png")
+private val icon = Picture("/ex01/image2.png").toImage()
 
 // ==================== 游戏循环 ====================
 
@@ -64,12 +63,14 @@ fun main() {
         val y = HEIGHT / 2 - ICON_SIZE / 2
         State(x, y, 1, 1)
     }
-    launch(FormConfig(
-        title = "例 1：图标弹跳",
-        background = Background(WIDTH, HEIGHT, Color.BLACK),
-        interval = 50,
-        init = init,
-        update = ::update,
-        render = ::render,
-    ))
+    launch(
+        FormConfig(
+            title = "例 1：图标弹跳",
+            background = Background(WIDTH, HEIGHT, Color.BLACK),
+            interval = 50,
+            init = init,
+            update = ::update,
+            render = ::render,
+        )
+    )
 }
