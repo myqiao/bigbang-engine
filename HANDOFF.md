@@ -1,121 +1,137 @@
 # 交接文档
 
-最后更新：2026-12-06
+最后更新：2026-12-12
 
 ## 1. 项目概览
 
-用四种语言复刻《Delphi 经典游戏程序设计 40 例》。原书材料在根目录 `assets/`（PDF、Delphi 源码、图片），**只读**，不入库。四个子项目彼此独立构建，互不依赖。
+用四种语言复刻《Delphi 经典游戏程序设计 40 例》。原书材料在根目录 `assets/`（PDF、Delphi 源码、图片），**只读**，不入库；各子项目运行所需的图片已拷进各自的资源目录。四个子项目彼此独立构建，互不依赖。
 
-| 目录 | 技术栈 | 已完成例题 | 运行方式 |
+| 目录 | 技术栈 | 已完成例题 | 运行方式（在各自目录内） |
 |---|---|---|---|
-| `kotlin/` | Kotlin + Swing + Gradle | 例 1–4 | `cd kotlin` 后 `gradle exNN`（或 `.\gradlew.bat exNN`） |
-| `gleam/` | Gleam 1.19 编译到 JavaScript，Node 静态服务 | 例 1–4 | 见 `gleam/index.html` 与 `serve.mjs`，地址形如 `index.html?ex=ex04` |
-| `cljs/` | ClojureScript + shadow-cljs | 例 1–4 | 见 `cljs/README.md` |
-| `clojure/` | Clojure + Swing（deps.edn） | 例 1–3 | 见 `clojure/deps.edn` |
+| `kotlin/` | Kotlin + Swing + Gradle | 例 1–7 | `gradle exNN` |
+| `gleam/` | Gleam 1.19 编译到 JavaScript | 例 1–5 | `python -m http.server 8765` 后打开 `index.html?ex=exNN` |
+| `clojure/` | Clojure + Swing（deps.edn） | 例 1–5 | `clj -M -m examples.exNN` |
+| `cljs/` | ClojureScript + shadow-cljs | 例 1–4 | `npx shadow-cljs watch app` 后打开 `http://127.0.0.1:8080/exNN.html` |
 
-根 [README.md](../README.md) 有四项目的技术栈对照表。
+## 2. 例题进度
 
-## 2. 本机工具链
+| 例题 | 标题 | kotlin | gleam | clojure | cljs |
+|---|---|---|---|---|---|
+| 例 1 | 图标弹跳 | ✅ | ✅ | ✅ | ✅ |
+| 例 2 | 图样拼贴 | ✅ | ✅ | ✅ | ✅ |
+| 例 3 | 图样的重叠与多重地图 | ✅ | ✅ | ✅ | ✅ |
+| 例 4 | 大型图像的四向卷动 | ✅ | ✅ | ✅ | ✅ |
+| 例 5 | 复合图案的时间差移动 | ✅ | ✅ | ✅ | — |
+| 例 6 | 角色的重叠显示与多方向移动 | ✅ | — | — | — |
+| 例 7 | 星星的出现、闪烁与坠落 | ✅ | — | — | — |
+
+原书源码在同一目录 `assets/源码/Project/REI_NN.PAS`，配同名的 `.dfm`（二进制，按属性名做 ASCII 搜索再 dump 周边十六进制还原参数；类型字节 02/03/04 为 Int8/16/32 大端，08/09 为布尔，06 为字符串）。
+
+本文件是仓库级交接；子项目另有各自的细节文档：[gleam/HANDOFF.md](gleam/HANDOFF.md)、[cljs/HANDOFF.md](cljs/HANDOFF.md)。
+
+## 3. 本机工具链
 
 - JDK 27：`D:\local\java_platform\java\jdk27`
-- Gradle 9.9.3，Kotlin Gradle 插件 2.5.0
-- 项目内 `kotlin/gradle.properties` 已设置 `-Xmx2g` 与配置缓存
-- 仓库带 Gradle Wrapper（`gradlew` / `gradlew.bat`），锁定 9.9.3
+- Gradle 9.9.3，Kotlin Gradle 插件 2.5.0；`kotlin/gradle.properties` 已设 `-Xmx2g` 与配置缓存
+- Gleam 1.19 + gleeunit；`gleam/` 用 `gleam build`、`gleam test` 验证
+- Node.js ≥ 18（`cljs/` 的 shadow-cljs 与 `gleam/` 的静态服务都靠它）
+- Clojure CLI（`clojure/` 只依赖 org.clojure/clojure 1.12.1）
+- git 代理已配 `http://127.0.0.1:7890`
 
-## 3. Git 状态
+## 4. Git 状态
 
-- 分支 `main`
-- 最近提交：
+- 分支 `main`，与 `origin/main` 同步；工作区干净
+- 最新提交：
 
+```text
+cf05a2a gleam: 新增例5 复合图案的时间差移动
+14ccf39 gleam: 例4 画布底色换成黑色
+b4ae0ba gleam: 例4 常量精简到三处，补齐注释，更新交接文档
+f766535 gleam: 例4 方向增量合并成一个函数，画布改成视口大小
+525cb51 gleam: 例4 改用图块层与图像层工具重写卷动，新增按坐标取编号的铺图函数
 ```
-4727f9c kotlin 例 4：世界地图边界判定改用 !in 区间写法
-c4d1898 kotlin: 完成例 4 四向卷动，按键回调改传 KeyEvent
-6ec19bf gleam: 新增 Gleam 浏览器版引擎与例 1-4
-d53f7db kotlin 例 1-3：注释按规范整理，例 3 图像变量改按用途命名
-```
 
-- `d53f7db` 已推送；其后三次提交尚在本地，未推送（以 `git status -sb` 为准）
-- 工作区提交时是干净的
+## 5. 四版引擎契约
 
-## 4. Kotlin 架构
-
-### 引擎
+### kotlin
 
 [kotlin/src/main/kotlin/common/Form.kt](kotlin/src/main/kotlin/common/Form.kt)
 
-- `FormConfig<S>`：`title`、`background`（宽、高、颜色）、`interval`、`init`、`update: (S) -> S`、`render: (Graphics2D, S) -> Unit`、`onKey: ((S, KeyEvent) -> S)?`
-- `launch(config)`：在事件分发线程建窗，Swing Timer 每 `interval` 毫秒执行 `state = update(state)` 并请求重绘
-- 按键回调直接拿到 `KeyEvent`，用 `KeyEvent.VK_*` 判断；不要用 `getKeyText` 得到的本地化键名
+- `FormConfig<S>`：`title`、`background: Background(宽, 高, 色)`、`interval`、`init`、`update: (S) -> S`、`render: (Graphics2D, S) -> Unit`、`onKey: ((S, KeyEvent) -> S)?`
+- `launch(config)`：事件分发线程建窗，Swing Timer 每 `interval` 毫秒执行 `state = update(state)` 再请求重绘
+- 按键回调直接拿 `KeyEvent`，用 `KeyEvent.VK_*` 判断，不要用 `getKeyText` 的本地化键名
+- 图形库 [common/Images.kt](kotlin/src/main/kotlin/common/Images.kt)：`loadImage`、`scaleTo`、矩形传参的 `drawImage`、`copy`、`toMask`、`brushCopy`、`copyRect`；色键比较一律用 `color.rgb and 0xFFFFFF`
 
-### 图形库
+### gleam
 
-[kotlin/src/main/kotlin/common/Images.kt](kotlin/src/main/kotlin/common/Images.kt)
+[gleam/src/engine.gleam](gleam/src/engine.gleam)
 
-| 函数 | 作用 |
-|---|---|
-| `loadImage(path)` | 从 classpath 读图，返回 `BufferedImage` |
-| `scaleTo(img, w, h)` | 平滑拉伸 |
-| `Graphics2D.drawImage(img, dest, source)` | 用矩形传参的贴图 |
-| `BufferedImage.copy()` | 复制为同尺寸新图（不带透明） |
-| `BufferedImage.toMask(keyColor)` | 色键像素涂黑、其余涂白，生成内容掩码 |
-| `Graphics2D.brushCopy(dest, img, source, from, to)` | 色键像素换成填充色后贴图；另有四参数简写 |
-| `BufferedImage.copyRect(area, src, source, op)` | 逐像素经 `op` 合成，尺寸不同按最近邻映射 |
+- `Form`：`title`、`background: #(宽, 高, 色)`、`interval`、`init`、`update`、`render`、`on_key`、`on_mouse`、`hint`、`assets`
+- `render` 返回画面清单 `scene.Scene`，引擎按次序逐笔画到画布上，状态没变就不重画
+- 一帧的长短折算成整拍，单帧最多补 100 毫秒，页面切到后台再回来不会跳
+- 图片按名字登记，路径相对 `index.html`，如 `assets/ex05/pat-sample.bmp`
 
-注意：色键比较一律用 `color.rgb and 0xFFFFFF`（`Color.rgb` 带 alpha 高位）。
+### clojure
 
-### 例题约定
+[clojure/src/common/form.clj](clojure/src/common/form.clj)
 
-- 一例一文件 `src/main/kotlin/examples/ExNN.kt`，`build.gradle.kts` 自动生成 `exNN` 启动任务
-- 资源放 `src/main/resources/exNN/`
-- 状态是不可变 data class，`update` 纯函数，`render` 只画
-- 完成一例在 `kotlin/README.md` 进度表打勾
+- `launch`：`{:title :background [宽 高 色] :interval :init :update :render}`
+- `update` 收状态返回状态，`render` 收 `Graphics2D` 与状态
 
-## 5. 例 4 现状与未决问题
+### cljs
 
-[Ex04.kt](kotlin/src/main/kotlin/examples/Ex04.kt) 已完成并验证：
+[cljs/src/bigbang/core.cljs](cljs/src/bigbang/core.cljs)
 
-- 世界 256×256 格，按源码公式生成图样编号，坐标用 `and 0xFF` 环绕
-- 缓冲区 39×29 图样（624×464），视口 37×27（592×432）
-- 初始 `mapX=109`、`mapY=114`，偏移 16 像素
-- `update` 拆成 `updateOffset`（挪偏移）与 `updatePos`（换格、偏移归位、切换方向）；`update` 只做调度
-- 方向切换只在格边界生效，`dir`/`nextDir` 两字段实现排队
-- `render` 用 `bufferMapX`/`bufferMapY` 记录缓冲区对应的窗口，换格才重铺
+- big-bang 内核（事件队列 + 固定步长循环）+ 独立绘图库（命令清单 → 解释器 → Surface 三实现）
+- 例题只提供 `:init`、`:on-tick`、`:on-draw` 三类纯函数，绘制产图形值，无 DOM 也能测
+- 架构与规范见 `cljs/docs/ARCHITECTURE.md`、`cljs/docs/CONVENTIONS.md`
 
-**为什么缓存变量不放进状态**：`render` 返回 `Unit`，无法在绘制完成后清位。放进状态只能靠 `update` 清位，会与 Swing 的重绘合并/延迟产生竞态，出现漏铺或每帧重铺。
+## 6. 例 5 现状（最新完成的一例）
 
-**滚动闪烁（未定论，已有结论性判断）**：
+原书 [REI_05.PAS](assets/源码/Project/REI_05.PAS)：五个定时器，间隔依次 25、50、75、100、125 毫秒。第一个把四个复合图案重画一遍再整块贴到画布，其余四个各自先擦掉自己那块、横坐标减一、减到 0 以下回到 560（592 减 32）。
 
-- 停住不闪 → 不是清屏/双缓冲问题
-- `SCROLL_STEP` 从 2 改成 1 后闪得更明显 → 不是换格重铺问题
-- 判断为高频点阵纹理（图样 15 等）的时间混叠，叠加 50 帧/秒（20ms）与显示器 60Hz 不同步
-- 原书参数为 `SCROLL_STEP = 2`、`interval = 20`；当前代码里 `SCROLL_STEP` 是 1，尚未决定是否改回 2
-- 可选实验：`interval = 16` 对齐刷新率；或让 `getTileNo` 恒返回纯色图样，确认是否纹理导致
+三版实现都把五个定时器并成一个 25 毫秒的拍，图案按周期 2、3、4、5 拍左移一像素，速度比例与原书一致：
 
-**待处理小项**：
+- [gleam/src/examples/ex05_composite.gleam](gleam/src/examples/ex05_composite.gleam)：`Pattern`（横纵坐标、图样数、图样编号、周期）+ `Model`（拍数 + 四个图案）；背景用 `tilelayer.to_imagelayer_with` 铺 2 号图样，图案用 `imagelayer.paste` 按像素坐标贴上去
+- [kotlin/src/main/kotlin/examples/Ex05.kt](kotlin/src/main/kotlin/examples/Ex05.kt)：`CompositePattern` + `CompositeState`，背景点阵图启动时拼一次
+- [clojure/src/examples/ex05.clj](clojure/src/examples/ex05.clj)：状态是纯 map，`{:frame :patterns [月亮 白云 月亮 白云]}`
+- `cljs/` 还没有例 5
 
-- `getTileNo` 里 `x` 已改为 `!in` 区间写法，`y` 仍是 `y < 5 || y > 250`，两侧尚未统一
+图案纵坐标 50、150、250、350 不是 16 的倍数，所以图案必须按像素摆放，不能塞进图块层网格。
 
-## 6. 待办清单
+## 7. 各子项目约定（详见各自的 AGENTS.md）
 
-- [ ] 决定 `SCROLL_STEP` 用 1 还是 2（原书为 2），必要时再做一次闪烁对比
-- [ ] 统一 `getTileNo` 中 `y` 的 `!in` 写法
-- [ ] `clojure/` 补例 4
-- [ ] `cljs/`、`clojure/`、`gleam/` 补齐各自的 README（目前只有 `cljs/README.md`）
-- [ ] 视需要推送本地三次提交
-- [ ] 可选：Kotlin 换格时改回“平移缓冲区 + 补一行/列”（原书做法），降低单帧峰值
+- 一例一文件，命名 `ExNN.kt` / `exNN_*.gleam` / `exNN.clj` / `exNN_*.cljs`；新增例题要在入口或目录页登记
+- 状态是不可变数据，`update` 纯函数只管算，`render` 只管画
+- 不引第三方依赖，不提前抽象；重复好过共享基类
+- 注释写结论，不写机制复述与设计讨论，一行一件事，句末不加句号
+- `assets/` 只读：不改、不删、不重命名
+- 不自动 commit / push，收到明确指令才提交；提交前 `git status` 确认无构建产物（`build/`、`target/`、`node_modules/`、`.cpcache`）
 
-## 7. 工作纪律（Kotlin 项目）
+## 8. 待办
 
-详见 [kotlin/AGENTS.md](kotlin/AGENTS.md)：
+- [ ] `cljs/` 补例 5
+- [ ] `clojure/`、`gleam/` 跟进例 6、例 7（kotlin 已有）
+- [ ] 根 [README.md](README.md) 第 10 行还写着 gleam 例 1–4，需同步为例 1–5
+- [ ] kotlin 例 4 的 `getTileNo` 里 `y` 仍是 `y < 5 || y > 250`，`x` 已改成 `!in 5..250`，两侧尚未统一
+- [ ] kotlin 例 4 若在高频纹理处仍见闪烁，可试把 `interval` 调到 16 对齐刷新率（未定论）
+- [ ] `gleam/`、`clojure/` 若要补测试，先确认再动手；目前 gleam 有 34 个测试覆盖例 1、例 2、例 4 与引擎工具
 
-- 不自动 commit / push，明确收到指令才做；提交前 `git status` 确认无构建产物
-- 代码改动后必须 `gradle compileKotlin` 验证
-- `assets/` 只读，不改、不删、不重命名
-- 注释写结论，不写机制复述与设计理由；一行一件事，句末不加句号
-- 反过度抽象：重复的例题代码好过提前造框架；`common/` 在两个以上例题出现重复后才扩充
+## 9. 验证方法
 
-## 8. 验证方法
+```powershell
+# kotlin
+cd kotlin; gradle compileKotlin; gradle ex04
 
-- 编译：`gradle compileKotlin --offline --console=plain`
-- GUI 验证：后台运行 `gradle exNN`，等窗口出现后截图对比按键前后的帧差异（可用 PowerShell 的 `PrintWindow`），注意强杀窗口进程会让 Gradle 任务报 `exit -1`，属预期
-- 后台构建失败提示只反映“窗口被关掉”，不代表编译错误
+# gleam
+cd gleam; gleam build; gleam test; python -m http.server 8765
+
+# clojure
+cd clojure; clj -M -m examples.ex05
+
+# cljs
+cd cljs; npx shadow-cljs watch app
+```
+
+- Swing 版（kotlin / clojure）：后台起进程，等窗口出现后截图对比按键前后的帧，可用 PowerShell 的 `PrintWindow` 抓窗口内容；强杀窗口进程会让 Gradle 任务报 `exit -1`，属预期
+- 浏览器版（gleam / cljs）：起本地服务后打开对应 `?ex=exNN` 或 `exNN.html`，确认画布尺寸、动画位移与提示文字，控制台无报错；验证完停掉临时服务：`Stop-Process -Id (Get-NetTCPConnection -LocalPort 8765 -State Listen).OwningProcess -Force`
